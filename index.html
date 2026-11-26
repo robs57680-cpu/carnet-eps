@@ -345,6 +345,17 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--panel2)}
   .pc-h{font-weight:bold;font-size:9pt;text-transform:uppercase}
   .pc-r{font-style:italic;min-height:4mm}
   .pc-u{font-size:8pt;color:#333}
+  /* Fiches de connexion avec QR code (2026.11.26-1) : 8 par A4, 2 colonnes × 4 lignes, pointillés de découpe */
+  .qsheet{width:186mm;height:268mm;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,1fr);border-top:.3mm dashed #000;border-left:.3mm dashed #000;box-sizing:border-box;break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .qsheet:last-child{break-after:auto;page-break-after:auto}
+  .qf{border-right:.3mm dashed #000;border-bottom:.3mm dashed #000;padding:4mm 5mm;box-sizing:border-box;display:flex;flex-direction:column;gap:2mm;font:10.5pt Arial,Helvetica,sans-serif;color:#000;background:#fff;overflow:hidden;break-inside:avoid;page-break-inside:avoid}
+  .qf-h{font-weight:bold;font-size:8.5pt;text-transform:uppercase;letter-spacing:.04em;border-bottom:.3mm solid #000;padding-bottom:1mm}
+  .qf-b{display:flex;gap:3mm;align-items:center;flex:1;min-height:0}
+  .qf-t{flex:1;display:grid;gap:1.4mm;min-width:0}
+  .qf-n{font-weight:bold;font-size:11.5pt}
+  .qf-c1{display:block;font-family:"Courier New",Courier,monospace;font-size:12pt;white-space:nowrap;letter-spacing:.02em}
+  .qf-qr{width:34mm;height:34mm;flex:none}
+  .qf-m{font-size:8.5pt;font-style:italic;border-top:.3mm solid #000;padding-top:1.2mm}
 }
 
 
@@ -593,7 +604,7 @@ body.shell{background:#080b13}
 .bnav button[aria-current="true"]::after{content:"";position:absolute;bottom:0;left:32%;right:32%;height:2px;border-radius:2px;background:#22d3ee}
 
 /* ---------- Espace élève v15 : En classe, activité, Vue élève, Progrès (maquettes) ---------- */
-body.shell::before{content:"";position:fixed;left:0;right:0;bottom:0;height:min(48vh,420px);background:url(bg-deco.jpg?v=2026.11.21-17) center bottom/cover no-repeat;pointer-events:none;z-index:0;opacity:.95}
+body.shell::before{content:"";position:fixed;left:0;right:0;bottom:0;height:min(48vh,420px);background:url(bg-deco.jpg?v=2026.11.26-1) center bottom/cover no-repeat;pointer-events:none;z-index:0;opacity:.95}
 body.shell main{position:relative;z-index:1}
 .bnav{z-index:12}
 .bnav.four{grid-template-columns:repeat(4,1fr)}
@@ -991,6 +1002,6 @@ div.hn2-go{background:none;padding:0}
 <div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
 <div id="toast" class="toast" hidden></div>
 <div id="print"></div>
-<script type="module" src="app.js?v=2026.11.21-17"></script>
+<script type="module" src="app.js?v=2026.11.26-1"></script>
 </body>
 </html>

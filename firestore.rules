@@ -128,6 +128,9 @@ service cloud.firestore {
         && request.resource.data.get('pseudo', '') is string && request.resource.data.get('pseudo', '').size() <= 20
         && request.resource.data.get('avatar', '') is string && request.resource.data.get('avatar', '').size() <= 8
         && ((isEleve() && resource.data.uid == request.auth.uid) || (isProf() && resource.data.profId == request.auth.uid));
+      // Nom et prénom visibles par les élèves de la classe (2026.11.26-1) : écrit par le prof seul
+      allow update: if isProf() && resource.data.profId == request.auth.uid && onlyKeys(['nom'])
+        && request.resource.data.nom is string && request.resource.data.nom.size() <= 60;
     }
 
     // ---------- Mot de passe personnalisé d'un élève ----------
@@ -141,6 +144,20 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/logins/$(login)).data.uid == request.auth.uid;
       allow delete: if signedIn() && (resource.data.uid == request.auth.uid
         || get(/databases/$(database)/documents/logins/$(login)).data.profId == request.auth.uid);
+    }
+
+    // ---------- Connexion par QR code (2026.11.26-1) ----------
+    // Id = empreinte SHA-256 du jeton du QR code ; contient l'identifiant et le mot de passe initial chiffré avec le jeton.
+    // Lecture par identifiant seulement (pas de liste). Écrit et supprimé par le prof de l'élève.
+    match /qrlogin/{id} {
+      allow get: if true;
+      allow create, update: if isProf()
+        && request.resource.data.profId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['login', 'uid', 'profId', 'iv', 'ct', 't'])
+        && request.resource.data.login is string
+        && get(/databases/$(database)/documents/logins/$(request.resource.data.login)).data.profId == request.auth.uid
+        && get(/databases/$(database)/documents/logins/$(request.resource.data.login)).data.uid == request.resource.data.uid;
+      allow delete: if isProf() && resource.data.profId == request.auth.uid;
     }
 
     // ---------- Séances d'outils (feuille de match, scoreur) ----------

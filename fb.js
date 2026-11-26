@@ -285,3 +285,12 @@ export const listInscritsProf = async (actuId, uid) => list(await getDocs(query(
 export const getNomsChiffres = async cid => snap(await getDoc(doc(db, "nomsChiffres", cid)));
 export const setNomsChiffres = (cid, data) => setDoc(doc(db, "nomsChiffres", cid), { ...clean(data), maj: serverTimestamp() });
 export const listNomsChiffres = async etabId => list(await getDocs(query(collection(db, "nomsChiffres"), where("etabId", "==", etabId))));
+
+/* ---------- Connexion par QR code (2026.11.26-1) ---------- */
+// qrlogin/{empreinte du jeton} : identifiant + mot de passe initial chiffré avec le jeton (lecture par identifiant seulement, pas de liste).
+// Le jeton lui-même est rangé dans classes/{cid}/eleves/{uid}.qr (lisible par le prof de la classe et l'élève).
+export const authReady = () => (auth.authStateReady ? auth.authStateReady() : Promise.resolve());
+export const getQrLogin = async id => snap(await getDoc(doc(db, "qrlogin", id)));
+export const setQrLogin = (id, data) => setDoc(doc(db, "qrlogin", id), clean(data));
+export const deleteQrLogin = id => deleteDoc(doc(db, "qrlogin", id));
+export const updateEleve = (cid, uid, patch) => updateDoc(doc(db, "classes", cid, "eleves", uid), clean(patch));

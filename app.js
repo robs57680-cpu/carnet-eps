@@ -1,7 +1,8 @@
 // Carnet d'entraînement EPS : application (élève, prof, développeur)
-import * as fb from "./fb.js?v=2026.11.21-17";
-import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.21-17";
-const APP_VERSION="2026.11.21-17";
+import * as fb from "./fb.js?v=2026.11.26-1";
+import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.26-1";
+import { qrSvg } from "./qr.js?v=2026.11.26-1";
+const APP_VERSION="2026.11.26-1";
 
 /* ---------- Référentiel (paramètres par défaut, modifiables dans l'onglet Prof) ---------- */
 const DEF_SETTINGS={tol:5,themes:{
@@ -426,6 +427,37 @@ async function signInEleve(login,pw){const email=loginToEmail(login);
   try{const u=await fb.getUser(fb.currentUid());if(!u||u.role!=="eleve")return;const init=await eleveInitPwd({...u,uid:fb.currentUid()});
     if(init&&init!==pw){await fb.setAlias(u.login,{uid:fb.currentUid(),...await aliasSeal(init,pw),t:Date.now()});await fb.changePassword(init)}}catch(e){console.warn("mdp initial",e)}}
 const loginToEmail=l=>{l=String(l||"").trim().toLowerCase();return l.includes("@")?l:`${l}@${STUDENT_DOMAIN}`};
+/* ---------- Connexion par QR code (2026.11.26-1) ----------
+   Jeton aléatoire de 16 caractères (≈79 bits) rangé dans classes/{cid}/eleves/{uid}.qr (lisible par le prof seul).
+   qrlogin/{SHA-256(jeton)} contient l'identifiant et le mot de passe initial chiffré (AES-GCM, clé tirée du jeton) :
+   sans le jeton, on ne peut ni trouver le document ni le déchiffrer. Régénérer = nouveau jeton + suppression de l'ancien document. */
+const hexOf=u=>[...new Uint8Array(u)].map(b=>b.toString(16).padStart(2,"0")).join("");
+const qrId=async tok=>hexOf(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("carnet-qr-id|"+tok)));
+const qrKey=async tok=>crypto.subtle.importKey("raw",await crypto.subtle.digest("SHA-256",new TextEncoder().encode("carnet-qr-cle|"+tok)),"AES-GCM",false,["encrypt","decrypt"]);
+const qrUrl=tok=>location.origin+location.pathname+"?t="+tok;
+async function qrCreer(e){const tok=rnd(16),iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},await qrKey(tok),new TextEncoder().encode(e.password));
+  await fb.setQrLogin(await qrId(tok),{login:e.login,uid:e.id,profId:me.uid,iv:b64(iv),ct:b64(ct),t:Date.now()});
+  await fb.updateEleve(classe.id,e.id,{qr:tok});
+  const old=e.qr;e.qr=tok;if(old){try{await fb.deleteQrLogin(await qrId(old))}catch(x){console.warn("ancien QR",x)}}return tok}
+async function qrConnexion(tok){const d=await fb.getQrLogin(await qrId(tok));if(!d)throw{code:"qr"};let pw;
+  try{pw=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(d.iv)},await qrKey(tok),unb64(d.ct)))}catch(e){throw{code:"qr"}}
+  await fb.authReady();if(fb.currentUid()===d.uid)return;if(fb.currentUid())await fb.signOut();await signInEleve(d.login,pw)}
+/* Fiches de connexion : 8 par feuille A4 (2 × 4), pointillés de découpe, noir et blanc */
+async function printQr(ids){const L=ids?eleves.filter(e=>ids.includes(e.id)):eleves;if(!L.length)return;const manque=L.filter(e=>!e.qr);
+  if(manque.length){try{let i=0;for(const e of manque){i++;toast(`Préparation des QR codes… ${i} / ${manque.length}`);await qrCreer(e)}}catch(x){console.error(x);toast(authMsg(x));return}
+    const n=L.length;confirmBox("Fiches prêtes",`${n} fiche${n>1?"s":""} de connexion prête${n>1?"s":""} à imprimer.`,"🖨 Imprimer",()=>{closeModal();qrPrintNow(L)});return}
+  qrPrintNow(L)}
+function qrPrintNow(L){const rep=getReperes(classe.id);
+  const fiche=e=>`<div class="qf"><div class="qf-h">Carnet d'entraînement EPS</div><div class="qf-b"><div class="qf-t">
+    <div class="qf-n">${rep[e.id]?esc(rep[e.id]):"Nom, prénom : ……………………………"}</div><div>Classe : <b>${esc(classe.nom)}</b></div>
+    <div>Pseudo : <b class="qf-c1">${esc(e.login)}</b></div><div>Mot de passe : <b class="qf-c1">${esc(e.password)}</b></div></div>${qrSvg(qrUrl(e.qr),{cls:"qf-qr"})}</div>
+    <div class="qf-m">Garde cette fiche, ne la montre à personne. Scanne le QR code pour te connecter.</div></div>`;
+  let h="";for(let i=0;i<L.length;i+=8)h+=`<div class="qsheet">${L.slice(i,i+8).map(fiche).join("")}</div>`;
+  $("#print").innerHTML=h;
+  let st=document.getElementById("qr-page");if(!st){st=document.createElement("style");st.id="qr-page";document.head.appendChild(st)}st.textContent="@page{size:A4 portrait;margin:10mm}";
+  const off=()=>{st.textContent="";window.removeEventListener("afterprint",off)};window.addEventListener("afterprint",off);
+  window.print()}
 function mergeSettings(r){const s=clone(DEF_SETTINGS);if(!r)return s;if(r.tol)s.tol=r.tol;Object.keys(s.themes).forEach(k=>{if(r.themes&&r.themes[k]){["reps","pct"].forEach(p=>{if(Array.isArray(r.themes[k][p]))s.themes[k][p]=r.themes[k][p]})}});return s}
 function authMsg(e){const c=(e&&e.code)||"";return({"auth/invalid-credential":"Identifiant ou mot de passe incorrect.","auth/wrong-password":"Identifiant ou mot de passe incorrect.","auth/user-not-found":"Identifiant ou mot de passe incorrect.","auth/invalid-email":"Identifiant invalide.","auth/too-many-requests":"Trop de tentatives. Réessaie dans quelques minutes.","auth/network-request-failed":"Pas de connexion internet.","auth/email-already-in-use":"Ce compte existe déjà.","auth/weak-password":"Mot de passe trop court (6 caractères minimum).","auth/requires-recent-login":"Par sécurité, déconnectez-vous puis reconnectez-vous avant de changer le mot de passe.","permission-denied":"Action refusée par les règles de sécurité.","lent":"La connexion est trop lente ou figée. Réessaie (la connexion sera relancée).","unavailable":"Serveur injoignable (connexion coupée). Réessaie dans un instant.","not-found":"Document introuvable (il a peut-être été supprimé)."})[c]||("Erreur : "+((e&&e.message)||c))}
 const reperesKey=cid=>"reperes_"+cid;
@@ -466,7 +498,7 @@ function rerenderKeep(){const y=window.scrollY;render();window.scrollTo(0,y)}
 function renderHeader(){
   const who=$("#who");
   if(!me){who.innerHTML="";}
-  else who.innerHTML=`<span class="role">${ROLE_LABEL[me.role]||""}</span> ${esc(me.role==="eleve"?me.login:me.email||"")}${route.name==="carnet"&&!RO?' <span id="sync" class="sync"></span>':""} <button class="btn small out" data-nav="logout">Déconnexion</button>`;
+  else who.innerHTML=`<span class="role">${ROLE_LABEL[me.role]||""}</span> ${esc(me.role==="eleve"?me.login:me.email||"")}${route.name==="carnet"&&!RO?' <span id="sync" class="sync"></span>':""}`;
   if((route.name==="carnet"&&!RO)||route.name==="coach")setSync(syncState);
   const t=$("#tabs");let h="";
   if(route.name==="carnet"&&CORR){h=`<button class="back" data-nav="corrExit" aria-label="Retour">←</button><button aria-current="true">✏️ Correction · ${esc(carnetDoc&&carnetDoc._login||"")}</button>`}
@@ -605,12 +637,12 @@ function vClasse(){const c=classe,rep=getReperes(c.id);
     <section class="card"><div class="row"><div><strong>Une autre activité ?</strong><div class="hint">Créez un carnet avec l'IA à partir de son référentiel, puis activez-le pour cette classe.</div></div><span class="spacer"></span><button class="btn" data-nav="modeles">Mes carnets</button></div></section>`;
   else if(classeTab==="vigie")body=vVgProf();
   else if(classeTab==="correction")body=vCorrTab();
-  else body=`<section class="card"><div class="sec-h"><h3>Comptes élèves</h3><span class="spacer"></span>${eleves.length?`<button class="btn small" data-act="copyIds">Copier</button><button class="btn small" data-act="printIds">Imprimer les fiches</button>`:""}</div>
+  else body=`<section class="card"><div class="sec-h"><h3>Comptes élèves</h3><span class="spacer"></span>${eleves.length?`<button class="btn small" data-act="copyIds">Copier</button><button class="btn small" data-act="printIds">Imprimer les fiches</button><button class="btn small primary" data-act="printQr">🖨 Imprimer les fiches de connexion</button>`:""}</div>
     <p class="hint" style="margin:-4px 0 10px">Distribuez les identifiants aux élèves. La colonne « Nom » reste sur cet appareil : elle n'est jamais envoyée en clair (voir « Noms des élèves » ci-dessous).</p>
-    ${eleves.length?`<div class="scroll"><table class="ids"><thead><tr><th>N°</th><th>Identifiant</th><th>Mot de passe</th><th>Nom (cet appareil)</th><th></th></tr></thead><tbody>${eleves.map(e=>`<tr><td>${e.numero}</td><td><code>${esc(e.login)}</code></td><td><code>${esc(e.password)}</code></td><td><input id="rep-${e.id}" data-repere="${e.id}" value="${esc(rep[e.id]||"")}" maxlength="40" style="min-width:140px"></td><td><button class="btn ghost small" data-act="delEleve" data-id="${e.id}" aria-label="Supprimer le compte">✕</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="hint">Aucun élève dans cette classe.</p>`}
+    ${eleves.length?`<div class="scroll"><table class="ids"><thead><tr><th>N°</th><th>Identifiant</th><th>Mot de passe</th><th>Nom (cet appareil)</th><th>Fiche de connexion</th><th></th></tr></thead><tbody>${eleves.map(e=>`<tr><td>${e.numero}</td><td><code>${esc(e.login)}</code></td><td><code>${esc(e.password)}</code></td><td><input id="rep-${e.id}" data-repere="${e.id}" value="${esc(rep[e.id]||"")}" maxlength="40" style="min-width:140px"></td><td style="white-space:nowrap"><button class="btn ghost small" data-act="printQr1" data-id="${e.id}">🖨 Fiche</button> <button class="btn ghost small" data-act="regenQr" data-id="${e.id}">Régénérer le QR code</button></td><td><button class="btn ghost small" data-act="delEleve" data-id="${e.id}" aria-label="Supprimer le compte">✕</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="hint">Aucun élève dans cette classe.</p>`}
     <form id="add-eleves" class="row" style="margin-top:12px;align-items:end"><label class="f" style="width:150px">Nombre de comptes<input id="ae-n" type="number" min="1" max="40" value="${eleves.length?1:30}"></label><button class="btn primary" type="submit">Créer les comptes</button></form>
     <div id="ae-prog" class="hint" style="margin-top:8px"></div></section>
-    ${eleves.length?vNomsCard():""}
+    ${eleves.length?vNomsCard()+vNomsVisCard():""}
     ${eleves.length?"":`<button class="btn danger small" data-act="delClasse">Supprimer la classe</button>`}`;
   return`<div class="stack"><div class="row"><button class="btn ghost small" data-nav="classes">← Mes classes</button><span class="spacer"></span><button class="btn small" data-act="vueEleve">👁 Vue élève</button></div>
   <div class="class-hero"><span class="eyebrow">${esc(c.annee||"")}</span><h2>${esc(c.nom)}</h2></div>${tabs}${body}</div>`}
@@ -699,7 +731,7 @@ async function createProf(email,demId){email=String(email||"").trim().toLowerCas
     openModal(`<h3>Compte prof créé</h3><p style="margin:0">Envoyez ces identifiants au professeur :</p><textarea id="m-msg" readonly style="min-height:190px">${esc(msg)}</textarea><div class="grid2"><button class="btn primary" data-mact="copyMsg">Copier le message</button><button class="btn" data-mact="close">Fermer</button></div>`,{type:"msg"})}
   catch(e){console.error(e);await openDev();toast(authMsg(e))}}
 function vCompte(){return`<div class="stack"><h2>Mon compte</h2>
-  <section class="card"><div class="row"><span class="chip">${ROLE_LABEL[me.role]}</span><strong>${esc(me.email||"")}</strong></div></section>
+  <section class="card"><div class="row"><span class="chip">${ROLE_LABEL[me.role]}</span><strong>${esc(me.email||"")}</strong><span class="spacer"></span><button class="btn small" data-nav="logout">Déconnexion</button></div></section>
   ${vEtabCard()}
   <form class="card stack" id="chg-pwd" style="gap:10px"><h3>Changer mon mot de passe</h3>
     <label class="f">Nouveau mot de passe<input id="cp-1" type="password" minlength="8" autocomplete="new-password" required></label>
@@ -806,7 +838,7 @@ main.addEventListener("submit",async e=>{e.preventDefault();const f=e.target;
   if(f.id==="gen-form"){if(!iaBusy)iaGenerer();return}
   if(f.id==="ia-key"){const v=$("#ik-val").value.trim(),err=$("#ik-err"),btn=f.querySelector("button[type=submit]");err.textContent="";if(!v){err.textContent="Collez votre clé.";return}
     btn.disabled=true;btn.textContent="Vérification…";
-    try{const ia=await import("./ia.js?v=2026.11.21-17");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
+    try{const ia=await import("./ia.js?v=2026.11.26-1");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
     catch(x){btn.disabled=false;btn.textContent="Vérifier et enregistrer";err.textContent=/40[013]|API key|API_KEY/i.test(String(x&&x.message))?"Cette clé est refusée par Google. Vérifiez qu'elle est complète.":/429|quota/i.test(String(x&&x.message))?"Clé valide mais quota déjà atteint aujourd'hui.":authMsg(x)}return}
   if(f.id==="new-prof"){createProf($("#np-email").value);return}
   if(f.id==="chg-pwd"){const a=$("#cp-1").value,b=$("#cp-2").value,err=$("#cp-err");if(a!==b){err.textContent="Les deux mots de passe sont différents.";return}
@@ -818,7 +850,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   const b=e.target.closest("[data-act]");if(!b)return;if(b.dataset.act==="openEleve"&&e.target.closest(".noclk"))return;
   const a=b.dataset.act,i=+b.dataset.i;
   if(a==="retryNow"){retryNow();return}
-  if(a==="iaStop"){import("./ia.js?v=2026.11.21-17").then(ia=>ia.annulerIA()).catch(()=>{});return}
+  if(a==="iaStop"){import("./ia.js?v=2026.11.26-1").then(ia=>ia.annulerIA()).catch(()=>{});return}
   if(/^(cr|mAddBloc|mPaste)/.test(a)&&crClick(a,b))return;
   if(/^(co|cc)[A-Z]/.test(a)&&coClick(a,b))return;
   if(/^cp[A-Z]/.test(a)&&cpClick(a,b))return;
@@ -848,9 +880,14 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   if(a==="openEleve"){if(e.target.closest("select"))return;openEleve(i);return}
   if(a==="copyIds"){navigator.clipboard.writeText(idsText()).then(()=>toast("Identifiants copiés")).catch(()=>toast("Copie impossible"));return}
   if(a==="printIds"){printIds();return}
+  if(a==="printQr"){printQr();return}
+  if(a==="nvToggle"){const on=!classe.nomsVisibles;b.disabled=true;nvPush(on).then(async n=>{await fb.updateClasse(classe.id,{nomsVisibles:on});classe.nomsVisibles=on;toast(on?`Noms visibles par les élèves (${n})`:"Noms masqués");rerenderKeep()}).catch(x=>{console.error(x);b.disabled=false;toast(authMsg(x))});return}
+  if(a==="printQr1"){printQr([b.dataset.id]);return}
+  if(a==="regenQr"){const el=eleves.find(x=>x.id===b.dataset.id);if(!el)return;confirmBox("Régénérer le QR code ?",`L'ancien QR code de <code>${esc(el.login)}</code> ne fonctionnera plus. Le pseudo et le mot de passe ne changent pas. Pense à imprimer sa nouvelle fiche.`,"Régénérer",async()=>{
+      try{await qrCreer(el);confirmBox("Nouveau QR code créé","L'ancien QR code est désactivé.","🖨 Imprimer sa fiche",()=>{closeModal();qrPrintNow([el])})}catch(x){closeModal();toast(authMsg(x))}});return}
   if(a==="delEleve"){const el=eleves.find(x=>x.id===b.dataset.id);confirmBox("Supprimer ce compte élève ?",`Le compte <code>${esc(el.login)}</code> et tous ses carnets seront supprimés définitivement.`,"Supprimer",async()=>{
       try{const cs=await fb.listCarnetsEleve(me.uid,el.id);for(const c of cs){const ss=await fb.listSeances(c.id);for(const s of ss)await fb.deleteSeance(c.id,s.id);await fb.deleteCarnet(c.id)}
-        await fb.deleteUser(el.id);await fb.deleteEleve(classe.id,el.id);await fb.deleteAlias(el.login).catch(()=>{});await fb.deleteLogin(el.login).catch(()=>{});eleves=eleves.filter(x=>x.id!==el.id);classe.nbEleves=eleves.length;await fb.updateClasse(classe.id,{nbEleves:eleves.length});closeModal();toast("Compte supprimé");render()}
+        await fb.deleteUser(el.id);await fb.deleteEleve(classe.id,el.id);await fb.deleteAlias(el.login).catch(()=>{});if(el.qr)await qrId(el.qr).then(fb.deleteQrLogin).catch(()=>{});await fb.deleteLogin(el.login).catch(()=>{});eleves=eleves.filter(x=>x.id!==el.id);classe.nbEleves=eleves.length;await fb.updateClasse(classe.id,{nbEleves:eleves.length});closeModal();toast("Compte supprimé");render()}
       catch(x){closeModal();toast(authMsg(x))}},true);return}
   if(a==="delClasse"){confirmBox("Supprimer la classe ?",`La classe ${esc(classe.nom)} sera supprimée.`,"Supprimer",async()=>{try{await fb.deleteClasse(classe.id);closeModal();await loadClasses();go("classes")}catch(x){closeModal();toast(authMsg(x))}},true);return}
   if(a==="exportCSV"){exportCSV();return}
@@ -1004,7 +1041,11 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
 /* ---------- Démarrage ---------- */
 if(!fb.configured){route={name:"setup"};render()}
 else{render();
+  const qrTok=new URLSearchParams(location.search).get("t");let qrErr=false;
+  if(qrTok!==null){const u=new URL(location.href);u.searchParams.delete("t");history.replaceState(history.state,"",u.pathname+u.search+u.hash)}
+  (async()=>{if(qrTok&&/^[a-z0-9]{12,64}$/.test(qrTok)){go("loading",{msg:"Connexion avec le QR code…"});try{await qrConnexion(qrTok)}catch(e){console.warn("QR",e);qrErr=e&&e.code==="qr"?"qr":authMsg(e)}}else if(qrTok!==null)qrErr="qr";
   fb.onAuth(async u=>{
+    if(qrErr){const m=qrErr;qrErr=false;setTimeout(()=>openModal(`<h3>Connexion par QR code impossible</h3><p style="margin:0">${m==="qr"?"Ce QR code n'est plus valable (il a peut-être été régénéré). Connecte-toi avec ton pseudo et ton mot de passe, ou demande une nouvelle fiche à ton enseignant.":esc(m)}</p><div class="grid2"><button class="btn primary" data-mact="close">OK</button></div>`),80)}
     if(!u){me=null;RO=false;carnetId=null;data=null;ET={etab:null,dem:null,loaded:false,loading:null,demandes:[],sugg:null,form:{nom:"",commune:""}};go("login");return}
     go("loading");
     try{const lent=setTimeout(()=>{if(route.name==="loading")go("error",{msg:"Le chargement est bloqué, sans doute par un autre onglet resté ouvert sur une ancienne version de l'appli. Ferme les autres onglets du Carnet d'entraînement (ou redémarre le navigateur), puis touche « Réessayer »."})},15000);
@@ -1013,7 +1054,7 @@ else{render();
       if(!d){me={uid:u.uid,role:""};go("noaccount");return}
       me={uid:u.uid,...d};
       if(me.role==="eleve"){try{const l=await fb.getLogin(me.login);me.pseudo=(l&&l.pseudo)||"";me.avatar=(l&&l.avatar)||""}catch(e){me.pseudo=""}openHome()}else{try{const pr=await fb.getPrefs(u.uid);IAKEY=(pr&&pr.geminiKey)||""}catch(e){IAKEY=""}await loadClasses();go("classes");etLoad().then(etRefresh)}}
-    catch(e){console.error(e);go("error",{msg:authMsg(e)})}})}
+    catch(e){console.error(e);go("error",{msg:authMsg(e)})}})})()}
 
 /* ====================================================================
    Carnets génériques (modèles créés avec l'IA à partir d'un référentiel)
@@ -1873,13 +1914,13 @@ async function iaGenerer(){const fv=id=>{const x=$(id);return x&&x.files?x.files
   if(mode==="phrase"&&consignes.length<8){err.textContent="Décrivez votre carnet en une ou deux phrases.";return}
   if((f1&&f1.size>15e6)||(f2&&f2.size>15e6)){err.textContent="Fichier trop lourd (15 Mo maximum chacun).";return}
   iaBusy=true;render();
-  try{const ia=await import("./ia.js?v=2026.11.21-17");const fichiers=[];
+  try{const ia=await import("./ia.js?v=2026.11.26-1");const fichiers=[];
     if(f1)fichiers.push({role:"referentiel",mime:f1.type||"application/pdf",base64:await fileToB64(f1)});
     if(f2)fichiers.push({role:"fiche",mime:f2.type||"application/pdf",base64:await fileToB64(f2)});
     let m;if(mode==="fidele"){const r=await ia.genererFicheFidele({fichiers,consignes,cle:IAKEY});m=r&&r.modele?r.modele:r;if(!r||!r.gabarit||!r.gabarit.html)throw new Error("Réponse de l'IA illisible.");m.gabarit=r.gabarit;if(r.versions&&!m.versions)m.versions=r.versions;m.partage=m.partage==="groupe"?"groupe":"coach";
       try{const pr=/pdf/i.test(f2.type)||/\.pdf$/i.test(f2.name)?await pdfParts(f2,()=>{}):{type:"images",parts:await imageParts(f2)};m.gabarit.ficheId=await fb.addFiche({profId:me.uid,activite:dossier?dossier.id:"",titre:"Fiche d'origine · "+String(m.titre||f2.name).slice(0,60),type:pr.type,origine:true},pr.parts)}catch(x){console.warn("fiche d'origine",x)}}
     else m=await ia.genererModele({fichiers,texte:texte.slice(0,60000),consignes,cle:IAKEY,mode});iaBusy=false;dosGen=false;startEditor({modele:null,brouillon:iaGrilleAfl(m)});toast("Ébauche prête : modifiez-la en bac à sable, puis publiez")}
-  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.21-17");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
+  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.26-1");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
 /* Après l'IA : un tableau à double entrée que rien ne lit donne la note de l'AFL1 (jamais une autoévaluation) — 2026.11.21-16 */
 function iaInfo(t){openModal(`<h3>✨ Ce que l'IA a fait</h3><p>${esc(t)}</p><p class="hint">Vérifiez dans l'aperçu, puis publiez. « ↶ Annuler » revient à la version d'avant.</p><div class="row"><span class="spacer"></span><button class="btn primary" data-mact="close">OK</button></div>`)}
 function iaGrilleAfl(m){if(!m||!Array.isArray(m.sections)||!Array.isArray(m.criteres))return m;
@@ -1890,8 +1931,8 @@ async function iaModifier(){const ta=$("#ia-req");if(ta)iaDraft=ta.value;const r
   const fl=iaFile||($("#ia-file")&&$("#ia-file").files[0])||null;if(fl&&fl.size>15e6){err.textContent="Fichier trop lourd (15 Mo maximum).";return}
   let fichiers=[];try{if(fl)fichiers=[{mime:fl.type||"application/pdf",base64:await fileToB64(fl)}]}catch(x){}
   iaBusy=true;rerenderKeep();
-  try{const ia=await import("./ia.js?v=2026.11.21-17");const g0=modeleEdit.draft.gabarit;const m=await ia.modifierModele(normModele(modeleEdit.draft),req,IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
-  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.21-17");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
+  try{const ia=await import("./ia.js?v=2026.11.26-1");const g0=modeleEdit.draft.gabarit;const m=await ia.modifierModele(normModele(modeleEdit.draft),req,IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
+  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.26-1");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
 async function saveModele(quiet){const E=modeleEdit,M=normModele(E.draft);E.draft=M;
   try{if(E.id)await fb.updateModele(E.id,{titre:M.titre,ca:M.ca,brouillon:M,statut:E.statut});
     else if(E.fixedId){await fb.setModele(E.fixedId,{profId:me.uid,titre:M.titre,ca:M.ca,brouillon:M,modele:E.pub||null,statut:E.statut});E.id=E.fixedId}
@@ -2129,7 +2170,7 @@ function vDossierEleve(){const d=dossier,its=dossierItems.filter(x=>x.t==="fiche
   <div class="dos-h"><button class="dos-back" data-nav="acts" aria-label="Retour">${IC.chev}</button><div><h1>Carnet d'entraînement</h1><p>EPS${k?" · Bac":""}</p></div><span class="spacer"></span><button class="dos-st" data-act="dosTab" data-t="res" aria-label="Mes résultats">${IC.bars}</button></div>
   ${vVueBanner(true)}
   <div class="dos-seg" role="tablist"><button role="tab" data-act="dosTab" data-t="act" aria-selected="${dosTab==="act"}"><span>${IC.cal}</span>Mes activités</button><button role="tab" data-act="dosTab" data-t="res" aria-selected="${dosTab==="res"}"><span>${IC.trophy}</span>Mes résultats</button></div>
-  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.21-17" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
+  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.26-1" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
   ${dosTab==="res"?qResItems(its)+coResItems(its)+(carnets.length||its.some(x=>x.kind==="co")?carnets.map(x=>`<div class="dl-it carnet"><span class="dl-ic">${IC.trophy}</span><div class="dl-t"><b>${esc(x.titre)}</b><small>Bilan et note de ton carnet</small></div><button class="dl-go" data-act="openBilan" data-a="${x.id}">Voir ${IC.arrow}</button></div>`).join(""):`<section class="ec-empty">Pas encore de carnet dans cette activité.</section>`)
     :(its.length?its.map(item).join(""):`<section class="ec-empty">Ton enseignant n'a encore rien déposé dans cette activité.</section>`)}</div>`}
 /* --- Prof : dossiers --- */
@@ -2271,7 +2312,7 @@ const cfgFor=(item,cls,sess)=>normCfg(sess&&sess.reglages||(cls&&cls.outilsCfg&&
 let OP=null,FE=null,matchUnsub=null,pseudoCache={};
 /* --- Pseudos --- */
 const nomDe=(uid,noms)=>{const n=(noms||{})[uid]||{};return pseudoCache[uid]||n.pseudo||n.login||"?"};
-async function chargerPseudos(noms){await Promise.all(Object.entries(noms||{}).map(async([uid,n])=>{if(pseudoCache[uid])return;try{const l=await fb.getLogin(n.login);if(l&&l.pseudo)pseudoCache[uid]=l.pseudo}catch(e){}}))}
+async function chargerPseudos(noms){await Promise.all(Object.entries(noms||{}).map(async([uid,n])=>{if(pseudoCache[uid])return;try{const l=await fb.getLogin(n.login);if(l&&(l.nom||l.pseudo))pseudoCache[uid]=l.nom||l.pseudo}catch(e){}}))}
 // 2026.11.21-17 : l'élève ne peut plus modifier son pseudo (carte et enregistrement retirés)
 /* --- Tournoi : rencontres de chaque poule réparties en rotations sur les terrains --- */
 function rrRounds(ids){const p=[...ids];if(p.length%2)p.push(null);const n=p.length,R=[];
@@ -2518,7 +2559,7 @@ function vEnClasse(){const sj=eleveClasse&&eleveClasse.seanceJour,isToday=sj&&sj
     :`<b>Pas de séance programmée aujourd'hui.</b><small>Profite pour bouger quand même !</small>`}</div></div><i class="ec-sw pink" aria-hidden="true"></i></section>
   ${cl.length?`<div class="ec-sub"><h2>Séances à coacher</h2><span class="spacer"></span><button class="h2-link" data-act="refreshCoach">Actualiser</button></div>${cl.map(c=>`<button class="ec-row" data-act="openCoach" data-id="${c.id}"><span class="ec-rowic">📣</span><div><b>${esc(c.eleveLogin)}</b><small>${fmtDate(c.date)}</small></div><span class="spacer"></span><span class="h2-chev">${IC.chev}</span></button>`).join("")}`:""}
   ${Object.keys(CA_FR).concat([""]).filter(k=>groups[k]).map(k=>`<button class="ec-ca" data-act="ecFold" data-k="${k}" aria-expanded="${!ecFold[k]}" style="--c:${CA_COL[k]}"><span class="ec-cab">${k||"+"}</span><span class="ec-cat">${esc(CA_FR[k]||"Autres activités")}</span><span class="ec-cach">${IC.chev}</span></button>
-    ${ecFold[k]?"":groups[k].map(d=>`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.21-17" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Ouvrir ›</span></span></button>`).join("")}`).join("")}
+    ${ecFold[k]?"":groups[k].map(d=>`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.26-1" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Ouvrir ›</span></span></button>`).join("")}`).join("")}
   ${ds.length?"":`<section class="ec-empty">Ton enseignant n'a pas encore ouvert d'activité pour ta classe.</section>`}
   <div class="ec-h tools"><span class="ec-hic tb" aria-hidden="true">🧰</span><div><h1>Outils</h1><p>Pour toutes tes activités</p></div><i class="ec-sw" aria-hidden="true"></i></div>
   <div class="ec-tools"><button data-act="toolScoreur" class="sc"><span class="ec-tic">⏱️</span><b>Scoreur</b><small>Compte tes points en temps réel</small><span class="ec-tch">${IC.chev}</span></button>
@@ -2606,7 +2647,7 @@ let SJ={};
 /* ---------- Liste des élèves de la classe (choix du coach et des membres d'un groupe) ---------- */
 var ROSTER=null,rosterKey="";
 async function loadRoster(){const k=me.profId+"|"+me.classeId;if(ROSTER&&rosterKey===k)return ROSTER;
-  try{ROSTER=(await fb.listLoginsClasse(me.profId,me.classeId)).map(x=>({login:x.id,uid:x.uid,pseudo:x.pseudo||"",avatar:x.avatar||""})).sort((a,b)=>a.login.localeCompare(b.login,"fr",{numeric:true}));rosterKey=k}catch(e){console.warn(e);ROSTER=[]}
+  try{ROSTER=(await fb.listLoginsClasse(me.profId,me.classeId)).map(x=>({login:x.id,uid:x.uid,pseudo:x.nom||x.pseudo||"",avatar:x.avatar||""})).sort((a,b)=>a.login.localeCompare(b.login,"fr",{numeric:true}));rosterKey=k}catch(e){console.warn(e);ROSTER=[]}
   return ROSTER}
 const rosterLabel=x=>x.pseudo?`${esc(x.pseudo)} <span class="hint">${esc(x.login)}</span>`:`<code>${esc(x.login)}</code>`;
 function rosterSelect(id,exclude,ph){const L=(ROSTER||[]).filter(x=>!exclude.includes(x.login)&&x.login!==me.login);
@@ -2625,7 +2666,7 @@ const SHELL_R=["home","enclasse","profilEl","conseils","actus","dossier","progre
 function isShell(){return!!(me&&me.role==="eleve"&&SHELL_R.includes(route.name))}
 function vVueBanner(alt){if(!VUE)return"";
   if(!isShell())return`<div class="vue-banner" role="status"><span>👁 Vue élève · ${esc(VUE.nom)}</span><span class="hint" style="color:#cbd5e1">rien n'est enregistré</span><button data-act="vueQuit">Quitter</button></div>`;
-  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.21-17" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
+  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.26-1" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
 
 
 /* --- Accueil élève fidèle à la maquette : icônes SVG maison --- */
@@ -2658,14 +2699,14 @@ Object.assign(IC,{
   trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 01-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 007.5 11M17 6h3v1.5a3.5 3.5 0 01-3.5 3.5M12 14v3M8.5 20.5h7M9.5 17h5v3.5h-5z"/></svg>',
   dumbbellH:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="1.5" y="9" width="2.6" height="6" rx="1"/><rect x="4.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="7.6" y="11" width="8.8" height="2" rx=".6"/><rect x="16.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="19.9" y="9" width="2.6" height="6" rx="1"/></svg>',
   crown:'<svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 30L7 9l8 12 5-16 5 16 9-12-2 20"/><path d="M15 5l1-3M24 4l2-3M33 6l3-2"/></svg>'});
-function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.21-17" alt=""></div>`}
+function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.26-1" alt=""></div>`}
 function vHome(){const P=H.pc,a=H.ac,r=scoreAct(a,P),nv=r?niveauDe(r.score,P):null,col=(v,s)=>P.couleurs[lvl3(+v||0,s)];
   const ring=(v,max,id,c1,c2,R,W)=>{const C=2*Math.PI*R,p=Math.max(0,Math.min(1,v/max)),S=2*R+W+4;return`<svg viewBox="0 0 ${S} ${S}" class="ring-svg" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="#1c2433" stroke-width="${W}"/><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="url(#${id})" stroke-width="${W}" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 ${S/2} ${S/2})"/></svg>`};
   const cur=a&&a.semaine===semaineId(),jours=cur?+a.jours||0:0,DS=defisH();DI=DS.length?((DI%DS.length)+DS.length)%DS.length:0;const dfi=DS[DI],defiOk=dfi&&defiFait(a,dfi);
   const [a0,...aRest]=H.actus,nvC=nv?nv.c:"#22c55e";
   const stat=(ic,v,l,c)=>`<div class="hs"><span class="hs-ic">${IC[ic]}</span><div><b style="${c?`color:${c}`:""}">${v}</b><small>${l}</small></div></div>`;
   return`<div class="shell-home home2">
-  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.21-17" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
+  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.26-1" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
     <div class="h2-txt"><div class="h2-date"><span>${esc(new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}).toUpperCase())}</span><i></i></div>
       <h1>Salut <em>${esc(me.pseudo||"toi")}</em> ! <span class="wave" aria-hidden="true">👋</span></h1><p>Prêt à bouger aujourd'hui ?</p></div></section>
   ${vgHomeCard()}
@@ -3142,7 +3183,7 @@ async function ccImport(f){if(!f)return;CC.busy="Lecture du document…";CC.msg=
     CC.imp={nom:f.name,sheets,si:0,sens:"ligne",h:0,map:{},ia};ccDetect();CC.busy=""}
   catch(e){console.error(e);CC.busy="";CC.imp=null;CC.msg=e.message||String(e);CC.msgErr=true}
   if(route.name==="coCfg")rerenderKeep()}
-async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.21-17");
+async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.26-1");
   try{const mime=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":"image/jpeg"),r=await ia.lireTableau({fichiers:[{mime,base64:await fileToB64(f)}],cle:IAKEY});
     return((r&&r.tableaux)||[]).map((t,i)=>({nom:t.nom||`Tableau ${i+1}`,rows:(t.lignes||[]).map(l=>(Array.isArray(l)?l:[]).map(x=>String(x??"")))}))}
   catch(e){throw new Error(ia.iaMessage(e))}}
@@ -3527,10 +3568,10 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;if(route.name==
     if(fid){const f=dossierItems.find(x=>x.id===fid).f;if(f.type==="texte")txt=(txt?txt+"\n\n":"")+(f.texte||"");
       else{const parts=await fb.getFicheParts(fid);if(f.type==="pdf")fichiers.push({mime:"application/pdf",base64:parts.map(p=>p.data).join("")});else parts.forEach(p=>fichiers.push({mime:p.mime||"image/jpeg",base64:p.data}))}}
     for(const f of files)fichiers.push({mime:f.type||"application/pdf",base64:await fileToB64(f)});
-    const ia=await import("./ia.js?v=2026.11.21-17");const r=await ia.genererQcm({fichiers,texte:txt,nb,consignes,cle:IAKEY});
+    const ia=await import("./ia.js?v=2026.11.26-1");const r=await ia.genererQcm({fichiers,texte:txt,nb,consignes,cle:IAKEY});
     const add=qNorm({questions:(r.questions||[])}).questions;(r.questions||[]).forEach((x,k)=>{const q=add[k];if(!q)return;QE.cle[q.id]=(x.bonnes||[]).map(Number).filter(n=>n>=0&&n<q.reponses.length)});
     if(!add.length)throw new Error("Réponse de l'IA illisible.");QE.Q.questions.push(...add);QE.dirty=true;QE.ia={busy:false,err:""};toast(`${add.length} question${add.length>1?"s":""} ajoutée${add.length>1?"s":""} : vérifiez-les`);if(route.name==="qcmEd")rerenderKeep()}
-  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.21-17");m=ia.iaMessage(e)}catch(x){}err(m)}}
+  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.26-1");m=ia.iaMessage(e)}catch(x){}err(m)}}
 function qeField(t){const k=t.dataset.qe,i=+t.dataset.i,Q=QE.Q,q=Q.questions[i];let re=false;
   if(k==="titre")Q.titre=t.value;else if(k==="sur"){const v=parseFloat(String(t.value).replace(",","."));if(v>0)Q.sur=v;re=true}
   else if(["afl","carnet","garder"].includes(k)){Q[k]=t.value;if(k==="afl")Q.sur=QAFL_DEF[t.value];re=true}
@@ -3930,7 +3971,17 @@ async function etChangerPhrase(p){const E=ET.etab,old=await etCle(),sel=etB64(cr
   for(const d of docs){if(!d._clair)continue;try{await fb.setNomsChiffres(d.id,{etabId:E.id,profId:d.profId,classeId:d.classeId||d.id,...(await etEnc(k,d._clair))})}catch(e){console.warn("re-chiffrement",d.id,e)}}
   await etPushTout()}
 const ETP={};
-function etPushSoon(cid){clearTimeout(ETP[cid]);ETP[cid]=setTimeout(()=>etPush(cid),1500)}
+function etPushSoon(cid){clearTimeout(ETP[cid]);ETP[cid]=setTimeout(()=>etPush(cid),1500);nvPushSoon(cid)}
+/* ---------- Noms visibles par les élèves de la classe (2026.11.26-1) ----------
+   Activé par le prof : logins/{login}.nom = nom et prénom (colonne « Nom »), lisible par les élèves de la classe, écrit par le prof seul. */
+let NV_T=null;
+function nvPushSoon(cid){if(!classe||classe.id!==cid||!classe.nomsVisibles)return;clearTimeout(NV_T);NV_T=setTimeout(()=>nvPush(true).catch(e=>console.warn("noms visibles",e)),1500)}
+async function nvPush(on){const rep=getReperes(classe.id);let n=0;
+  for(const e of eleves){const v=on?String(rep[e.id]||"").trim().slice(0,60):"";if(v)n++;if(e._nomEnvoye===v)continue;await fb.updateLogin(e.login,{nom:v});e._nomEnvoye=v}return n}
+function vNomsVisCard(){const on=!!classe.nomsVisibles;
+  return`<section class="card stack" style="gap:8px"><div class="sec-h"><h3>👀 Noms visibles par les élèves</h3><span class="spacer"></span><span class="chip">${on?"Activé":"Désactivé"}</span></div>
+    <p class="hint" style="margin:0">${on?"Les élèves de la classe voient le nom et prénom de leurs camarades quand ils choisissent un coach, un juge, un arbitre ou un joueur. Un nom modifié dans la colonne « Nom » est mis à jour automatiquement.":"Les élèves ne voient que les identifiants. Activez pour qu'ils voient le nom et prénom (colonne « Nom ») de leurs camarades quand ils choisissent un coach, un juge, un arbitre ou un joueur. Les noms sont alors enregistrés en ligne, lisibles seulement par les élèves de cette classe et par vous."}</p>
+    <div class="row"><button class="btn small ${on?"":"primary"}" data-act="nvToggle">${on?"Masquer les noms":"Montrer les noms aux élèves"}</button></div></section>`}
 async function etPush(cid){const k=await etCle();if(!k)return;const r=getReperes(cid);try{await fb.setNomsChiffres(cid,{etabId:ET.etab.id,profId:me.uid,classeId:cid,...(await etEnc(k,r))})}catch(e){console.warn("noms",e)}}
 async function etPushTout(){for(const c of classes||[])if(Object.keys(getReperes(c.id)).length)await etPush(c.id)}
 // Récupère les noms chiffrés de mes classes (nouvel appareil) : complète ce qui manque sur cet appareil.

@@ -10,7 +10,7 @@ Appli web (GitHub Pages + Firebase) où les élèves remplissent leur carnet d'e
 | **Prof** | Ses classes → comptes élèves (identifiants anonymes) → activité → carnets des élèves, AFL3, réglages du référentiel, export CSV |
 | **Élève** | Choisit une activité → son carnet (profil, séances, bilan) |
 
-RGPD : aucun nom d'élève n'est enregistré. Chaque élève a un identifiant anonyme (`1g2-07-k4m`). La colonne « Repère » de la liste des élèves reste dans le navigateur du prof (localStorage), elle n'est jamais envoyée en ligne.
+RGPD : aucun nom d'élève n'est enregistré. Chaque élève a un identifiant anonyme (`1g2-07-k4m`). La colonne « Repère » de la liste des élèves reste dans le navigateur du prof (localStorage), elle n'est jamais envoyée en ligne. Exception, au choix du prof (onglet Élèves › « Noms visibles par les élèves ») : le nom et prénom est alors enregistré dans `logins/{identifiant}.nom`, lisible seulement par les élèves de la classe et le prof, pour choisir un coach, un juge, un arbitre ou un joueur.
 
 ## Installation (une seule fois)
 
