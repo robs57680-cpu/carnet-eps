@@ -151,7 +151,7 @@ export const createSession = async data => (await addDoc(collection(db, "session
 export const deleteSession = id => deleteDoc(doc(db, "sessions", id));
 export const updateSession = (id, patch) => updateDoc(doc(db, "sessions", id), clean(patch));
 export const setMatch = (sid, key, data) => setDoc(doc(db, "sessions", sid, "matchs", key), clean(data), { merge: true });
-// Feuille de match suivie en direct (2026.11.27-1) et feuilles ouvertes de la classe
+// Feuille de match suivie en direct (2026.11.27-2) et feuilles ouvertes de la classe
 export const watchSession = (sid, cb) => onSnapshot(doc(db, "sessions", sid), d => cb(snap(d)), e => console.warn(e));
 export const watchSessionsActives = (classeId, profId, cb) => onSnapshot(query(collection(db, "sessions"), where("classeId", "==", classeId), where("active", "==", true), ...(profId ? [where("profId", "==", profId)] : [])), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => console.warn(e));
 export const watchMatchs = (sid, cb) => onSnapshot(collection(db, "sessions", sid, "matchs"), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => console.warn(e));

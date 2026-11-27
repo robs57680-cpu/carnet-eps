@@ -75,3 +75,8 @@ Si l'écran « Carnets des élèves » affiche une erreur d'index, ouvrez la con
 - Une feuille préparée (élève ou prof) s'affiche en direct dans la classe (onSnapshot) ; chacun arbitre depuis son téléphone.
 - Noms visibles par les élèves chiffrés AES-GCM 256 (clé classes/{cid}.cleNoms) ; les anciens noms en clair sont rechiffrés à l'ouverture de la classe par le prof.
 - Règles Firestore modifiées (sessions : création par l'élève ; logins.nom ≤ 300).
+
+## 2026.11.27-2 — Noms chiffrés partout
+- En base : seulement des identifiants ou des noms chiffrés (clé de la classe). À l'écran, nomL(login) affiche le nom déchiffré : coach, observateur, séances à coacher, membres du groupe, arbitre, auteur d'une feuille.
+- Joueurs écrits à la main sur une feuille de match : nom chiffré (noms[x_…].nomC) ; « Invité n » si la classe n'a pas de clé.
+- Le prof crée la clé de la classe dès l'ouverture de la classe.
