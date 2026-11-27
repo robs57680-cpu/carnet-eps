@@ -128,9 +128,9 @@ service cloud.firestore {
         && request.resource.data.get('pseudo', '') is string && request.resource.data.get('pseudo', '').size() <= 20
         && request.resource.data.get('avatar', '') is string && request.resource.data.get('avatar', '').size() <= 8
         && ((isEleve() && resource.data.uid == request.auth.uid) || (isProf() && resource.data.profId == request.auth.uid));
-      // Nom et prénom visibles par les élèves de la classe (2026.11.26-1) : écrit par le prof seul
+      // Nom et prénom visibles par les élèves de la classe : écrit par le prof seul, chiffré (AES-GCM, clé classes/{cid}.cleNoms) depuis 2026.11.27-1
       allow update: if isProf() && resource.data.profId == request.auth.uid && onlyKeys(['nom'])
-        && request.resource.data.nom is string && request.resource.data.nom.size() <= 60;
+        && request.resource.data.nom is string && request.resource.data.nom.size() <= 300;
     }
 
     // ---------- Mot de passe personnalisé d'un élève ----------
@@ -168,6 +168,16 @@ service cloud.firestore {
       allow update: if isProf() && resource.data.profId == request.auth.uid
         && request.resource.data.profId == request.auth.uid;
       allow delete: if isProf() && resource.data.profId == request.auth.uid;
+      // Feuille de match préparée par un élève (2026.11.27-1) : visible en direct par sa classe ; il peut seulement la terminer
+      allow create: if isEleve() && request.resource.data.libre == true
+        && request.resource.data.kind == 'feuille'
+        && request.resource.data.par == request.auth.uid
+        && request.resource.data.classeId == me().classeId
+        && request.resource.data.profId == me().profId
+        && request.resource.data.active == true
+        && request.resource.data.poules is list && request.resource.data.poules.size() == 1;
+      allow update: if isEleve() && resource.data.get('libre', false) == true && resource.data.par == request.auth.uid
+        && onlyKeys(['active']) && request.resource.data.active == false;
       // Scores : tous les élèves de la classe pendant la séance ouverte, et le prof
       match /matchs/{mid} {
         function sess() { return get(/databases/$(database)/documents/sessions/$(id)).data; }

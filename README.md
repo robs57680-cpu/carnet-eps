@@ -67,3 +67,11 @@ Si l'écran « Carnets des élèves » affiche une erreur d'index, ouvrez la con
 - `fb.js` : accès Firebase
 - `config.js` : configuration à compléter
 - `firestore.rules` : règles de sécurité à publier dans la console
+
+## 2026.11.27-1 — Feuille de match partagée, aller-retour, noms chiffrés
+- Feuille de match restylée (une poule par écran : en-tête bleu, Terrains, classement V/N/D/Diff, cartes de rotation, « J'arbitre » ; score saisi en touchant la pastille).
+- Aller simple / aller-retour par poule (automatique : aller-retour à 3 joueurs, aller simple à partir de 4). Match retour : clé + « _r ».
+- « Nouvelle feuille (même séance) » : nouvelle poule avec d'autres joueurs (sessions libre:true, parId = séance).
+- Une feuille préparée (élève ou prof) s'affiche en direct dans la classe (onSnapshot) ; chacun arbitre depuis son téléphone.
+- Noms visibles par les élèves chiffrés AES-GCM 256 (clé classes/{cid}.cleNoms) ; les anciens noms en clair sont rechiffrés à l'ouverture de la classe par le prof.
+- Règles Firestore modifiées (sessions : création par l'élève ; logins.nom ≤ 300).
