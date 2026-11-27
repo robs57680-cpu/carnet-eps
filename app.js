@@ -1,8 +1,8 @@
 // Carnet d'entraînement EPS : application (élève, prof, développeur)
-import * as fb from "./fb.js?v=2026.11.27-4";
-import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.27-4";
-import { qrSvg } from "./qr.js?v=2026.11.27-4";
-const APP_VERSION="2026.11.27-4";
+import * as fb from "./fb.js?v=2026.11.27-5";
+import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.27-5";
+import { qrSvg } from "./qr.js?v=2026.11.27-5";
+const APP_VERSION="2026.11.27-5";
 
 /* ---------- Référentiel (paramètres par défaut, modifiables dans l'onglet Prof) ---------- */
 const DEF_SETTINGS={tol:5,themes:{
@@ -451,7 +451,7 @@ async function printQr(ids){const L=ids?eleves.filter(e=>ids.includes(e.id)):ele
 /* 2026.11.27-3 : PDF généré dans l'appli (window.print() est ignoré sur beaucoup de téléphones, surtout appli sur l'écran d'accueil) */
 let qrPdfUrl=null;
 async function qrPrintNow(L){const rep=getReperes(classe.id);let blob;
-  try{const m=await import("./qrpdf.js?v=2026.11.27-4");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
+  try{const m=await import("./qrpdf.js?v=2026.11.27-5");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
   catch(x){console.error(x);toast("Impossible de créer le PDF : "+((x&&x.message)||x));return}
   const n=L.length,nom=`fiches-connexion-${slug(classe.nom)||"classe"}${n===1?"-"+L[0].numero:""}.pdf`,file=new File([blob],nom,{type:"application/pdf"});
   if(qrPdfUrl)URL.revokeObjectURL(qrPdfUrl);qrPdfUrl=URL.createObjectURL(blob);
@@ -843,7 +843,7 @@ main.addEventListener("submit",async e=>{e.preventDefault();const f=e.target;
   if(f.id==="gen-form"){if(!iaBusy)iaGenerer();return}
   if(f.id==="ia-key"){const v=$("#ik-val").value.trim(),err=$("#ik-err"),btn=f.querySelector("button[type=submit]");err.textContent="";if(!v){err.textContent="Collez votre clé.";return}
     btn.disabled=true;btn.textContent="Vérification…";
-    try{const ia=await import("./ia.js?v=2026.11.27-4");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
+    try{const ia=await import("./ia.js?v=2026.11.27-5");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
     catch(x){btn.disabled=false;btn.textContent="Vérifier et enregistrer";err.textContent=/40[013]|API key|API_KEY/i.test(String(x&&x.message))?"Cette clé est refusée par Google. Vérifiez qu'elle est complète.":/429|quota/i.test(String(x&&x.message))?"Clé valide mais quota déjà atteint aujourd'hui.":authMsg(x)}return}
   if(f.id==="new-prof"){createProf($("#np-email").value);return}
   if(f.id==="chg-pwd"){const a=$("#cp-1").value,b=$("#cp-2").value,err=$("#cp-err");if(a!==b){err.textContent="Les deux mots de passe sont différents.";return}
@@ -855,7 +855,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   const b=e.target.closest("[data-act]");if(!b)return;if(b.dataset.act==="openEleve"&&e.target.closest(".noclk"))return;
   const a=b.dataset.act,i=+b.dataset.i;
   if(a==="retryNow"){retryNow();return}
-  if(a==="iaStop"){import("./ia.js?v=2026.11.27-4").then(ia=>ia.annulerIA()).catch(()=>{});return}
+  if(a==="iaStop"){import("./ia.js?v=2026.11.27-5").then(ia=>ia.annulerIA()).catch(()=>{});return}
   if(/^(cr|mAddBloc|mPaste)/.test(a)&&crClick(a,b))return;
   if(/^(co|cc)[A-Z]/.test(a)&&coClick(a,b))return;
   if(/^cp[A-Z]/.test(a)&&cpClick(a,b))return;
@@ -975,7 +975,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   if(a==="opOpen"){opOpen();return}
   if(a==="opMode"){if(OP&&OP.draft){OP.draft.mode=b.dataset.v==="eleves"?"eleves":"prof";rerenderKeep()}return}
   if(a==="opNew"){if(matchUnsub){matchUnsub();matchUnsub=null}FE=null;OP.draft=newDraft();render();return}
-  if(a==="opHist"){const s=OP.sessions.find(z=>z.id===b.dataset.id);if(s)openFeuilleProf(s);return}
+  if(a==="opHist"){const s=[...OP.sessions,...(OP.libres||[])].find(z=>z.id===b.dataset.id);if(s)openFeuilleProf(s);return}
   if(a==="opClose"){confirmBox("Clôturer la séance ?","Les élèves ne pourront plus modifier les scores. Vous pourrez la rouvrir.","Clôturer",async()=>{try{await fb.updateSession(FE.S.id,{active:false});FE.S.active=false;for(const k of (OP&&OP.kids||[]).filter(k=>k.active&&k.parId===FE.S.id)){try{await fb.updateSession(k.id,{active:false})}catch(y){console.warn(y)}}closeModal();toast("Séance clôturée");render()}catch(x){closeModal();toast(authMsg(x))}});return}
   if(a==="opReopen"){(async()=>{try{for(const s of OP.sessions.filter(z=>z.active&&z.id!==FE.S.id)){await fb.updateSession(s.id,{active:false});s.active=false}await fb.updateSession(FE.S.id,{active:true});FE.S.active=true;toast("Séance rouverte");render()}catch(x){toast(authMsg(x))}})();return}
   if(a==="opSaveCls"){(async()=>{try{const m={...(OP.cls.outilsCfg||{}),[OP.item.id]:OP.cfgCls};await fb.updateClasse(OP.cls.id,{outilsCfg:m});OP.cls.outilsCfg=m;toast("Réglages enregistrés pour la classe")}catch(x){toast(authMsg(x))}})();return}
@@ -1681,8 +1681,35 @@ async function openCorrTab(){RETRY=()=>openCorrTab();go("loading",{msg:"Chargeme
   try{const L=await fb.listCorrections(me.uid,classe.id);const acts=(classeDossiers||[]).flatMap(x=>x.carnets.map(k=>({id:k.id,titre:k.titre,pub:k.pub,dos:x.d.titre})));
     (classeActs||[]).forEach(a=>{if(!acts.some(x=>x.id===a.id))acts.push({id:a.id,titre:a.titre,pub:true})});
     L.forEach(c=>{if(!acts.some(x=>x.id===c.activite))acts.push({id:c.activite,titre:c.activite===CA5_ID?"Cross training CA5":"Carnet",pub:true})});
-    CX={list:L.sort((a,b)=>String(a.date).localeCompare(String(b.date))),acts};classeTab="correction";go("classe")}
+    CX={list:L.sort((a,b)=>String(a.date).localeCompare(String(b.date))),acts};await cxfLoad();classeTab="correction";go("classe")}
   catch(e){console.error(e);go("error",{msg:authMsg(e)})}}
+/* --- 2026.11.27-5 : feuilles de match de la classe dans l'onglet Correction, classements en direct --- */
+let CXF=null;
+function cxfStop(){if(!CXF)return;Object.values(CXF.w).forEach(u=>{try{u()}catch(e){}});CXF.w={};if(CXF.wa){try{CXF.wa()}catch(e){}CXF.wa=null}}
+const cxfIci=()=>CXF&&classe&&classe.id===CXF.cid&&(route.name==="loading"||(route.name==="classe"&&classeTab==="correction"));
+const cxfRe=()=>{if(route.name==="classe")rerenderKeep()};
+async function cxfLoad(){cxfStop();const cid=classe.id;CXF={cid,list:[],M:{},w:{},err:""};
+  try{const L=await fb.listSessionsClasse(me.uid,cid);CXF.list=L.filter(s=>s.kind==="feuille"&&!s.prep).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.active?1:0)-(a.active?1:0)).slice(0,20)}catch(e){console.warn(e);CXF.err=authMsg(e)}
+  await Promise.all(CXF.list.map(s=>chargerPseudos(s.noms).catch(()=>{})));
+  CXF.list.slice(0,8).forEach(cxfWatch);
+  try{CXF.wa=fb.watchSessionsActives(cid,me.uid,list=>{if(!CXF||CXF.cid!==cid)return;if(!cxfIci()){cxfStop();return}let neuf=false;
+    list.filter(s=>s.kind==="feuille"&&!s.prep).forEach(s=>{const i=CXF.list.findIndex(x=>x.id===s.id);if(i>=0)CXF.list[i]={...CXF.list[i],...s};else{CXF.list.unshift(s);neuf=true;chargerPseudos(s.noms).then(()=>cxfIci()&&cxfRe()).catch(()=>{})}if(!CXF.w[s.id])cxfWatch(s)});
+    CXF.list.forEach(s=>{if(s.active&&!list.some(x=>x.id===s.id))s.active=false});cxfRe()})}catch(e){console.warn(e)}}
+function cxfWatch(s){if(!CXF||CXF.w[s.id])return;const cid=CXF.cid;
+  CXF.w[s.id]=fb.watchMatchs(s.id,async list=>{if(!CXF||CXF.cid!==cid)return;if(!cxfIci()){cxfStop();return}CXF.M[s.id]=Object.fromEntries(list.map(x=>[x.id,x]));
+    const S=cxfS(s);await chargerPseudos(S.noms).catch(()=>{});cxfRe()})}
+function cxfS(s){const M=CXF.M[s.id]||{},S={...s,poules:(s.poules||[]).map(p=>({...p,joueurs:[...(p.joueurs||[])]}))};if(S.groupesLibres)fmInsc(S,M);else fmArbApply(S,M);return S}
+function vCxFeuilles(){if(!CXF||CXF.cid!==classe.id)return"";const rep=getReperes(classe.id);
+  const nm=(u,S)=>esc(nomUnique(rep[u]||nomDe(u,S.noms)));
+  const cards=CXF.list.map((s,k)=>{const M=CXF.M[s.id],S=cxfS(s);
+    const pou=M?S.poules.map((P,pi)=>{const ar=arOf(S,M,pi),pl=planning(P.joueurs,fmTer(S,M,pi),ar),cl=classement(P.joueurs,pi,M,ar),f=pl.filter(x=>scoresOf(M,pi,x.a,x.b,x.leg)).length,fin=pl.length&&f===pl.length;
+      return`<div class="fm-rp"><div class="fm-pbh"><b>${esc(P.nom)}</b><span class="hint">${f} / ${pl.length} matchs${fin?" · ✓ terminée":""}</span></div>
+      <div class="scroll"><table class="classt"><thead><tr><th>#</th><th>Joueur</th><th>V</th><th>N</th><th>D</th><th>Diff</th></tr></thead><tbody>${cl.map((r,i)=>`<tr><td>${i+1}</td><td>${nm(r.u,S)}${fin&&cl.length>1?(i===0?" 🏆":i===cl.length-1?" 😢":""):""}</td><td>${r.v}</td><td>${r.n}</td><td>${r.d}</td><td>${r.pm-r.pe>0?"+":""}${r.pm-r.pe}</td></tr>`).join("")}</tbody></table></div>
+      ${fmArbs(P).length?`<p class="hint" style="margin:4px 0 0">⚖️ Arbitre${fmArbs(P).length>1?"s":""} : ${fmArbs(P).map(u=>nm(u,S)).join(", ")}</p>`:""}</div>`}).join(""):`<button class="btn ghost small" data-act="cxfVoir" data-id="${esc(s.id)}">Afficher les classements</button>`;
+    return`<details class="fm-cx"${s.active||k===0?" open":""}><summary><strong>${s.active?"🟢 ":""}${esc(s.titre||"Feuille de match")}</strong> <span class="hint">· ${fmtDate(s.date)}${s.libre&&s.parLogin?` · ajoutée par ${esc(s.parL?nomL(s.parL):s.parLogin)}`:""}${s.active?" · en direct":" · terminée"}</span></summary>
+      <div class="stack" style="gap:8px;margin-top:8px">${pou}<div class="row"><button class="btn small primary" data-act="cxfOpen" data-id="${esc(s.id)}">Ouvrir · préparer la séance suivante →</button></div></div></details>`}).join("");
+  return`<section class="card stack" style="gap:10px"><div class="sec-h"><h3>🏆 Feuilles de match</h3><span class="spacer"></span><span class="hint">en direct</span><button class="btn ghost small" data-act="cxfReload" aria-label="Actualiser">↻</button></div>
+    ${CXF.err?`<p class="err" style="margin:0">${esc(CXF.err)}</p>`:""}${cards||'<p class="hint" style="margin:0">Aucune feuille de match pour cette classe.</p>'}</section>`}
 function vCorrTab(){if(!CX)return`<div class="card"><p style="margin:0">Chargement…</p></div>`;const rep=getReperes(classe.id);
   const who=c=>{const e=eleves.find(x=>(c.eleves||[]).includes(x.id));return`<strong>${e?"N°"+e.numero:""}${e&&rep[e.id]?" · "+esc(rep[e.id]):""}</strong><div class="hint"><code>${esc(c.eleveLogin||"")}</code></div>`};
   const cards=CX.acts.map(a=>{const L=CX.list.filter(c=>c.activite===a.id),nb=L.filter(c=>!c.envoye).length;
@@ -1699,7 +1726,7 @@ function vCorrTab(){if(!CX)return`<div class="card"><p style="margin:0">Chargeme
       ${jl.length?`<div class="sec-h" style="margin-top:14px"><h3 style="font-size:1rem">⚖️ Notes de juge</h3><span class="hint">Calculées automatiquement à partir des écarts avec vos corrections</span></div>
         <div class="row" style="gap:6px">${jl.map(j=>`<span class="chip"><code>${esc(j.login||"")}</code> <b>${fmtN(Math.round(j.s/j.n*10)/10)} / ${fmtN(j.max)}</b> <span class="hint">· ${j.n} page${j.n>1?"s":""}, ${j.ec} écart${j.ec>1?"s":""}</span></span>`).join("")}</div>`:""}`
       :`<p class="hint" style="margin:0">Aucune correction. Ouvrez un carnet d'élève puis « Corriger » sur une page.</p>`}</section>`}).join("");
-  return`<p class="hint" style="margin:0">Vos corrections restent privées jusqu'à l'envoi. Une correction envoyée n'est visible par l'élève que si « Élève voit » est coché ; il voit alors ses choix et ceux de son juge face aux vôtres.</p>${cards||'<div class="card"><p style="margin:0">Aucun carnet dans cette classe.</p></div>'}`}
+  return`${vCxFeuilles()}<p class="hint" style="margin:0">Vos corrections restent privées jusqu'à l'envoi. Une correction envoyée n'est visible par l'élève que si « Élève voit » est coché ; il voit alors ses choix et ceux de son juge face aux vôtres.</p>${cards||'<div class="card"><p style="margin:0">Aucun carnet dans cette classe.</p></div>'}`}
 async function cxPatch(c,patch){const d={...c,...patch};d.visible=!!(d.envoye&&d.partage!==false);const up={...patch,visible:d.visible};
   try{await fb.updateCorrection(c.id,up);Object.assign(c,up);return true}catch(e){toast(authMsg(e));return false}}
 async function cxOpen(id){const c=CX&&CX.list.find(x=>x.id===id);if(!c)return;await openSuivi(c.activite);if(route.name!=="suivi")return;
@@ -1711,6 +1738,10 @@ function corrClick(a,b){
   if(a==="cView"){const s=curS();if(s){CVIEW=CVIEW===s.id?null:s.id;rerenderKeep()}return true}
   if(a==="cxOpen"){cxOpen(b.dataset.id);return true}
   if(a==="cxSuivi"){openSuivi(b.dataset.a);return true}
+  if(a==="cxfReload"){cxfLoad().then(()=>rerenderKeep());return true}
+  if(a==="cxfVoir"){const s=CXF&&CXF.list.find(x=>x.id===b.dataset.id);if(s)cxfWatch(s);return true}
+  if(a==="cxfOpen"){const s=CXF&&CXF.list.find(x=>x.id===b.dataset.id);if(!s)return true;const par=s.parId&&CXF.list.find(x=>x.id===s.parId),did=s.dossierId||(par&&par.dossierId),oid=s.outilId||(par&&par.outilId);cxfStop();
+    if(did&&oid)openOutilProf(classe.id,did,oid,s.id);else{const cid=classe.id;openFeuille(s.id,()=>openClasse(cid).then(()=>openCorrTab()))}return true}
   if(a==="cxSend"){const c=CX.list.find(x=>x.id===b.dataset.id);if(c)cxPatch(c,{envoye:true,envoyeLe:new Date().toISOString()}).then(ok=>{if(ok){toast(c.visible?"Correction envoyée":"Correction envoyée (masquée pour l'élève)");rerenderKeep()}});return true}
   if(a==="cxSendAll"){const L=CX.list.filter(x=>x.activite===b.dataset.a&&!x.envoye);
     confirmBox("Envoyer les corrections ?",`${L.length} correction${L.length>1?"s":""} vont être distribuées. Seules celles cochées « Élève voit » seront visibles par les élèves.`,"Envoyer",async()=>{closeModal();let ok=0;for(const c of L)if(await cxPatch(c,{envoye:true,envoyeLe:new Date().toISOString()}))ok++;toast(`${ok} correction${ok>1?"s":""} envoyée${ok>1?"s":""}`);rerenderKeep()});return true}
@@ -1920,13 +1951,13 @@ async function iaGenerer(){const fv=id=>{const x=$(id);return x&&x.files?x.files
   if(mode==="phrase"&&consignes.length<8){err.textContent="Décrivez votre carnet en une ou deux phrases.";return}
   if((f1&&f1.size>15e6)||(f2&&f2.size>15e6)){err.textContent="Fichier trop lourd (15 Mo maximum chacun).";return}
   iaBusy=true;render();
-  try{const ia=await import("./ia.js?v=2026.11.27-4");const fichiers=[];
+  try{const ia=await import("./ia.js?v=2026.11.27-5");const fichiers=[];
     if(f1)fichiers.push({role:"referentiel",mime:f1.type||"application/pdf",base64:await fileToB64(f1)});
     if(f2)fichiers.push({role:"fiche",mime:f2.type||"application/pdf",base64:await fileToB64(f2)});
     let m;if(mode==="fidele"){const r=await ia.genererFicheFidele({fichiers,consignes,cle:IAKEY});m=r&&r.modele?r.modele:r;if(!r||!r.gabarit||!r.gabarit.html)throw new Error("Réponse de l'IA illisible.");m.gabarit=r.gabarit;if(r.versions&&!m.versions)m.versions=r.versions;m.partage=m.partage==="groupe"?"groupe":"coach";
       try{const pr=/pdf/i.test(f2.type)||/\.pdf$/i.test(f2.name)?await pdfParts(f2,()=>{}):{type:"images",parts:await imageParts(f2)};m.gabarit.ficheId=await fb.addFiche({profId:me.uid,activite:dossier?dossier.id:"",titre:"Fiche d'origine · "+String(m.titre||f2.name).slice(0,60),type:pr.type,origine:true},pr.parts)}catch(x){console.warn("fiche d'origine",x)}}
     else m=await ia.genererModele({fichiers,texte:texte.slice(0,60000),consignes,cle:IAKEY,mode});iaBusy=false;dosGen=false;startEditor({modele:null,brouillon:iaGrilleAfl(m)});toast("Ébauche prête : modifiez-la en bac à sable, puis publiez")}
-  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.27-4");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
+  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.27-5");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
 /* Après l'IA : un tableau à double entrée que rien ne lit donne la note de l'AFL1 (jamais une autoévaluation) — 2026.11.21-16 */
 function iaInfo(t){openModal(`<h3>✨ Ce que l'IA a fait</h3><p>${esc(t)}</p><p class="hint">Vérifiez dans l'aperçu, puis publiez. « ↶ Annuler » revient à la version d'avant.</p><div class="row"><span class="spacer"></span><button class="btn primary" data-mact="close">OK</button></div>`)}
 function iaGrilleAfl(m){if(!m||!Array.isArray(m.sections)||!Array.isArray(m.criteres))return m;
@@ -1937,8 +1968,8 @@ async function iaModifier(){const ta=$("#ia-req");if(ta)iaDraft=ta.value;const r
   const fl=iaFile||($("#ia-file")&&$("#ia-file").files[0])||null;if(fl&&fl.size>15e6){err.textContent="Fichier trop lourd (15 Mo maximum).";return}
   let fichiers=[];try{if(fl)fichiers=[{mime:fl.type||"application/pdf",base64:await fileToB64(fl)}]}catch(x){}
   iaBusy=true;rerenderKeep();
-  try{const ia=await import("./ia.js?v=2026.11.27-4");const g0=modeleEdit.draft.gabarit;const m=await ia.modifierModele(normModele(modeleEdit.draft),req,IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
-  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.27-4");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
+  try{const ia=await import("./ia.js?v=2026.11.27-5");const g0=modeleEdit.draft.gabarit;const m=await ia.modifierModele(normModele(modeleEdit.draft),req,IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
+  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.27-5");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
 async function saveModele(quiet){const E=modeleEdit,M=normModele(E.draft);E.draft=M;
   try{if(E.id)await fb.updateModele(E.id,{titre:M.titre,ca:M.ca,brouillon:M,statut:E.statut});
     else if(E.fixedId){await fb.setModele(E.fixedId,{profId:me.uid,titre:M.titre,ca:M.ca,brouillon:M,modele:E.pub||null,statut:E.statut});E.id=E.fixedId}
@@ -2176,7 +2207,7 @@ function vDossierEleve(){const d=dossier,its=dossierItems.filter(x=>x.t==="fiche
   <div class="dos-h"><button class="dos-back" data-nav="acts" aria-label="Retour">${IC.chev}</button><div><h1>Carnet d'entraînement</h1><p>EPS${k?" · Bac":""}</p></div><span class="spacer"></span><button class="dos-st" data-act="dosTab" data-t="res" aria-label="Mes résultats">${IC.bars}</button></div>
   ${vVueBanner(true)}
   <div class="dos-seg" role="tablist"><button role="tab" data-act="dosTab" data-t="act" aria-selected="${dosTab==="act"}"><span>${IC.cal}</span>Mes activités</button><button role="tab" data-act="dosTab" data-t="res" aria-selected="${dosTab==="res"}"><span>${IC.trophy}</span>Mes résultats</button></div>
-  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.27-4" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
+  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.27-5" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
   ${dosTab==="res"?qResItems(its)+coResItems(its)+(carnets.length||its.some(x=>x.kind==="co")?carnets.map(x=>`<div class="dl-it carnet"><span class="dl-ic">${IC.trophy}</span><div class="dl-t"><b>${esc(x.titre)}</b><small>Bilan et note de ton carnet</small></div><button class="dl-go" data-act="openBilan" data-a="${x.id}">Voir ${IC.arrow}</button></div>`).join(""):`<section class="ec-empty">Pas encore de carnet dans cette activité.</section>`)
     :(its.length?its.map(item).join(""):`<section class="ec-empty">Ton enseignant n'a encore rien déposé dans cette activité.</section>`)}</div>`}
 /* --- Prof : dossiers --- */
@@ -2313,7 +2344,7 @@ async function importer(e){stockBusy=e.id;rerenderKeep();
 const OUTILS={feuille:{ic:"🏆",nom:"Feuille de match"},scoreur:{ic:"⏱️",nom:"Scoreur"}};
 const CFG_DEF={bonus:[{label:"Bonus",val:3}],duree:0,terrains:2};
 const normCfg=c=>{c=c||{};const b=(Array.isArray(c.bonus)?c.bonus:CFG_DEF.bonus).slice(0,3).map(x=>({label:String(x&&x.label||"Bonus").slice(0,14),val:Math.max(1,Math.min(20,parseInt(x&&x.val)||1))}));
-  return{bonus:b,bonusMode:c.bonusMode==="eval"?"eval":"score",duree:Math.max(0,Math.min(60,parseFloat(c.duree)||0)),terrains:Math.max(1,Math.min(4,parseInt(c.terrains)||2))}};
+  return{bonus:b,bonusMode:c.bonusMode==="eval"?"eval":"score",duree:Math.max(0,Math.min(60,parseFloat(c.duree)||0)),terrains:Math.max(1,Math.min(4,parseInt(c.terrains)||2)),services:Math.max(0,Math.min(99,parseInt(c.services)||0))}};
 const cfgFor=(item,cls,sess)=>normCfg(sess&&sess.reglages||(cls&&cls.outilsCfg&&cls.outilsCfg[item.id])||item.cfg||CFG_DEF);
 let OP=null,FE=null,matchUnsub=null,pseudoCache={},PSEUDO_RAW={};
 /* --- Pseudos --- */
@@ -2345,24 +2376,26 @@ const FM_IC={
   scale:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v17M7 20h10M5 6h14M12 5.5V6"/><path d="M5 6 2.5 12.5a3 3 0 0 0 5 0L5 6zM19 6l-2.5 6.5a3 3 0 0 0 5 0L19 6z"/></svg>`,
   rot:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.2-4.6L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.2 4.6L20 16"/><path d="M20 20.5V16h-4.5"/></svg>`};
 let FM_PI={};
-function fmPi(S){const k=S.id||"x";if(FM_PI[k]==null){const m=S.poules.findIndex(p=>p.joueurs.includes(me.uid));FM_PI[k]=m>=0?m:0}return Math.max(0,Math.min(FM_PI[k],S.poules.length-1))}
+const fmArbs=P=>Array.isArray(P&&P.arbitres)?P.arbitres:[];
+function fmPi(S){const k=S.id||"x";if(FM_PI[k]==null){let m=S.poules.findIndex(p=>p.joueurs.includes(me.uid));if(m<0)m=S.poules.findIndex(p=>fmArbs(p).includes(me.uid));FM_PI[k]=m>=0?m:0}return Math.max(0,Math.min(FM_PI[k],S.poules.length-1))}
 function fmTer(S,M,pi){return Math.max(1,Math.min(4,parseInt((M["cfg_"+pi]||{}).terrains)||cfgFor({},null,S).terrains))}
 function fmInscListe(S){/* élèves de la classe pouvant être inscrits */
   if(me.role==="eleve"){if(!ROSTER){if(!NOML_LOAD){NOML_LOAD=true;loadRoster().then(()=>{NOML_LOAD=false;rerenderKeep()}).catch(()=>{NOML_LOAD=false})}return null}
     return[{uid:me.uid,login:me.login,ps:me.pseudo||"",lab:"Moi"},...ROSTER.filter(r=>r.uid&&r.uid!==me.uid).map(r=>({uid:r.uid,login:r.login,ps:r.ps||"",lab:nomUnique(r.pseudo||r.login)}))]}
   const el=OP&&OP.cls&&OP.cls.id===S.classeId?OP.eleves:[];return el.map(e=>({uid:e.id,login:e.login,ps:PSEUDO_RAW[e.id]||"",lab:`N°${e.numero} · ${fmNomProf(e.id)}`}))}
-function vInscPoule(S,M,pi,edit){const P=S.poules[pi],pris=new Set(S.poules.flatMap(p=>p.joueurs)),L=fmInscListe(S),plein=P.joueurs.length>=8,moiPris=pris.has(me.uid);
-  const dispo=(L||[]).filter(x=>!pris.has(x.uid));
+function vInscPoule(S,M,pi,edit){const P=S.poules[pi],A=fmArbs(P),pris=new Set(S.poules.flatMap(p=>[...p.joueurs,...fmArbs(p)])),L=fmInscListe(S),plein=P.joueurs.length>=8,moiPris=pris.has(me.uid);
+  const dispo=(L||[]).filter(x=>!pris.has(x.uid)).filter(x=>x.uid!==me.uid||me.role!=="eleve");
   return`<div class="fm2-insc"><div class="fm-chips">${P.joueurs.map(u=>`<span class="fm-chip">${esc(u===me.uid?"Moi":fmNom(u))}${edit?`<button data-fm2="desinsc" data-u="${u}" aria-label="Retirer ${esc(fmNom(u))} de la poule">✕</button>`:""}</span>`).join("")||'<span class="hint">Personne pour l\'instant</span>'}</div>
-    ${edit?(plein?`<p class="hint" style="margin:0">Poule complète (8 joueurs).</p>`:`<div class="row" style="gap:8px">${me.role==="eleve"&&!moiPris?`<button class="btn small primary" data-fm2="insc" data-u="${me.uid}">✋ M'inscrire ici</button>`:""}
-      ${L===null?`<span class="hint">Chargement de la classe…</span>`:dispo.length?`<select data-fm2insc="${pi}" aria-label="Inscrire un joueur dans ${esc(P.nom)}" style="flex:1;min-width:0"><option value="">+ Inscrire un joueur…</option>${dispo.filter(x=>x.uid!==me.uid||me.role!=="eleve").map(x=>`<option value="${x.uid}">${esc(x.lab)}</option>`).join("")}</select>`:`<span class="hint">Tous les élèves sont inscrits.</span>`}</div>`):""}
+    ${A.length?`<div class="fm-chips">${A.map(u=>`<span class="fm-chip">⚖️ ${esc(u===me.uid?"Moi":fmNom(u))} <small>arbitre</small>${edit?`<button data-fm2="desinsc" data-u="${u}" aria-label="Retirer l'arbitre ${esc(fmNom(u))}">✕</button>`:""}</span>`).join("")}</div>`:""}
+    ${edit?`<div class="row" style="gap:8px">${me.role==="eleve"&&!moiPris?`${plein?"":`<button class="btn small primary" data-fm2="insc" data-u="${me.uid}">✋ M'inscrire ici</button>`}<button class="btn small" data-fm2="inscArb" data-u="${me.uid}">⚖️ Je suis arbitre (dispensé)</button>`:""}
+      ${L===null?`<span class="hint">Chargement de la classe…</span>`:dispo.length?`${plein?"":`<select data-fm2insc="${pi}" aria-label="Inscrire un joueur dans ${esc(P.nom)}" style="flex:1;min-width:0"><option value="">+ Inscrire un joueur…</option>${dispo.map(x=>`<option value="${x.uid}">${esc(x.lab)}</option>`).join("")}</select>`}<select data-fm2arb="${pi}" aria-label="Ajouter un arbitre dispensé dans ${esc(P.nom)}" style="flex:1;min-width:0"><option value="">+ Arbitre dispensé…</option>${dispo.map(x=>`<option value="${x.uid}">${esc(x.lab)}</option>`).join("")}</select>`:`<span class="hint">Tous les élèves sont inscrits.</span>`}</div>${plein?`<p class="hint" style="margin:0">Poule complète (8 joueurs). On peut encore ajouter un arbitre.</p>`:""}`:""}
     <p class="hint" style="margin:0">${P.joueurs.length<3?`Inscrivez au moins 3 joueurs : les matchs apparaissent dès qu'il y en a 2.`:`Les matchs se mettent à jour à chaque inscription.`}</p></div>`}
-async function fmInscrire(u,pi){if(!FE||apercuBloque())return;const S=FE.S,P=S.poules[pi];if(!P)return;
-  if(S.poules.some(p=>p.joueurs.includes(u))){toast("Ce joueur est déjà inscrit dans une poule");return}if(P.joueurs.length>=8){toast("Poule complète (8 joueurs)");return}
+async function fmInscrire(u,pi,arb){if(!FE||apercuBloque())return;const S=FE.S,P=S.poules[pi];if(!P)return;
+  if(S.poules.some(p=>p.joueurs.includes(u)||fmArbs(p).includes(u))){toast("Cet élève est déjà inscrit dans une poule");return}if(!arb&&P.joueurs.length>=8){toast("Poule complète (8 joueurs)");return}
   const x=(fmInscListe(S)||[]).find(y=>y.uid===u)||{login:me.login,ps:me.pseudo||""};
-  try{await matchSet(S.id,"j_"+u,{u,pi,login:x.login||"",pseudo:x.ps||"",t:new Date().toISOString(),par:me.role==="eleve"?me.login:"prof"});toast("Joueur inscrit")}catch(e){toast(authMsg(e))}}
-async function fmDesinscrire(u){if(!FE)return;const S=FE.S,pi=S.poules.findIndex(p=>p.joueurs.includes(u));if(pi<0)return;
-  const joue=Object.values(FE.M).some(d=>d&&d.pi===pi&&(d.a===u||d.b===u)&&d.sa!=null&&d.sb!=null);
+  try{await matchSet(S.id,"j_"+u,{u,pi,arb:!!arb,login:x.login||"",pseudo:x.ps||"",t:new Date().toISOString(),par:me.role==="eleve"?me.login:"prof"});toast(arb?"Arbitre ajouté (il ne compte pas dans la poule)":"Joueur inscrit")}catch(e){toast(authMsg(e))}}
+async function fmDesinscrire(u){if(!FE)return;const S=FE.S,pi=S.poules.findIndex(p=>p.joueurs.includes(u)||fmArbs(p).includes(u));if(pi<0)return;
+  const joue=S.poules[pi].joueurs.includes(u)&&Object.values(FE.M).some(d=>d&&d.pi===pi&&(d.a===u||d.b===u)&&d.sa!=null&&d.sb!=null);
   if(joue){toast("Ce joueur a déjà un score : effacez d'abord ses scores pour le retirer");return}
   try{await matchSet(S.id,"j_"+u,{pi:-1,t:new Date().toISOString()});toast("Joueur retiré")}catch(e){toast(authMsg(e))}}
 function vFeuille(S,M,edit){if(!S.poules||!S.poules.length)return`<section class="card"><p class="hint" style="margin:0">Aucune poule sur cette feuille.</p></section>`;
@@ -2384,10 +2417,10 @@ function vFeuille(S,M,edit){if(!S.poules||!S.poules.length)return`<section class
       <span class="fm2-sel"><select id="fm2t-${pi}" data-ter="${pi}" ${edit?"":"disabled"} aria-label="Nombre de terrains">${[1,2,3,4].map(n=>`<option value="${n}" ${n===T?"selected":""}>${n} terrain${n>1?"s":""}</option>`).join("")}</select>${FM_IC.down}</span>
       <span class="fm2-info">${FM_IC.people}<span>${P.joueurs.length} joueurs · ${nrot} rotation${nrot>1?"s":""}</span></span></div>
     <div class="fm2-ar" role="group" aria-label="Type de matchs"><button data-fm2="ar" data-pi="${pi}" data-v="0" class="${ar?"":"on"}" aria-pressed="${!ar}" ${edit?"":"disabled"}>Aller simple</button><button data-fm2="ar" data-pi="${pi}" data-v="1" class="${ar?"on":""}" aria-pressed="${ar}" ${edit?"":"disabled"}>⇄ Aller-retour</button></div>
-    ${S.groupesLibres?vInscPoule(S,M,pi,edit):""}
+    ${S.groupesLibres?vInscPoule(S,M,pi,edit):vArbPoule(S,pi,edit)}
     <button class="fm2-det" data-fm="detail" data-pi="${pi}">${FM_IC.search}<span>Détail de la poule</span>${FM_IC.chev}</button>
     <table class="fm2-t"><thead><tr><th>#</th><th>Joueur</th><th>V</th><th>N</th><th>D</th><th>Diff</th>${ev?"<th>Bonus</th>":""}</tr></thead><tbody>
-      ${cl.map((r,i)=>`<tr${r.u===me.uid?' class="me"':""}><td><span class="fm2-rk">${i+1}</span></td><td>${esc(fmNom(r.u))}</td><td>${r.v}</td><td>${r.n}</td><td>${r.d}</td><td>${r.pm-r.pe>0?"+":""}${r.pm-r.pe}</td>${ev?`<td>${r.bo}</td>`:""}</tr>`).join("")}</tbody></table>
+      ${cl.map((r,i)=>`<tr${r.u===me.uid?' class="me"':""}><td><span class="fm2-rk">${i+1}</span></td><td>${esc(fmNom(r.u))}${nb&&faits===nb&&cl.length>1?(i===0?" 🏆":i===cl.length-1?" 😢":""):""}</td><td>${r.v}</td><td>${r.n}</td><td>${r.d}</td><td>${r.pm-r.pe>0?"+":""}${r.pm-r.pe}</td>${ev?`<td>${r.bo}</td>`:""}</tr>`).join("")}</tbody></table>
     <div class="fm2-rots">${rots.map((L,k)=>`<div class="fm2-rot${L.every(x=>scoresOf(M,pi,x.a,x.b,x.leg))?" done":""}"><div class="fm2-rn"><small>Rotation</small><b>${k+1}</b>${FM_IC.rot}</div><div class="fm2-ms">${L.map(ligne).join("")}</div></div>`).join("")}</div>
   </div></section>`}
 async function saveScore(el){if(!FE)return;const k=el.dataset.ms,a=el.dataset.a,b=el.dataset.b,row=el.closest(".mrow"),[ia,ib]=row.querySelectorAll("input.sc");
@@ -2402,45 +2435,73 @@ async function openFeuille(sid,back){RETRY=()=>openFeuille(sid,back);go("loading
 function fmInsc(S,M){if(!S||!S.groupesLibres)return;const base=S._base||(S._base=(S.poules||[]).map(p=>({...p,joueurs:[]})));
   const J=Object.values(M||{}).filter(x=>x&&String(x.id||"").startsWith("j_")&&x.u&&x.pi>=0&&x.pi<base.length).sort((a,b)=>String(a.t||"").localeCompare(String(b.t||"")));
   S.noms={...(S.noms||{})};J.forEach(x=>{if(!S.noms[x.u])S.noms[x.u]={login:x.login||"",pseudo:x.pseudo||""}});
-  S.poules=base.map((p,i)=>({...p,joueurs:J.filter(x=>x.pi===i).map(x=>x.u)}))}
+  S.poules=base.map((p,i)=>({...p,joueurs:J.filter(x=>x.pi===i&&!x.arb).map(x=>x.u),arbitres:J.filter(x=>x.pi===i&&x.arb).map(x=>x.u)}))}
+/* 2026.11.27-5 : arbitres dispensés — dans la poule mais hors classement et hors matchs. Prévus par le prof (poules[].arbitres) ou ajoutés pendant la séance : matchs/a_<uid> {u,pi,on} */
+function fmArbApply(S,M){if(!S||!S.poules||S.groupesLibres)return;const base=S._arb0||(S._arb0=S.poules.map(p=>[...fmArbs(p)]));
+  const D=Object.values(M||{}).filter(x=>x&&String(x.id||"").startsWith("a_")&&x.u).sort((a,b)=>String(a.t||"").localeCompare(String(b.t||"")));
+  S.noms={...(S.noms||{})};D.forEach(x=>{if(x.on&&!S.noms[x.u])S.noms[x.u]={login:x.login||"",pseudo:x.pseudo||""}});
+  S.poules=S.poules.map((p,i)=>{let A=[...(base[i]||[])];D.forEach(x=>{A=A.filter(u=>u!==x.u);if(x.on&&x.pi===i&&!p.joueurs.includes(x.u))A.push(x.u)});return{...p,arbitres:A}})}
+function vArbPoule(S,pi,edit){const P=S.poules[pi],A=fmArbs(P);if(!S.classeId||S.id==="local")return"";
+  const pris=new Set(S.poules.flatMap(p=>[...p.joueurs,...fmArbs(p)])),L=edit?fmInscListe(S):[],dispo=(L||[]).filter(x=>!pris.has(x.uid));
+  if(!A.length&&!(edit&&dispo.length))return"";
+  return`<div class="fm2-arbs">${A.length?`<span>⚖️ Arbitre${A.length>1?"s":""} dispensé${A.length>1?"s":""} (ne joue${A.length>1?"nt":""} pas) :</span>${A.map(u=>`<span class="fm-chip">${esc(u===me.uid?"Moi":fmNom(u))}${edit?`<button data-fm2="arbDel" data-u="${u}" data-pi="${pi}" aria-label="Retirer l'arbitre ${esc(fmNom(u))}">✕</button>`:""}</span>`).join("")}`:""}
+    ${edit&&dispo.length?`<select data-fmarbs="${pi}" aria-label="Ajouter un arbitre dispensé dans ${esc(P.nom)}" style="max-width:240px;height:34px"><option value="">+ Arbitre dispensé…</option>${dispo.map(x=>`<option value="${x.uid}">${esc(x.lab)}</option>`).join("")}</select>`:""}</div>`}
+async function fmArbSet(u,pi,on){if(!FE||apercuBloque())return;const S=FE.S;if(on&&S.poules.some(p=>p.joueurs.includes(u)||fmArbs(p).includes(u))){toast("Cet élève est déjà dans une poule");return}
+  const x=(fmInscListe(S)||[]).find(y=>y.uid===u)||{};
+  try{await matchSet(S.id,"a_"+u,{u,pi,on:!!on,login:x.login||"",pseudo:x.ps||"",t:new Date().toISOString()});toast(on?"Arbitre ajouté : il ne compte pas dans la poule":"Arbitre retiré")}catch(e){toast(authMsg(e))}}
+/* Fin de poule : le 1er reçoit un trophée animé, le dernier un emoji qui pleure (une fois par poule et par téléphone) */
+function fmFinCheck(){if(!FE||!FE.S||me.role!=="eleve"||!FE.S.active||FE.S.id==="local")return;const S=FE.S,pi=S.poules.findIndex(p=>p.joueurs.includes(me.uid));if(pi<0)return;
+  const P=S.poules[pi],ar=arOf(S,FE.M,pi),pl=planning(P.joueurs,fmTer(S,FE.M,pi),ar);if(!pl.length||!pl.every(x=>scoresOf(FE.M,pi,x.a,x.b,x.leg)))return;
+  const k=`fmFin_${S.id}_${pi}`;if(lsGet(k,false))return;lsSet(k,true);const cl=classement(P.joueurs,pi,FE.M,ar);if(cl.length<2)return;const r=cl.findIndex(x=>x.u===me.uid);
+  if(r===0)fmFinShow(true,P.nom);else if(r===cl.length-1)fmFinShow(false,P.nom);else toast(`${P.nom} terminée : tu finis ${r+1}e sur ${cl.length}`)}
+function fmFinShow(win,nom){const o=$("#fm-fin");if(o)o.remove();const el=document.createElement("div");el.id="fm-fin";el.className=win?"win":"lose";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");
+  el.innerHTML=`<div><div class="ff-ic" aria-hidden="true">${win?"🏆":"😭"}</div><h2>${win?"Bravo, tu gagnes la poule !":"Tu finis dernier…"}</h2><p>${esc(nom)}${win?" : 1re place. Tu montes peut-être à la prochaine séance !":" : la revanche, ce sera à la prochaine séance !"}</p><button class="btn primary" data-fmfin="1">${win?"Merci !":"OK…"}</button></div>`;
+  if(win)for(let i=0;i<40;i++){const c=document.createElement("i");c.className="conf";c.style.left=Math.random()*100+"vw";c.style.background=["#f5c518","#ff5a5f","#3fa9f5","#2fb35c","#ffffff"][i%5];c.style.animationDuration=(1.8+Math.random()*2)+"s";c.style.animationDelay=Math.random()*.8+"s";el.appendChild(c)}
+  document.body.appendChild(el);if(navigator.vibrate)navigator.vibrate(win?[80,60,80,60,200]:[400]);const t=setTimeout(()=>el.remove(),9000);el.addEventListener("click",e=>{if(e.target.closest("[data-fmfin]")||e.target===el){clearTimeout(t);el.remove()}})}
 function fmWatch(sid,routes){if(matchUnsub)matchUnsub();
-  const u1=fb.watchMatchs(sid,async list=>{if(!FE||FE.S.id!==sid)return;FE.M=Object.fromEntries(list.map(x=>[x.id,x]));if(FE.S.groupesLibres){fmInsc(FE.S,FE.M);await chargerPseudos(FE.S.noms)}if(routes.includes(route.name))rerenderKeep()});
-  const u2=fb.watchSession(sid,async S=>{if(!S||!FE||FE.S.id!==sid)return;const avant=JSON.stringify([FE.S.poules,FE.S.reglages,FE.S.active]);if(S.groupesLibres)S._base=(S.poules||[]).map(p=>({...p,joueurs:[]}));FE.S={...FE.S,...S};fmInsc(FE.S,FE.M);
+  const u1=fb.watchMatchs(sid,async list=>{if(!FE||FE.S.id!==sid)return;FE.M=Object.fromEntries(list.map(x=>[x.id,x]));if(FE.S.groupesLibres)fmInsc(FE.S,FE.M);else fmArbApply(FE.S,FE.M);await chargerPseudos(FE.S.noms);if(routes.includes(route.name)){rerenderKeep();fmFinCheck()}});
+  const u2=fb.watchSession(sid,async S=>{if(!S||!FE||FE.S.id!==sid)return;const avant=JSON.stringify([FE.S.poules,FE.S.reglages,FE.S.active]);if(S.groupesLibres)S._base=(S.poules||[]).map(p=>({...p,joueurs:[]}));else S._arb0=(S.poules||[]).map(p=>[...fmArbs(p)]);FE.S={...FE.S,...S};fmInsc(FE.S,FE.M);fmArbApply(FE.S,FE.M);
     if(avant!==JSON.stringify([FE.S.poules,FE.S.reglages,FE.S.active])){await chargerPseudos(FE.S.noms);if(routes.includes(route.name))rerenderKeep()}});
   matchUnsub=()=>{try{u1()}catch(e){}try{u2()}catch(e){}}}
 function vFeuillePage(){const S=FE.S,cfg=cfgFor({},null,S),edit=S.active||me.role!=="eleve";
   const P=(S.poules||[])[fmPi(S)]||{},peutNouv=S.active&&S.classeId&&(me.role!=="eleve"||flListeOK())&&P.joueurs&&P.joueurs.length;
   return`<div class="stack fm2-page"><div class="row"><button class="btn ghost small" data-act="feuilleBack">← Retour</button><span class="spacer"></span>${S.active?"":'<span class="chip">Terminée</span>'}<button class="btn small" data-act="scoreLibre">⏱️ Scoreur</button></div>
   ${vFeuille(S,FE.M,edit)}
-  <p class="hint fm2-note">${esc(S.titre||"Feuille de match")} · ${fmtDate(S.date)}${S.parLogin?` · préparée par ${esc(S.par===me.uid?"toi":S.parL?nomL(S.parL):S.parLogin)}`:""} · ${cfg.bonus.length?`Bonus : ${cfg.bonus.map(b=>`${esc(b.label)} ${cfg.bonusMode==="eval"?"(compté pour l'évaluation)":"+"+b.val}`).join(" · ")}`:"pas de bonus"}${cfg.duree?` · matchs de ${fmtN(cfg.duree)} min`:""}.<br>Touche le score pour l'écrire, ou « J'arbitre » pour compter les points avec le scoreur. Chacun peut arbitrer depuis son téléphone : les scores s'affichent en direct.</p>
+  <p class="hint fm2-note">${esc(S.titre||"Feuille de match")} · ${fmtDate(S.date)}${S.parLogin?` · préparée par ${esc(S.par===me.uid?"toi":S.parL?nomL(S.parL):S.parLogin)}`:""} · ${cfg.bonus.length?`Bonus : ${cfg.bonus.map(b=>`${esc(b.label)} ${cfg.bonusMode==="eval"?"(compté pour l'évaluation)":"+"+b.val}`).join(" · ")}`:"pas de bonus"}${cfg.duree?` · matchs de ${fmtN(cfg.duree)} min`:""}${cfg.services?` · matchs en ${cfg.services} services`:""}.<br>Touche le score pour l'écrire, ou « J'arbitre » pour compter les points avec le scoreur. Chacun peut arbitrer depuis son téléphone : les scores s'affichent en direct.</p>
   ${peutNouv||(S.libre&&S.active&&(S.par===me.uid||me.role!=="eleve"))?`<div class="fm2-acts">${peutNouv?`<button class="btn primary" data-fm2="nouv">＋ Nouvelle feuille (même séance)</button>`:""}${S.libre&&S.active&&(S.par===me.uid||me.role!=="eleve")?`<button class="btn ghost danger" data-fm2="fin">Terminer cette feuille</button>`:""}</div>`:""}</div>`}
 /* --- Scoreur plein écran --- */
 let SC=null,scTimer=null;
-function openScoreur(o){SC={A:{nom:o.a||"Équipe A",pts:0,h:[],b:{}},B:{nom:o.b||"Équipe B",pts:0,h:[],b:{}},cfg:normCfg(o.cfg),acc:0,t0:null,ctx:o.ctx||null,libre:!o.ctx,reglable:!!o.reglable,cfgOpen:false};
+function openScoreur(o){SC={A:{nom:o.a||"Équipe A",pts:0,h:[],b:{}},B:{nom:o.b||"Équipe B",pts:0,h:[],b:{}},cfg:normCfg(o.cfg),acc:0,t0:null,ctx:o.ctx||null,libre:!o.ctx,reglable:!!o.reglable,cfgOpen:false,swap:!!lsGet("scSwap",false)};
   let el=$("#scoreur");if(!el){el=document.createElement("div");el.id="scoreur";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label","Scoreur");document.body.appendChild(el)}
   document.body.classList.add("sc-open");scRender();scTimer=setInterval(scTick,250)}
 function closeScoreur(){clearInterval(scTimer);scTimer=null;SC=null;const el=$("#scoreur");if(el)el.remove();document.body.classList.remove("sc-open")}
 const scEl=()=>SC.acc+(SC.t0?Date.now()-SC.t0:0);
 function scClock(){const ms=scEl(),d=SC.cfg.duree*60000;let t=d?Math.max(0,d-ms):ms;const s=Math.floor(t/1000)+(d&&t%1000?1:0);return`${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`}
 function scTick(){if(!SC)return;const c=$("#sc-clock");if(c)c.textContent=scClock();if(SC.cfg.duree&&SC.t0&&scEl()>=SC.cfg.duree*60000){SC.acc=SC.cfg.duree*60000;SC.t0=null;scRender();toast("Temps écoulé !");if(navigator.vibrate)navigator.vibrate([200,100,200])}}
-function scSide(k){const T=SC[k],c=k==="A"?"blue":"orange";
+/* 2026.11.27-5 : match en N services = N appuis sur les boutons de points (bonus compris quand ils comptent dans le score), quel que soit le score */
+const scJoues=()=>[SC.A,SC.B].reduce((n,T)=>n+T.h.filter(h=>!h.bonus).length,0);
+const scFini=()=>SC.cfg.services>0&&scJoues()>=SC.cfg.services;
+function scSide(k){const T=SC[k],c=k==="A"?"blue":"orange",fin=scFini();
   return`<div class="sc-team ${c}"><div class="sc-emb" aria-hidden="true">${esc((T.nom.trim()[0]||"?").toUpperCase())}</div>
     ${SC.libre?`<input class="sc-name" data-scn="${k}" value="${esc(T.nom)}" maxlength="20" aria-label="Nom ${k==="A"?"de la première équipe":"de la deuxième équipe"}">`:`<div class="sc-name">${esc(T.nom)}</div>`}
     <div class="sc-score" aria-live="polite">${T.pts}</div>
     ${SC.cfg.bonusMode==="eval"&&SC.cfg.bonus.length?`<div class="sc-bcount">${SC.cfg.bonus.map(b=>`<span>${esc(b.label)} ×${T.b[b.label]||0}</span>`).join("")}</div>`:""}
-    <div class="sc-btns"><button class="sc-pt" data-sc="${k}" data-v="1"><b>+1</b><small>Point</small></button>${SC.cfg.bonus.map(b=>`<button data-sc="${k}" data-v="${b.val}" data-l="${esc(b.label)}" data-bonus="1"><b>+${b.val}</b><small>${esc(b.label)}</small></button>`).join("")}</div>
+    <div class="sc-btns"><button class="sc-pt" data-sc="${k}" data-v="1" ${fin?"disabled":""}><b>+1</b><small>Point</small></button>${SC.cfg.bonus.map(b=>`<button data-sc="${k}" data-v="${b.val}" data-l="${esc(b.label)}" data-bonus="1" ${fin&&SC.cfg.bonusMode!=="eval"?"disabled":""}><b>+${b.val}</b><small>${esc(b.label)}</small></button>`).join("")}</div>
     <button class="sc-undo" data-scu="${k}" ${T.h.length?"":"disabled"}>↶ Annuler (${T.h.length?(T.h[T.h.length-1].bonus?T.h[T.h.length-1].l:"+"+T.h[T.h.length-1].v):"–"})</button></div>`}
 function scRender(){const el=$("#scoreur");if(!el||!SC)return;
   if(SC.cfgOpen){el.innerHTML=`<div class="sc-top"><button class="sc-round" data-scx="cfgDone" aria-label="Retour au scoreur">‹</button><h2>Scoreur</h2><span style="width:44px"></span></div>${scCfgPanel()}`;return}
   el.innerHTML=`<div class="sc-top"><button class="sc-round" data-scx="close" aria-label="Fermer le scoreur">‹</button><h2>Scoreur</h2>${SC.reglable?`<button class="sc-round" data-scx="cfg" aria-label="Réglages du scoreur">⚙</button>`:'<span style="width:44px"></span>'}</div>
-  <div class="sc-vs">${scSide("A")}<div class="sc-v" aria-hidden="true">VS</div>${scSide("B")}</div>
+  <div class="sc-vs">${SC.swap?scSide("B"):scSide("A")}<div class="sc-v" aria-hidden="true">VS</div>${SC.swap?scSide("A"):scSide("B")}</div>
+  ${SC.cfg.services?`<div class="sc-serv${scFini()?" fin":""}" aria-live="polite">${scFini()?`🏁 Match terminé : ${SC.cfg.services} services joués`:`Service <b>${Math.min(scJoues()+1,SC.cfg.services)}</b> / ${SC.cfg.services}`}</div>`:""}
   <div class="sc-clock-bar"><span aria-hidden="true">⏱️</span><span id="sc-clock">${scClock()}</span><button class="sc-round" data-scx="play" aria-label="${SC.t0?"Pause":"Démarrer le chrono"}">${SC.t0?"❚❚":"▶"}</button></div>
-  <div class="sc-actions"><button class="sc-reset" data-scx="reset">↻ Réinitialiser</button>${SC.ctx?`<button class="sc-valid" data-scx="valid">✅ Valider le score</button>`:""}</div>`}
+  <div class="sc-actions"><button class="sc-reset" data-scx="swap" aria-label="Inverser les côtés des joueurs">⇄ Côtés</button><button class="sc-reset" data-scx="reset">↻ Réinitialiser</button>${SC.ctx?`<button class="sc-valid" data-scx="valid">✅ Valider le score</button>`:""}</div>`}
 function scClick(e){const b=e.target.closest("button");if(!b||!SC)return;
-  if(b.dataset.sc){const T=SC[b.dataset.sc],v=parseInt(b.dataset.v)||1,l=b.dataset.l||"Point";
-    if(b.dataset.bonus&&SC.cfg.bonusMode==="eval"){T.b[l]=(T.b[l]||0)+1;T.h.push({v:0,l,bonus:true})}else if(b.dataset.bonus){T.pts+=v;T.b[l]=(T.b[l]||0)+1;T.h.push({v,l,bonus2:true})}else{T.pts+=v;T.h.push({v,l})}if(navigator.vibrate)navigator.vibrate(15);scRender();return}
+  if(b.dataset.sc){const T=SC[b.dataset.sc],v=parseInt(b.dataset.v)||1,l=b.dataset.l||"Point";if(scFini()&&!(b.dataset.bonus&&SC.cfg.bonusMode==="eval")){toast("Match terminé : tous les services sont joués");return}
+    if(b.dataset.bonus&&SC.cfg.bonusMode==="eval"){T.b[l]=(T.b[l]||0)+1;T.h.push({v:0,l,bonus:true})}else if(b.dataset.bonus){T.pts+=v;T.b[l]=(T.b[l]||0)+1;T.h.push({v,l,bonus2:true})}else{T.pts+=v;T.h.push({v,l})}if(navigator.vibrate)navigator.vibrate(15);
+    if(scFini()&&!(b.dataset.bonus&&SC.cfg.bonusMode==="eval")){if(SC.t0){SC.acc+=Date.now()-SC.t0;SC.t0=null}if(navigator.vibrate)navigator.vibrate([200,100,200]);toast(SC.ctx?"Match terminé ! Valide le score":"Match terminé !")}scRender();return}
   if(b.dataset.scu){const T=SC[b.dataset.scu],x=T.h.pop();if(x){if(x.bonus)T.b[x.l]=Math.max(0,(T.b[x.l]||0)-1);else{T.pts-=x.v;if(x.bonus2)T.b[x.l]=Math.max(0,(T.b[x.l]||0)-1)}}scRender();return}
   const x=b.dataset.scx;
+  if(x==="swap"){SC.swap=!SC.swap;lsSet("scSwap",SC.swap);scRender();return}
   if(x==="cfg"){SC.cfgOpen=true;scRender();return}
   if(x==="cfgDone"){SC.cfgOpen=false;scRender();return}
   if(x==="close"){if((SC.A.h.length||SC.B.h.length)&&SC.ctx){confirmBox("Quitter le scoreur ?","Le score n'a pas été validé : il ne sera pas reporté sur la feuille de match.","Quitter",async()=>{closeModal();closeScoreur()},true);return}closeScoreur();return}
@@ -2453,35 +2514,39 @@ document.addEventListener("click",e=>{if(e.target.closest("#scoreur"))scClick(e)
 document.addEventListener("change",e=>{const i=e.target.closest("[data-scc]");if(i&&SC){SC.cfg=editCfg(SC.cfg,i.dataset.scc,i.value);lsSet("scoreurCfg",SC.cfg);scRender()}});
 document.addEventListener("input",e=>{const i=e.target.closest("[data-scn]");if(i&&SC){SC[i.dataset.scn].nom=i.value;const em=i.parentElement.querySelector(".sc-emb");if(em)em.textContent=(i.value.trim()[0]||"?").toUpperCase()}});
 /* --- Prof : réglages et séances d'un outil pour une classe --- */
-async function openOutilProf(cid,did,oid){RETRY=()=>openOutilProf(cid,did,oid);go("loading",{msg:"Chargement…"});
+async function openOutilProf(cid,did,oid,sid){RETRY=()=>openOutilProf(cid,did,oid,sid);go("loading",{msg:"Chargement…"});
   try{const cls=await fb.getClasse(cid),d=await fb.getDossier(did),item=(d.items||[]).find(x=>x.id===oid);if(!item)throw{code:"not-found"};
     if(item.kind==="co"){await openCoProf(cls,d,item);return}
-    let [sessions,eleves]=await Promise.all([fb.listSessions(me.uid,cid,oid),fb.listEleves(cid)]);eleves.sort((a,b)=>a.numero-b.numero);sessions=sessions.filter(s=>!s.libre);
+    let [sessions,eleves]=await Promise.all([fb.listSessions(me.uid,cid,oid),fb.listEleves(cid)]);eleves.sort((a,b)=>a.numero-b.numero);const libres=sessions.filter(s=>s.libre);sessions=sessions.filter(s=>!s.libre);
     await Promise.all(eleves.map(async e=>{try{const l=await fb.getLogin(e.login);if(l){PSEUDO_RAW[e.id]=l.pseudo||"";if(l.pseudo)pseudoCache[e.id]=l.pseudo}}catch(x){}}));
     sessions.sort((a,b)=>String(b.date).localeCompare(String(a.date)));const act=sessions.find(s=>s.active);
-    OP={cls,d,item,sessions,eleves,kids:[],cfgCls:normCfg(cls.outilsCfg&&cls.outilsCfg[oid]||item.cfg),draft:null};
-    if(act){await openFeuilleProf(act)}else{OP.draft=newDraft();FE=null;if(matchUnsub){matchUnsub();matchUnsub=null}go("outilProf")}}
+    OP={cls,d,item,sessions,libres:libres.sort((a,b)=>String(b.date).localeCompare(String(a.date))),eleves,kids:[],cfgCls:normCfg(cls.outilsCfg&&cls.outilsCfg[oid]||item.cfg),draft:null};
+    const vise=sid&&([...sessions,...libres].find(s=>s.id===sid)||await fb.getSession(sid).catch(()=>null));
+    if(vise){await openFeuilleProf(vise)}else if(act){await openFeuilleProf(act)}else{OP.draft=newDraft();FE=null;if(matchUnsub){matchUnsub();matchUnsub=null}go("outilProf")}}
   catch(e){console.error(e);go("error",{msg:authMsg(e)})}}
 function newDraft(){const n=OP.eleves.length,k=OP.item.kind==="feuille"?Math.max(1,Math.round(n/5)):0;return{date:today(),reglages:clone(OP.cfgCls),nbP:k,aff:{},mode:"prof"}}
 async function openFeuilleProf(S){RETRY=()=>openFeuilleProf(S);FE={S,M:{}};await chargerPseudos(S.noms);fmWatch(S.id,["outilProf"]);fmKidsWatch();go("outilProf")}
 function vCfgEd(c,pre){return`<div class="grid2"><label class="f">Nombre de bonus<select data-cfg="${pre}" data-k2="nb">${[0,1,2,3].map(n=>`<option value="${n}" ${c.bonus.length===n?"selected":""}>${n}</option>`).join("")}</select></label>
     <label class="f">Durée d'un match (min, 0 = chrono libre)<input data-cfg="${pre}" data-k2="duree" inputmode="decimal" value="${c.duree||0}"></label></div>
+    <label class="f" style="max-width:320px">Match en … services (0 = pas de limite)<input data-cfg="${pre}" data-k2="services" inputmode="numeric" value="${c.services||0}"></label>
     ${c.bonus.map((b,i)=>`<div class="grid2"><label class="f">Bonus ${i+1} : nom<input data-cfg="${pre}" data-k2="bl${i}" maxlength="14" value="${esc(b.label)}"></label><label class="f">Valeur (points)<input data-cfg="${pre}" data-k2="bv${i}" inputmode="numeric" value="${b.val}"></label></div>`).join("")}
     ${c.bonus.length?`<label class="f">Les bonus<select data-cfg="${pre}" data-k2="mode"><option value="score" ${c.bonusMode!=="eval"?"selected":""}>comptent dans le score du match</option><option value="eval" ${c.bonusMode==="eval"?"selected":""}>servent seulement à l'évaluation (ne changent pas le résultat)</option></select></label>`:""}
     ${OP.item.kind==="feuille"?`<label class="f" style="max-width:220px">Terrains par poule au départ<select data-cfg="${pre}" data-k2="terrains">${[1,2,3,4].map(n=>`<option value="${n}" ${c.terrains===n?"selected":""}>${n}</option>`).join("")}</select></label>`:""}`}
 function editCfg(c,k,v){if(k==="nb"){const n=parseInt(v)||0;while(c.bonus.length<n)c.bonus.push({label:"Bonus",val:c.bonus.length?c.bonus[c.bonus.length-1].val+1:3});c.bonus.length=n}
   else if(k==="mode")c.bonusMode=v==="eval"?"eval":"score";
-  else if(k==="duree")c.duree=Math.max(0,parseFloat(String(v).replace(",","."))||0);else if(k==="terrains")c.terrains=parseInt(v)||2;
+  else if(k==="duree")c.duree=Math.max(0,parseFloat(String(v).replace(",","."))||0);else if(k==="services")c.services=Math.max(0,parseInt(v)||0);else if(k==="terrains")c.terrains=parseInt(v)||2;
   else if(k[1]==="l")c.bonus[+k.slice(2)].label=String(v).slice(0,14)||"Bonus";else if(k[1]==="v")c.bonus[+k.slice(2)].val=Math.max(1,parseInt(v)||1);return normCfg(c)}
 const grpLibres=dr=>dr&&dr.mode==="eleves";
-function poulesOf(dr){const P=Array.from({length:dr.nbP},(_,i)=>({nom:`Poule ${i+1}`,joueurs:[]}));if(grpLibres(dr))return P;OP.eleves.forEach(e=>{const p=dr.aff[e.id];if(p>=1&&p<=dr.nbP)P[p-1].joueurs.push(e.id)});return P}
+function poulesOf(dr){const P=Array.from({length:dr.nbP},(_,i)=>({nom:`Poule ${i+1}`,joueurs:[],arbitres:[]}));if(grpLibres(dr))return P.map(p=>({nom:p.nom,joueurs:[]}));const ab=dr.arb||{};
+  OP.eleves.forEach(e=>{const p=dr.aff[e.id],q=ab[e.id];if(p>=1&&p<=dr.nbP)P[p-1].joueurs.push(e.id);else if(q>=1&&q<=dr.nbP)P[q-1].arbitres.push(e.id)});return P}
+const dansPoule=(poules,uid)=>poules.some(p=>p.joueurs.includes(uid)||(p.arbitres||[]).includes(uid));
 function vOutilProf(){const it=OP.item,O=OUTILS[it.kind],S=FE&&FE.S,dr=OP.draft;
-  const hist=OP.sessions.filter(s=>!s.active&&!s.prep);
+  const hist=[...OP.sessions.filter(s=>!s.active&&!s.prep),...(OP.libres||[]).filter(s=>!s.active)].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   let body="";
   if(S){body=`<section class="card stack" style="gap:10px"><div class="sec-h"><h3>${S.active?"🟢 Séance ouverte aux élèves":"Séance du "+fmtDate(S.date)}</h3><span class="spacer"></span>${S.active?`<button class="btn danger small" data-act="opClose">Clôturer la séance</button>`:`<button class="btn small" data-act="opReopen">Rouvrir</button>`}</div>
       <p class="hint" style="margin:0">Réglages de cette séance : ils s'appliquent tout de suite sur les téléphones des élèves.</p>${vCfgEd(cfgFor(it,null,S),"sess")}</section>
       ${it.kind==="feuille"&&!S.active?vResumePoules(S,FE.M):""}
-      ${it.kind==="feuille"?vFeuille(S,FE.M,true):`<section class="card"><p style="margin:0">Les élèves ouvrent le scoreur depuis l'activité avec ces réglages.</p><button class="btn" data-act="scoreLibre" style="margin-top:8px">⏱️ Tester le scoreur</button></section>`}
+      ${it.kind==="feuille"?vFeuille(S,FE.M,true):""}${it.kind==="feuille"&&S.active?vResumePoules(S,FE.M):""}${it.kind==="feuille"?"":`<section class="card"><p style="margin:0">Les élèves ouvrent le scoreur depuis l'activité avec ces réglages.</p><button class="btn" data-act="scoreLibre" style="margin-top:8px">⏱️ Tester le scoreur</button></section>`}
       ${it.kind==="feuille"?vFmKids(S):""}<button class="btn ghost small" data-act="opNew">+ Préparer une nouvelle séance</button>${vPrepList()}`}
   else{const lib=grpLibres(dr),P=it.kind==="feuille"?poulesOf(dr):[],bad=lib?[]:P.filter(p=>p.joueurs.length<3||p.joueurs.length>8);
     body=`<section class="card stack" style="gap:10px"><h3>Préparer la séance</h3><label class="f" style="max-width:200px">Date<input type="date" id="op-date" value="${dr.date}"></label>${vCfgEd(dr.reglages,"draft")}</section>
@@ -2497,13 +2562,13 @@ function vOutilProf(){const it=OP.item,O=OUTILS[it.kind],S=FE&&FE.S,dr=OP.draft;
   <section class="class-hero"><span class="eyebrow">${esc(OP.d.titre)} · ${esc(OP.cls.nom)}</span><h2>${O.ic} ${esc(it.titre||O.nom)}</h2></section>
   <details class="card"><summary><strong>Réglages de la classe</strong> <span class="hint">· par défaut pour chaque nouvelle séance</span></summary><div class="stack" style="gap:10px;margin-top:10px">${vCfgEd(OP.cfgCls,"cls")}<button class="btn small" data-act="opSaveCls" style="justify-self:start">Enregistrer pour la classe</button></div></details>
   ${body}
-  ${hist.length?`<section class="card"><div class="sec-h"><h3>Séances précédentes</h3></div><div class="list-s">${hist.map(s=>`<button class="s-item" data-act="opHist" data-id="${s.id}"><div><strong>${fmtDate(s.date)}</strong><div class="hint">${(s.poules||[]).length} poule(s)</div></div><span class="chip">Voir →</span></button>`).join("")}</div></section>`:""}</div>`}
+  ${hist.length?`<section class="card"><div class="sec-h"><h3>Séances précédentes</h3></div><div class="list-s">${hist.map(s=>`<button class="s-item" data-act="opHist" data-id="${s.id}"><div><strong>${fmtDate(s.date)}${s.libre?` · ${esc(s.titre||"Feuille")}`:""}</strong><div class="hint">${(s.poules||[]).length} poule(s)${s.libre?` · feuille ajoutée${s.parLogin?" par "+esc(s.parLogin):""}`:""}</div></div><span class="chip">Voir →</span></button>`).join("")}</div></section>`:""}</div>`}
 function opAuto(mix){const dr=OP.draft,n=OP.eleves.length;let k=Math.max(1,Math.min(Math.floor(n/3)||1,parseInt($("#op-nbp")&&$("#op-nbp").value)||dr.nbP||1));
   if(Math.ceil(n/k)>8)k=Math.ceil(n/8);dr.nbP=k;const L=[...OP.eleves];if(mix)for(let i=L.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[L[i],L[j]]=[L[j],L[i]]}
   dr.aff={};L.forEach((e,i)=>dr.aff[e.id]=(i%k)+1);rerenderKeep()}
 async function opOpen(){const it=OP.item,dr=OP.draft;dr.date=($("#op-date")||{value:dr.date}).value||today();
   const poules=it.kind==="feuille"?poulesOf(dr):[];if(!grpLibres(dr)&&poules.some(p=>p.joueurs.length<3||p.joueurs.length>8))return;
-  const noms={};OP.eleves.forEach(e=>{if(poules.some(p=>p.joueurs.includes(e.id)))noms[e.id]={login:e.login,pseudo:PSEUDO_RAW[e.id]||""}});
+  const noms={};OP.eleves.forEach(e=>{if(dansPoule(poules,e.id))noms[e.id]={login:e.login,pseudo:PSEUDO_RAW[e.id]||""}});
   try{for(const s of OP.sessions.filter(s=>s.active)){await fb.updateSession(s.id,{active:false});s.active=false}
     const S={profId:me.uid,classeId:OP.cls.id,dossierId:OP.d.id,outilId:it.id,kind:it.kind,titre:it.titre||OUTILS[it.kind].nom,date:dr.date,active:true,prep:false,reglages:normCfg(dr.reglages),poules,noms,groupesLibres:it.kind==="feuille"&&grpLibres(dr)};
     if(dr.prepId){await fb.updateSession(dr.prepId,S);S.id=dr.prepId;OP.sessions=OP.sessions.filter(x=>x.id!==S.id)}else S.id=await fb.createSession(S);OP.sessions.unshift(S);toast("Séance ouverte : les élèves y ont accès");openFeuilleProf(S)}catch(e){toast(authMsg(e))}}
@@ -2530,6 +2595,7 @@ function openFeuilleLocale(){FL=lsGet("feuilleLocale",null)||{etape:"reglages",j
 function flSession(){const ids=FL.joueurs.map((n,i)=>"j"+i);return{id:"local",active:true,date:today(),titre:"Feuille de match",reglages:FL.cfg,poules:[{nom:"Mon tournoi",joueurs:ids,...(FL.ar==="oui"?{ar:true}:FL.ar==="non"?{ar:false}:{})}],noms:Object.fromEntries(FL.joueurs.map((n,i)=>["j"+i,{login:n.trim()||`Joueur ${i+1}`}]))}}
 function vCfgLibre(c,pre){return`<div class="grid2"><label class="f">Nombre de bonus<select data-${pre}="nb">${[0,1,2,3].map(n=>`<option value="${n}" ${c.bonus.length===n?"selected":""}>${n}</option>`).join("")}</select></label>
   <label class="f">Durée d'un match (min, 0 = chrono libre)<input data-${pre}="duree" inputmode="decimal" value="${c.duree||0}"></label></div>
+  <label class="f">Match en … services (0 = pas de limite)<input data-${pre}="services" inputmode="numeric" value="${c.services||0}"></label>
   ${c.bonus.map((b,i)=>`<div class="grid2"><label class="f">Bonus ${i+1} : nom<input data-${pre}="bl${i}" maxlength="14" value="${esc(b.label)}"></label><label class="f">Valeur (points)<input data-${pre}="bv${i}" inputmode="numeric" value="${b.val}"></label></div>`).join("")}
   ${c.bonus.length?`<label class="f">Les bonus<select data-${pre}="mode"><option value="score" ${c.bonusMode!=="eval"?"selected":""}>comptent dans le score du match</option><option value="eval" ${c.bonusMode==="eval"?"selected":""}>sont seulement comptés (évaluation)</option></select></label>`:""}`}
 function vFeuilleLocale(){const cm=fmClasseMode();if(cm)sessWatchEleve();
@@ -2627,7 +2693,7 @@ function vEnClasse(){sessWatchEleve();const sj=eleveClasse&&eleveClasse.seanceJo
     :`<b>Pas de séance programmée aujourd'hui.</b><small>Profite pour bouger quand même !</small>`}</div></div><i class="ec-sw pink" aria-hidden="true"></i></section>
   ${cl.length?`<div class="ec-sub"><h2>Séances à coacher</h2><span class="spacer"></span><button class="h2-link" data-act="refreshCoach">Actualiser</button></div>${cl.map(c=>`<button class="ec-row" data-act="openCoach" data-id="${c.id}"><span class="ec-rowic">📣</span><div><b>${esc(nomL(c.eleveLogin))}</b><small>${fmtDate(c.date)}</small></div><span class="spacer"></span><span class="h2-chev">${IC.chev}</span></button>`).join("")}`:""}
   ${Object.keys(CA_FR).concat([""]).filter(k=>groups[k]).map(k=>`<button class="ec-ca" data-act="ecFold" data-k="${k}" aria-expanded="${!ecFold[k]}" style="--c:${CA_COL[k]}"><span class="ec-cab">${k||"+"}</span><span class="ec-cat">${esc(CA_FR[k]||"Autres activités")}</span><span class="ec-cach">${IC.chev}</span></button>
-    ${ecFold[k]?"":groups[k].map(d=>`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.27-4" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Ouvrir ›</span></span></button>`).join("")}`).join("")}
+    ${ecFold[k]?"":groups[k].map(d=>`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.27-5" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Ouvrir ›</span></span></button>`).join("")}`).join("")}
   ${ds.length?"":`<section class="ec-empty">Ton enseignant n'a pas encore ouvert d'activité pour ta classe.</section>`}
   <div class="ec-h tools"><span class="ec-hic tb" aria-hidden="true">🧰</span><div><h1>Outils</h1><p>Pour toutes tes activités</p></div><i class="ec-sw" aria-hidden="true"></i></div>
   <div class="ec-tools"><button data-act="toolScoreur" class="sc"><span class="ec-tic">⏱️</span><b>Scoreur</b><small>Compte tes points en temps réel</small><span class="ec-tch">${IC.chev}</span></button>
@@ -2734,7 +2800,7 @@ const SHELL_R=["home","enclasse","profilEl","conseils","actus","dossier","progre
 function isShell(){return!!(me&&me.role==="eleve"&&SHELL_R.includes(route.name))}
 function vVueBanner(alt){if(!VUE)return"";
   if(!isShell())return`<div class="vue-banner" role="status"><span>👁 Vue élève · ${esc(VUE.nom)}</span><span class="hint" style="color:#cbd5e1">rien n'est enregistré</span><button data-act="vueQuit">Quitter</button></div>`;
-  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.27-4" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
+  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.27-5" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
 
 
 /* --- Accueil élève fidèle à la maquette : icônes SVG maison --- */
@@ -2767,14 +2833,14 @@ Object.assign(IC,{
   trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 01-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 007.5 11M17 6h3v1.5a3.5 3.5 0 01-3.5 3.5M12 14v3M8.5 20.5h7M9.5 17h5v3.5h-5z"/></svg>',
   dumbbellH:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="1.5" y="9" width="2.6" height="6" rx="1"/><rect x="4.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="7.6" y="11" width="8.8" height="2" rx=".6"/><rect x="16.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="19.9" y="9" width="2.6" height="6" rx="1"/></svg>',
   crown:'<svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 30L7 9l8 12 5-16 5 16 9-12-2 20"/><path d="M15 5l1-3M24 4l2-3M33 6l3-2"/></svg>'});
-function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.27-4" alt=""></div>`}
+function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.27-5" alt=""></div>`}
 function vHome(){const P=H.pc,a=H.ac,r=scoreAct(a,P),nv=r?niveauDe(r.score,P):null,col=(v,s)=>P.couleurs[lvl3(+v||0,s)];
   const ring=(v,max,id,c1,c2,R,W)=>{const C=2*Math.PI*R,p=Math.max(0,Math.min(1,v/max)),S=2*R+W+4;return`<svg viewBox="0 0 ${S} ${S}" class="ring-svg" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="#1c2433" stroke-width="${W}"/><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="url(#${id})" stroke-width="${W}" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 ${S/2} ${S/2})"/></svg>`};
   const cur=a&&a.semaine===semaineId(),jours=cur?+a.jours||0:0,DS=defisH();DI=DS.length?((DI%DS.length)+DS.length)%DS.length:0;const dfi=DS[DI],defiOk=dfi&&defiFait(a,dfi);
   const [a0,...aRest]=H.actus,nvC=nv?nv.c:"#22c55e";
   const stat=(ic,v,l,c)=>`<div class="hs"><span class="hs-ic">${IC[ic]}</span><div><b style="${c?`color:${c}`:""}">${v}</b><small>${l}</small></div></div>`;
   return`<div class="shell-home home2">
-  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.27-4" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
+  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.27-5" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
     <div class="h2-txt"><div class="h2-date"><span>${esc(new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}).toUpperCase())}</span><i></i></div>
       <h1>Salut <em>${esc(me.pseudo||"toi")}</em> ! <span class="wave" aria-hidden="true">👋</span></h1><p>Prêt à bouger aujourd'hui ?</p></div></section>
   ${vgHomeCard()}
@@ -3251,7 +3317,7 @@ async function ccImport(f){if(!f)return;CC.busy="Lecture du document…";CC.msg=
     CC.imp={nom:f.name,sheets,si:0,sens:"ligne",h:0,map:{},ia};ccDetect();CC.busy=""}
   catch(e){console.error(e);CC.busy="";CC.imp=null;CC.msg=e.message||String(e);CC.msgErr=true}
   if(route.name==="coCfg")rerenderKeep()}
-async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.27-4");
+async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.27-5");
   try{const mime=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":"image/jpeg"),r=await ia.lireTableau({fichiers:[{mime,base64:await fileToB64(f)}],cle:IAKEY});
     return((r&&r.tableaux)||[]).map((t,i)=>({nom:t.nom||`Tableau ${i+1}`,rows:(t.lignes||[]).map(l=>(Array.isArray(l)?l:[]).map(x=>String(x??"")))}))}
   catch(e){throw new Error(ia.iaMessage(e))}}
@@ -3434,13 +3500,15 @@ const dloc=t=>{const d=new Date(t);return`${d.getFullYear()}-${String(d.getMonth
 const hhmm=t=>{const d=new Date(t);return`${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`};
 const hmMin=s=>{const[a,b]=String(s||"").split(":");return(+a||0)*60+(+b||0)};
 const VG_TXT="Ton enseignant voit que tu as quitté l'appli pendant le cours d'EPS. Pendant le cours, ton téléphone sert uniquement à ce qui est demandé.";
-const vgCfgOf=c=>{const v=(c&&c.vigieCfg)||{};return{on:!!v.on,seuil:Math.max(1,Math.min(20,parseInt(v.seuil)||1)),nv:!!v.nv,texte:String(v.texte||VG_TXT).slice(0,400)}};
+/* 2026.11.27-5 : message automatique activé par défaut (champ auto, l'ancien « on » était décoché par défaut) et sorties iPhone comptées */
+const vgCfgOf=c=>{const v=(c&&c.vigieCfg)||{};return{on:typeof v.auto==="boolean"?v.auto:true,seuil:Math.max(1,Math.min(20,parseInt(v.seuil)||1)),nv:typeof v.nv2==="boolean"?v.nv2:true,texte:String(v.texte||VG_TXT).slice(0,400)}};
 const VG={det:null,scr:"",scrAt:0,pend:null,expect:0,doc:null,perm:"",init:null,lastAv:0};
 const vgOn=()=>!!(me&&me.role==="eleve"&&!me.apercu&&!VUE);
 function vgCls(){return eleveClasse||(H&&H.cls)||null}
 function vgCr(){const c=vgCls();if(c&&me){lsSet("vgCr",{cid:me.classeId,cr:c.creneaux||[],cfg:c.vigieCfg||null});return Array.isArray(c.creneaux)?c.creneaux:[]}const s=lsGet("vgCr",null);return s&&me&&s.cid===me.classeId?s.cr||[]:[]}
 function vgCfg(){const c=vgCls();if(c)return vgCfgOf(c);const s=lsGet("vgCr",null);return vgCfgOf({vigieCfg:s&&s.cfg})}
-function vgSlot(t){const d=new Date(t),j=d.getDay(),m=d.getHours()*60+d.getMinutes();return vgCr().find(c=>+c.j===j&&hmMin(c.d)<=m&&m<hmMin(c.f))||null}
+function vgSlot(t){const d=new Date(t),j=d.getDay(),m=d.getHours()*60+d.getMinutes(),cr=vgCr();const s=cr.find(c=>+c.j===j&&hmMin(c.d)<=m&&m<hmMin(c.f));if(s)return s;
+  if(!cr.length&&(eleveSessions||[]).some(x=>x.active&&x.date===dloc(t)))return{j,d:"séance",f:"la fin de la séance"};return null}
 function vgHide(){if(!vgOn()||VG.pend)return;const t=Date.now(),s=vgSlot(t);if(!s)return;
   VG.pend={t,c:s.d,lock:!!(VG.det&&VG.det.screenState==="locked"),ext:t-VG.expect<20000,v:VG.det?1:0,uid:me.uid};lsSet("vgPend",VG.pend)}
 function vgShow(){if(!vgOn())return;const p=VG.pend||lsGet("vgPend",null);VG.pend=null;lsSet("vgPend",null);
@@ -3455,22 +3523,27 @@ async function vgRecord(ev){const uid=me.uid,date=dloc(ev.t);
   if(ev.v)day.n=(day.n||0)+1;else day.nv=(day.nv||0)+1;day.ms=(day.ms||0)+ev.d;
   day.ev=[...(day.ev||[]),{h:hhmm(ev.t),d:Math.round(ev.d/1000),v:ev.v,f:ev.f,c:ev.c}].slice(-60);
   fb.setVigie(uid,{profId:me.profId,classeId:me.classeId,login:me.login||"",j:{[date]:day},maj:Date.now()}).catch(e=>console.warn("vigie",e));
-  const cfg=vgCfg();if(cfg.on&&(ev.v||cfg.nv)){const nb=day.ev.filter(x=>x.c===ev.c&&(x.v||cfg.nv)).length;if(nb>=cfg.seuil)vgWarn(cfg.texte,nb)}}
-function vgWarn(texte,nb){openModal(`<div class="vg-warn"><div class="vg-ic">📵</div><h3>Ton enseignant est au courant</h3><p>${esc(texte)}</p>${nb?`<p class="hint">Sorties de l'appli pendant ce cours : <b>${nb}</b></p>`:""}<button class="btn primary" data-mact="close">J'ai compris</button></div>`)}
-async function vgCheckAvert(force){if(!vgOn())return;const now=Date.now();if(!force&&now-VG.lastAv<60000)return;VG.lastAv=now;
+  const cfg=vgCfg();if(cfg.on&&(ev.v||cfg.nv)){const nb=day.ev.filter(x=>x.c===ev.c&&(x.v||cfg.nv)).length;if(nb>=cfg.seuil)vgWarn(cfg.texte,nb,!ev.v)}}
+function vgWarn(texte,nb,doute){const go2=()=>{if(!$("#modal").hidden){setTimeout(go2,2500);return}openModal(`<div class="vg-warn"><div class="vg-ic">📵</div><h3>Tu as quitté l'appli</h3><p>${esc(texte)}</p>${nb?`<p class="hint">Sorties de l'appli pendant ce cours : <b>${nb}</b>${doute?" (si tu as seulement verrouillé ton écran, ton enseignant le verra « à confirmer »)":""}</p>`:""}<button class="btn primary" data-mact="close">J'ai compris</button></div>`)};go2()}
+function vgAvertShow(d){if(!d||!vgOn())return;const a=d.avert;if(!a||!a.id||d.avertVu===a.id||VG.avShown===a.id)return;
+  if(!$("#modal").hidden||document.visibilityState==="hidden"){clearTimeout(VG.avT);VG.avT=setTimeout(()=>vgAvertShow(VG.doc||d),2500);return}
+  VG.avShown=a.id;if(navigator.vibrate)navigator.vibrate([150,80,150]);openModal(`<div class="vg-warn"><div class="vg-ic">✉️</div><h3>Message de ton enseignant</h3><p>${esc(a.texte)}</p><button class="btn primary" data-mact="vgVu" data-id="${esc(a.id)}">J'ai compris</button></div>`)}
+function vgWatchAvert(){if(VG.wUid===me.uid)return;if(VG.w){try{VG.w()}catch(e){}}VG.wUid=me.uid;const uid=me.uid;
+  try{VG.w=fb.watchVigie(uid,d=>{if(!me||me.uid!==uid||!d)return;VG.doc={...(VG.doc&&VG.doc._uid===uid?VG.doc:{}),...d,_uid:uid};vgAvertShow(d)})}catch(e){console.warn(e)}}
+async function vgCheckAvert(force){if(!vgOn())return;const now=Date.now();if(!force&&now-VG.lastAv<15000)return;VG.lastAv=now;
   try{const d=await fb.getVigie(me.uid);if(!d)return;VG.doc={...d,_uid:me.uid};const a=d.avert;
-    if(a&&a.id&&d.avertVu!==a.id&&$("#modal").hidden)openModal(`<div class="vg-warn"><div class="vg-ic">✉️</div><h3>Message de ton enseignant</h3><p>${esc(a.texte)}</p><button class="btn primary" data-mact="vgVu" data-id="${esc(a.id)}">J'ai compris</button></div>`)}catch(e){console.warn(e)}}
+    if(a&&a.id&&d.avertVu!==a.id)vgAvertShow(d)}catch(e){console.warn(e)}}
 function vgVu(id){if(!vgOn()||!id)return;if(VG.doc)VG.doc.avertVu=id;fb.updateVigie(me.uid,{avertVu:id}).catch(e=>console.warn(e))}
 async function vgInit(){if(!vgOn()||VG.init===me.uid)return;VG.init=me.uid;VG.doc=null;
   const p=lsGet("vgPend",null);lsSet("vgPend",null);if(p&&p.uid===me.uid)vgDecide(p,true);   // appli fermée puis rouverte
   if("IdleDetector"in window){try{const st=await navigator.permissions.query({name:"idle-detection"});VG.perm=st.state;if(st.state==="granted")await vgDet()}catch(e){VG.perm=""}if(route.name==="home")rerenderKeep()}
-  vgCheckAvert(true)}
+  vgWatchAvert();vgCheckAvert(true)}
 async function vgDet(){if(VG.det)return;try{const d=new IdleDetector();d.addEventListener("change",()=>{if(d.screenState!==VG.scr){VG.scr=d.screenState;VG.scrAt=Date.now()}});await d.start({threshold:60000});VG.det=d;VG.scr=d.screenState;VG.perm="granted"}catch(e){console.warn("IdleDetector",e)}}
 async function vgAsk(){try{const r=await IdleDetector.requestPermission();VG.perm=r;if(r==="granted"){await vgDet();toast("Merci ! Le verrouillage de ton écran ne sera pas compté.")}else toast("Détection refusée : tes sorties seront « à confirmer » pour ton enseignant.")}
   catch(e){VG.perm="denied";toast("Ton navigateur ne permet pas cette détection.")}rerenderKeep()}
-function vgHomeCard(){if(!vgOn()||!vgCr().length)return"";const s=vgSlot(Date.now()),android="IdleDetector"in window;
+function vgHomeCard(){if(!vgOn()||(!vgCr().length&&!vgSlot(Date.now())))return"";const s=vgSlot(Date.now()),android="IdleDetector"in window;
   if(android&&VG.perm!=="granted"&&VG.perm!=="denied")return`<section class="h2-card vg-card"><div class="vg-ct"><span>📵</span><div><b>Pendant l'EPS, ton enseignant voit quand tu quittes l'appli.</b><p>Verrouiller ton écran n'est pas compté : touche « Autoriser » pour que ton téléphone le reconnaisse.</p></div></div><button class="h-btn" data-act="vgAsk">Autoriser</button></section>`;
-  if(s)return`<section class="h2-card vg-card on"><div class="vg-ct"><span>🟢</span><div><b>Cours d'EPS jusqu'à ${esc(s.f)}</b><p>Reste dans l'appli : si tu la quittes, ton enseignant le voit.${android&&VG.perm==="granted"?" Tu peux verrouiller ton écran.":""}</p></div></div></section>`;
+  if(s)return`<section class="h2-card vg-card on"><div class="vg-ct"><span>🟢</span><div><b>Cours d'EPS jusqu'à ${s.d==="séance"?"la fin de la séance":esc(s.f)}</b><p>Reste dans l'appli : si tu la quittes, ton enseignant le voit.${android&&VG.perm==="granted"?" Tu peux verrouiller ton écran.":""}</p></div></div></section>`;
   return`<p class="vg-info">📵 Pendant tes cours d'EPS, l'appli compte combien de fois tu la quittes. Ton enseignant voit ce nombre.</p>`}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")vgHide();else vgShow()});
 window.addEventListener("pagehide",()=>vgHide());
@@ -3484,8 +3557,8 @@ async function vgLoadProf(){const cid=classe.id;VGP={cid,date:dloc(Date.now()),l
 function vVgProf(){if(!VGP||VGP.cid!==classe.id){vgLoadProf();return`<div class="center-msg"><div class="spinner"></div></div>`}if(!VGP.ok)return`<div class="center-msg"><div class="spinner"></div></div>`;
   const c=classe,cr=Array.isArray(c.creneaux)?c.creneaux:[],cfg=vgCfgOf(c),D=VGP.date;
   const dates=[...new Set([dloc(Date.now()),D,...Object.values(VGP.list).flatMap(v=>Object.keys(v.j||{}))])].sort().reverse().slice(0,40);
-  const rows=eleves.map(e=>{const v=VGP.list[e.id],j=(v&&v.j&&v.j[D])||null,av=v&&v.avert;
-    return`<tr><td>${e.numero}</td><td>${esc(pseudoCache[e.id]||e.login)}</td><td>${j&&j.n?`<b class="vg-hot">${j.n}</b>`:"0"}</td><td>${j&&j.nv?j.nv:"–"}</td><td>${j&&j.ms?fmtDur(j.ms):"–"}</td><td class="hint vg-h">${j&&j.ev?j.ev.slice(-8).map(x=>`${x.h}${x.v?"":"?"}${x.f?" (fermée)":""}`).join(", "):""}</td><td>${av?`<span class="hint" title="${esc(av.texte)}">${v.avertVu===av.id?"✓ lu":"envoyé"}</span>`:""}</td><td><button class="btn ghost small" data-act="vgAvert" data-id="${e.id}" data-l="${esc(e.login)}">✉️ Avertir</button></td></tr>`}).join("");
+  const rep=getReperes(c.id),rows=eleves.map(e=>{const v=VGP.list[e.id],j=(v&&v.j&&v.j[D])||null,av=v&&v.avert,nm=rep[e.id]||"",ps=pseudoCache[e.id]||"";
+    return`<tr><td>${e.numero}</td><td><strong>${esc(nomUnique(nm||ps||e.login))}</strong>${nm&&ps&&ps.toLowerCase()!==nm.toLowerCase()?`<div class="hint">${esc(ps)}</div>`:""}<div class="hint"><code>${esc(e.login)}</code></div></td><td>${j&&j.n?`<b class="vg-hot">${j.n}</b>`:"0"}</td><td>${j&&j.nv?j.nv:"–"}</td><td>${j&&j.ms?fmtDur(j.ms):"–"}</td><td class="hint vg-h">${j&&j.ev?j.ev.slice(-8).map(x=>`${x.h}${x.v?"":"?"}${x.f?" (fermée)":""}`).join(", "):""}</td><td>${av?`<span class="hint" title="${esc(av.texte)}">${v.avertVu===av.id?"✓ lu":"envoyé"}</span>`:""}</td><td><button class="btn ghost small" data-act="vgAvert" data-id="${e.id}" data-l="${esc(e.login)}" data-n="${esc(nomUnique(nm||ps||e.login))}">✉️ Avertir</button></td></tr>`}).join("");
   return`<section class="card stack" style="gap:10px"><div class="sec-h"><h3>📵 Créneaux d'EPS de la classe</h3></div>
    <p class="hint" style="margin:0">Pendant ces créneaux, l'appli compte chaque fois que l'élève la quitte (autre appli, fermeture). Le verrouillage de l'écran n'est pas compté. En dehors, rien n'est compté. Les élèves sont informés sur leur accueil.</p>
    <div class="vg-crs">${cr.map((x,i)=>`<div class="vg-cr"><select data-vg="cr.j" data-i="${i}" aria-label="Jour">${[1,2,3,4,5,6].map(j=>`<option value="${j}" ${+x.j===j?"selected":""}>${JOURS_L[j]}</option>`).join("")}</select><input type="time" data-vg="cr.d" data-i="${i}" value="${esc(x.d)}" aria-label="Début"><span>→</span><input type="time" data-vg="cr.f" data-i="${i}" value="${esc(x.f)}" aria-label="Fin"><button class="btn ghost small danger" data-act="vgCrDel" data-i="${i}" aria-label="Supprimer le créneau">✕</button></div>`).join("")||'<p class="hint" style="margin:0">Aucun créneau : le compteur est désactivé pour cette classe.</p>'}</div>
@@ -3505,15 +3578,15 @@ function vgClick(a,b){
   if(a==="vgCrAdd"){const cr=[...(classe.creneaux||[])],l=cr[cr.length-1];cr.push(l?{j:l.j,d:l.d,f:l.f}:{j:1,d:"08:00",f:"10:00"});vgSaveCls({creneaux:cr});rerenderKeep();return true}
   if(a==="vgCrDel"){const cr=[...(classe.creneaux||[])];cr.splice(+b.dataset.i,1);vgSaveCls({creneaux:cr});rerenderKeep();return true}
   if(a==="vgAvert"){const uid=b.dataset.id,login=b.dataset.l,cfg=vgCfgOf(classe);
-    openModal(`<h3>Avertir l'élève</h3><p class="hint" style="margin:0">Le message s'affiche à sa prochaine ouverture de l'appli. Vous voyez ensuite s'il l'a lu.</p><label class="f">Message<textarea id="vg-msg" rows="4" maxlength="400">${esc(cfg.texte)}</textarea></label><div class="grid2"><button class="btn" data-mact="close">Annuler</button><button class="btn primary" data-mact="confirm">Envoyer</button></div>`,
+    openModal(`<h3>Avertir ${esc(b.dataset.n||"l'élève")}</h3><p class="hint" style="margin:0">Le message s'affiche tout de suite sur son téléphone si l'appli est ouverte, sinon dès qu'il la rouvre. Vous voyez ensuite s'il l'a lu.</p><label class="f">Message<textarea id="vg-msg" rows="4" maxlength="400">${esc(cfg.texte)}</textarea></label><div class="grid2"><button class="btn" data-mact="close">Annuler</button><button class="btn primary" data-mact="confirm">Envoyer</button></div>`,
       {type:"confirm",run:async()=>{const texte=String($("#vg-msg").value||"").trim().slice(0,400);if(!texte){closeModal();return}const avert={id:Date.now().toString(36),texte,at:Date.now()};
         try{await fb.setVigie(uid,{profId:me.uid,classeId:classe.id,login,avert});const v=VGP&&VGP.list;if(v)v[uid]={...(v[uid]||{}),avert};closeModal();toast("Message envoyé");rerenderKeep()}catch(x){closeModal();toast(authMsg(x))}}});return true}
   return false}
 function vgField(el,e){if(e.type!=="change")return;const k=el.dataset.vg;
   if(k==="date"){VGP.date=el.value;rerenderKeep();return}
   if(k.startsWith("cr.")){const cr=(classe.creneaux||[]).map(x=>({...x})),x=cr[+el.dataset.i];if(!x)return;x[k.slice(3)]=k==="cr.j"?+el.value:el.value;vgSaveCls({creneaux:cr});return}
-  const cfg={...vgCfgOf(classe)};if(k==="on"||k==="nv")cfg[k]=el.checked;else if(k==="seuil")cfg.seuil=Math.max(1,Math.min(20,parseInt(el.value)||1));else if(k==="texte")cfg.texte=el.value.trim().slice(0,400)||VG_TXT;
-  vgSaveCls({vigieCfg:cfg})}
+  const cfg={...vgCfgOf(classe)};if(k==="on")cfg.auto=el.checked;else if(k==="nv")cfg.nv2=el.checked;else if(k==="seuil")cfg.seuil=Math.max(1,Math.min(20,parseInt(el.value)||1));else if(k==="texte")cfg.texte=el.value.trim().slice(0,400)||VG_TXT;
+  const sv={auto:cfg.auto!=null?cfg.auto:cfg.on,nv2:cfg.nv2!=null?cfg.nv2:cfg.nv,seuil:cfg.seuil,texte:cfg.texte};vgSaveCls({vigieCfg:sv})}
 
 
 /* ====================================================================
@@ -3636,10 +3709,10 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;if(route.name==
     if(fid){const f=dossierItems.find(x=>x.id===fid).f;if(f.type==="texte")txt=(txt?txt+"\n\n":"")+(f.texte||"");
       else{const parts=await fb.getFicheParts(fid);if(f.type==="pdf")fichiers.push({mime:"application/pdf",base64:parts.map(p=>p.data).join("")});else parts.forEach(p=>fichiers.push({mime:p.mime||"image/jpeg",base64:p.data}))}}
     for(const f of files)fichiers.push({mime:f.type||"application/pdf",base64:await fileToB64(f)});
-    const ia=await import("./ia.js?v=2026.11.27-4");const r=await ia.genererQcm({fichiers,texte:txt,nb,consignes,cle:IAKEY});
+    const ia=await import("./ia.js?v=2026.11.27-5");const r=await ia.genererQcm({fichiers,texte:txt,nb,consignes,cle:IAKEY});
     const add=qNorm({questions:(r.questions||[])}).questions;(r.questions||[]).forEach((x,k)=>{const q=add[k];if(!q)return;QE.cle[q.id]=(x.bonnes||[]).map(Number).filter(n=>n>=0&&n<q.reponses.length)});
     if(!add.length)throw new Error("Réponse de l'IA illisible.");QE.Q.questions.push(...add);QE.dirty=true;QE.ia={busy:false,err:""};toast(`${add.length} question${add.length>1?"s":""} ajoutée${add.length>1?"s":""} : vérifiez-les`);if(route.name==="qcmEd")rerenderKeep()}
-  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.27-4");m=ia.iaMessage(e)}catch(x){}err(m)}}
+  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.27-5");m=ia.iaMessage(e)}catch(x){}err(m)}}
 function qeField(t){const k=t.dataset.qe,i=+t.dataset.i,Q=QE.Q,q=Q.questions[i];let re=false;
   if(k==="titre")Q.titre=t.value;else if(k==="sur"){const v=parseFloat(String(t.value).replace(",","."));if(v>0)Q.sur=v;re=true}
   else if(["afl","carnet","garder"].includes(k)){Q[k]=t.value;if(k==="afl")Q.sur=QAFL_DEF[t.value];re=true}
@@ -4138,45 +4211,54 @@ function nomUnique(t){t=String(t||"").trim();const m=t.split(/\s*·\s*/);if(m.le
   const w=t.split(/\s+/),h=w.length/2;if(w.length>1&&w.length%2===0&&w.slice(0,h).join(" ").toLowerCase()===w.slice(h).join(" ").toLowerCase())return w.slice(0,h).join(" ");return t}
 const fmNom=uid=>OP&&me.role!=="eleve"?fmNomProf(uid):nomDe(uid,FE&&FE.S&&FE.S.noms);
 /* --- Préparation des poules : ajout des élèves par liste déroulante --- */
-function vPoulesEdit(P){const dr=OP.draft,sans=OP.eleves.filter(e=>!(dr.aff[e.id]>=1&&dr.aff[e.id]<=dr.nbP));
+function vPoulesEdit(P){const dr=OP.draft,ab=dr.arb||{},sans=OP.eleves.filter(e=>!(dr.aff[e.id]>=1&&dr.aff[e.id]<=dr.nbP)&&!(ab[e.id]>=1&&ab[e.id]<=dr.nbP));
   const opt=sans.map(e=>`<option value="${e.id}">N°${e.numero} · ${esc(fmNomProf(e.id))}</option>`).join("");
   return`<p class="hint" style="margin:0">Poule 1 = la plus forte. Ajoutez les élèves avec la liste déroulante de chaque poule, ou utilisez « Répartir automatiquement ».</p>
   <div class="fm-poules">${P.map((p,i)=>{const ko=p.joueurs.length<3||p.joueurs.length>8;
     return`<div class="fm-pb${ko?" ko":""}"><div class="fm-pbh"><b>${esc(p.nom)}</b><span class="hint">${p.joueurs.length} joueur${p.joueurs.length>1?"s":""}</span></div>
       <div class="fm-chips">${p.joueurs.map(u=>`<span class="fm-chip">${esc(fmNomProf(u))}<button data-fm="unaff" data-u="${u}" aria-label="Retirer ${esc(fmNomProf(u))} de la poule">✕</button></span>`).join("")||'<span class="hint">Aucun joueur</span>'}</div>
-      ${sans.length&&p.joueurs.length<8?`<select data-fmadd="${i+1}" aria-label="Ajouter un élève à ${esc(p.nom)}"><option value="">+ Ajouter un élève…</option>${opt}</select>`:""}</div>`}).join("")}</div>
+      ${sans.length&&p.joueurs.length<8?`<select data-fmadd="${i+1}" aria-label="Ajouter un élève à ${esc(p.nom)}"><option value="">+ Ajouter un élève…</option>${opt}</select>`:""}
+      <div class="fm-arb">${(p.arbitres||[]).length?`<div class="fm-chips">${p.arbitres.map(u=>`<span class="fm-chip">⚖️ ${esc(fmNomProf(u))} <small>arbitre</small><button data-fm="unarb" data-u="${u}" aria-label="Retirer l'arbitre ${esc(fmNomProf(u))}">✕</button></span>`).join("")}</div>`:""}
+      ${sans.length?`<select data-fmarbp="${i+1}" aria-label="Ajouter un arbitre dispensé à ${esc(p.nom)}"><option value="">+ Arbitre dispensé (ne compte pas)…</option>${opt}</select>`:""}</div></div>`}).join("")}</div>
   ${sans.length?`<p class="hint" style="margin:0"><b>Sans poule (${sans.length}) :</b> ${sans.map(e=>esc(fmNomProf(e.id))).join(", ")}</p>`:`<p class="hint" style="margin:0">✓ Tous les élèves sont placés.</p>`}`}
 /* --- Séances préparées à l'avance --- */
 function vPrepList(){const L=(OP.sessions||[]).filter(s=>s.prep&&!s.active).sort((a,b)=>String(a.date).localeCompare(String(b.date)));if(!L.length)return"";
   return`<section class="card stack" style="gap:8px"><div class="sec-h"><h3>📅 Séances préparées</h3><span class="hint">invisibles pour les élèves</span></div>
     ${L.map(s=>`<div class="s-item" style="cursor:default"><div><strong>${fmtDate(s.date)}</strong><div class="hint">${s.groupesLibres?`${(s.poules||[]).length} poule(s) · les élèves forment leur groupe`:(s.poules||[]).map(p=>`${esc(p.nom)} : ${p.joueurs.length}`).join(" · ")||"Pas de poule"}</div></div>
       <div class="row" style="gap:6px"><button class="btn ghost small" data-fm="prepEdit" data-id="${s.id}">Modifier</button><button class="btn small primary" data-fm="prepOpen" data-id="${s.id}">Ouvrir</button><button class="btn ghost small danger" data-fm="prepDel" data-id="${s.id}" aria-label="Supprimer">✕</button></div></div>`).join("")}</section>`}
-function draftFromSession(s,prepId){const aff={};(s.poules||[]).forEach((p,i)=>p.joueurs.forEach(u=>aff[u]=i+1));
-  return{date:s.date||today(),reglages:normCfg(clone(s.reglages||OP.cfgCls)),nbP:Math.max(1,(s.poules||[]).length),aff,mode:s.groupesLibres?"eleves":"prof",...(prepId?{prepId}:{})}}
+function draftFromSession(s,prepId){const aff={},arb={};(s.poules||[]).forEach((p,i)=>{p.joueurs.forEach(u=>aff[u]=i+1);(p.arbitres||[]).forEach(u=>arb[u]=i+1)});
+  return{date:s.date||today(),reglages:normCfg(clone(s.reglages||OP.cfgCls)),nbP:Math.max(1,(s.poules||[]).length),aff,arb,mode:s.groupesLibres?"eleves":"prof",...(prepId?{prepId}:{})}}
 function fmLeaveSession(){if(matchUnsub){matchUnsub();matchUnsub=null}FE=null}
 async function savePrep(){const it=OP.item,dr=OP.draft;dr.date=($("#op-date")||{value:dr.date}).value||today();
-  const poules=it.kind==="feuille"?poulesOf(dr):[];const noms={};OP.eleves.forEach(e=>{if(poules.some(p=>p.joueurs.includes(e.id)))noms[e.id]={login:e.login,pseudo:PSEUDO_RAW[e.id]||""}});
+  const poules=it.kind==="feuille"?poulesOf(dr):[];const noms={};OP.eleves.forEach(e=>{if(dansPoule(poules,e.id))noms[e.id]={login:e.login,pseudo:PSEUDO_RAW[e.id]||""}});
   const S={profId:me.uid,classeId:OP.cls.id,dossierId:OP.d.id,outilId:it.id,kind:it.kind,titre:it.titre||OUTILS[it.kind].nom,date:dr.date,active:false,prep:true,reglages:normCfg(dr.reglages),poules,noms,groupesLibres:it.kind==="feuille"&&grpLibres(dr)};
   try{if(dr.prepId){await fb.updateSession(dr.prepId,S);S.id=dr.prepId;OP.sessions=OP.sessions.map(x=>x.id===S.id?S:x)}else{S.id=await fb.createSession(S);OP.sessions.unshift(S)}
     toast(`Séance du ${fmtDate(S.date)} enregistrée : ouvrez-la le jour venu`);OP.draft=newDraft();render();window.scrollTo(0,0)}catch(e){toast(authMsg(e))}}
 /* --- Résumé des classements + montées / descentes --- */
-function fmMoves(S,M){if(OP.mv&&OP.mv.sid===S.id)return OP.mv.m;const m={},n=S.poules.length;
-  S.poules.forEach((P,pi)=>{const cl=classement(P.joueurs,pi,M,arOf(S,M,pi));if(!cl.some(r=>r.j))return;if(pi>0)m[cl[0].u]="up";if(pi<n-1&&cl.length>1)m[cl[cl.length-1].u]="down"});
-  OP.mv={sid:S.id,m};return m}
+function fmMv(S,M){if(!OP.mv||OP.mv.sid!==S.id)OP.mv={sid:S.id,m:{},add:{},touched:false};const mv=OP.mv;
+  if(!mv.touched){const m={},n=S.poules.length;S.poules.forEach((P,pi)=>{const cl=classement(P.joueurs,pi,M,arOf(S,M,pi));if(!cl.some(r=>r.j))return;if(pi>0)m[cl[0].u]="up";if(pi<n-1&&cl.length>1)m[cl[cl.length-1].u]="down"});mv.m=m}
+  return mv}
+function fmMoves(S,M){return fmMv(S,M).m}
+/* poule de la séance suivante (index) ou -1 (absent / retiré) */
+function fmCible(v,pi,n){if(v==="out")return-1;if(/^p\d+$/.test(v||""))return Math.max(0,Math.min(n-1,+v.slice(1)-1));return Math.max(0,Math.min(n-1,pi+(v==="up"?-1:v==="down"?1:0)))}
 function vResumePoules(S,M){if(!S.poules||!S.poules.length)return"";const m=fmMoves(S,M),n=S.poules.length,cfg=cfgFor({},null,S),bo=cfg.bonus.length;
-  const nu=Object.values(m).filter(v=>v==="up").length,nd=Object.values(m).filter(v=>v==="down").length;
+  const nu=Object.values(m).filter(v=>v==="up").length,nd=Object.values(m).filter(v=>v==="down").length,nx=Object.values(m).filter(v=>v==="out"||/^p\d+$/.test(v)).length;
   return`<section class="card stack fm-res" style="gap:10px"><div class="sec-h"><h3>📊 Résumé des classements</h3><span class="spacer"></span><span class="hint">Poule 1 = la plus forte</span></div>
-  <p class="hint" style="margin:0">Choisissez les élèves qui montent ⬆ ou descendent ⬇ (proposition : le 1er monte, le dernier descend), puis préparez la séance suivante.</p>
+  <p class="hint" style="margin:0">${S.active?"🟢 En direct : les classements se mettent à jour à chaque score. ":""}Choisissez les élèves qui montent ⬆ ou descendent ⬇ (proposition : le 1er monte, le dernier descend), envoyez-en un dans une autre poule ou marquez-le absent, ajoutez les absents du jour, puis préparez la séance suivante.</p>
   ${S.poules.map((P,pi)=>{const ar=arOf(S,M,pi),cl=classement(P.joueurs,pi,M,ar),T=Math.max(1,Math.min(4,parseInt((M["cfg_"+pi]||{}).terrains)||cfg.terrains)),pl=planning(P.joueurs,T,ar),faits=pl.filter(x=>scoresOf(M,pi,x.a,x.b,x.leg)).length;
     return`<div class="fm-rp"><div class="fm-pbh"><b>${esc(P.nom)}</b><span class="hint">${faits} / ${pl.length} matchs</span><span class="spacer"></span><button class="btn ghost small" data-fm="detail" data-pi="${pi}">🔍 Détail</button></div>
     <div class="scroll"><table class="classt"><thead><tr><th>#</th><th>Joueur</th><th>V</th><th>N</th><th>D</th><th>Diff</th>${bo?"<th>Bonus</th>":""}<th>Poule suivante</th></tr></thead><tbody>
-    ${cl.map((r,i)=>{const v=m[r.u]||"";return`<tr class="${v?"fm-"+v:""}"><td>${i+1}</td><td>${esc(fmNom(r.u))}</td><td>${r.v}</td><td>${r.n}</td><td>${r.d}</td><td>${r.pm-r.pe>0?"+":""}${r.pm-r.pe}</td>${bo?`<td>${r.bo}</td>`:""}
-      <td><div class="fm-seg" role="group" aria-label="Poule suivante de ${esc(fmNom(r.u))}"><button data-fm="mv" data-u="${r.u}" data-v="up" class="${v==="up"?"on":""}" ${pi===0?"disabled":""} aria-label="Monte">⬆</button><button data-fm="mv" data-u="${r.u}" data-v="" class="${!v?"on":""}" aria-label="Reste">=</button><button data-fm="mv" data-u="${r.u}" data-v="down" class="${v==="down"?"on":""}" ${pi===n-1?"disabled":""} aria-label="Descend">⬇</button></div></td></tr>`}).join("")}
-    </tbody></table></div></div>`}).join("")}
-  <div class="row" style="align-items:center"><button class="btn primary" data-fm="next">➡️ Préparer la séance suivante</button><span class="hint">${nu} montée${nu>1?"s":""} · ${nd} descente${nd>1?"s":""}</span></div></section>`}
-function fmNext(){const S=FE&&FE.S;if(!S)return;const m=fmMoves(S,FE.M),n=S.poules.length,aff={};
-  S.poules.forEach((P,pi)=>P.joueurs.forEach(u=>{let t=pi+(m[u]==="up"?-1:m[u]==="down"?1:0);t=Math.max(0,Math.min(n-1,t));aff[u]=t+1}));
-  fmLeaveSession();OP.draft={date:today(),reglages:normCfg(clone(S.reglages||OP.cfgCls)),nbP:n,aff};OP.mv=null;render();window.scrollTo(0,0);
+    ${cl.map((r,i)=>{const v=m[r.u]||"";return`<tr class="${v==="up"||v==="down"?"fm-"+v:v==="out"?"fm-down":/^p\d+$/.test(v)?"fm-up":""}"><td>${i+1}</td><td>${esc(fmNom(r.u))}</td><td>${r.v}</td><td>${r.n}</td><td>${r.d}</td><td>${r.pm-r.pe>0?"+":""}${r.pm-r.pe}</td>${bo?`<td>${r.bo}</td>`:""}
+      <td><div class="row" style="gap:6px;flex-wrap:nowrap"><div class="fm-seg" role="group" aria-label="Poule suivante de ${esc(fmNom(r.u))}"><button data-fm="mv" data-u="${r.u}" data-v="up" class="${v==="up"?"on":""}" ${pi===0?"disabled":""} aria-label="Monte">⬆</button><button data-fm="mv" data-u="${r.u}" data-v="" class="${!v?"on":""}" aria-label="Reste">=</button><button data-fm="mv" data-u="${r.u}" data-v="down" class="${v==="down"?"on":""}" ${pi===n-1?"disabled":""} aria-label="Descend">⬇</button></div>
+        <select data-fmmv="${r.u}" aria-label="Autre choix pour ${esc(fmNom(r.u))}" style="height:34px;max-width:130px"><option value="${v==="up"||v==="down"?v:""}">${/^p\d+$/.test(v)||v==="out"?"= Reste":"Autre…"}</option>${S.poules.map((q,k)=>`<option value="p${k+1}" ${v==="p"+(k+1)?"selected":""}>→ ${esc(q.nom)}</option>`).join("")}<option value="out" ${v==="out"?"selected":""}>Absent / retirer</option></select></div></td></tr>`}).join("")}
+    </tbody></table></div>${fmArbs(P).length?`<p class="hint" style="margin:6px 0 0">⚖️ Arbitre${fmArbs(P).length>1?"s":""} dispensé${fmArbs(P).length>1?"s":""} : ${fmArbs(P).map(u=>esc(fmNom(u))).join(", ")} (gardé${fmArbs(P).length>1?"s":""} comme arbitre${fmArbs(P).length>1?"s":""} dans cette poule)</p>`:""}</div>`}).join("")}
+  ${(()=>{const hors=OP.eleves.filter(e=>!dansPoule(S.poules,e.id)),add=fmMv(S,M).add;return hors.length?`<div class="fm-rp"><div class="fm-pbh"><b>➕ Élèves absents de cette séance</b><span class="hint">${hors.length}</span></div>
+    <p class="hint" style="margin:0 0 6px">Choisissez une poule pour les faire jouer à la séance suivante.</p><div class="fm-chips">${hors.map(e=>`<label class="fm-chip" style="gap:6px">${esc(fmNomProf(e.id))}<select data-fmaddn="${e.id}" aria-label="Poule suivante de ${esc(fmNomProf(e.id))}" style="height:30px"><option value="">—</option>${S.poules.map((q,k)=>`<option value="${k+1}" ${+add[e.id]===k+1?"selected":""}>${esc(q.nom)}</option>`).join("")}</select></label>`).join("")}</div></div>`:""})()}
+  <div class="row" style="align-items:center"><button class="btn primary" data-fm="next">➡️ Préparer la séance suivante</button><span class="hint">${nu} montée${nu>1?"s":""} · ${nd} descente${nd>1?"s":""}${nx?` · ${nx} autre${nx>1?"s":""} choix`:""}</span></div></section>`}
+function fmNext(){const S=FE&&FE.S;if(!S)return;const mv=fmMv(S,FE.M),m=mv.m,n=S.poules.length,aff={},arb={};
+  S.poules.forEach((P,pi)=>{P.joueurs.forEach(u=>{const t=fmCible(m[u],pi,n);if(t>=0)aff[u]=t+1});fmArbs(P).forEach(u=>arb[u]=pi+1)});
+  Object.entries(mv.add||{}).forEach(([u,k])=>{if(+k>=1&&+k<=n){aff[u]=+k;delete arb[u]}});
+  fmLeaveSession();OP.draft={date:today(),reglages:normCfg(clone(S.reglages||OP.cfgCls)),nbP:n,aff,arb,mode:"prof"};OP.mv=null;render();window.scrollTo(0,0);
   toast("Poules de la séance suivante prêtes : vérifiez-les, puis ouvrez ou enregistrez pour plus tard")}
 /* --- Détail d'une poule : points, bonus, matchs --- */
 function fmDetail(pi){if(!FE)return;const S=FE.S,M=FE.M,P=S.poules[pi];if(!P)return;const cfg=cfgFor({},null,S),ids=P.joueurs;
@@ -4199,16 +4281,22 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-fm]");if(!
   if(a==="flListe"){FL.src=FL.src||[];FL.src[+b.dataset.i]="liste";FL.joueurs[+b.dataset.i]="";lsSet("feuilleLocale",FL);rerenderKeep();return}
   if(!OP)return;
   if(a==="unaff"){if(OP.draft){OP.draft.aff[b.dataset.u]=0;rerenderKeep()}return}
+  if(a==="unarb"){if(OP.draft){(OP.draft.arb=OP.draft.arb||{})[b.dataset.u]=0;rerenderKeep()}return}
   if(a==="savePrep"){if(apercuBloque())return;savePrep();return}
   if(a==="prepEdit"){const s=OP.sessions.find(x=>x.id===b.dataset.id);if(!s)return;fmLeaveSession();OP.draft=draftFromSession(s,s.id);render();window.scrollTo(0,0);return}
   if(a==="prepOpen"){const s=OP.sessions.find(x=>x.id===b.dataset.id);if(!s)return;fmLeaveSession();OP.draft=draftFromSession(s,s.id);OP.draft.date=today();render();
     const bad=OP.item.kind==="feuille"&&!grpLibres(OP.draft)&&poulesOf(OP.draft).some(p=>p.joueurs.length<3||p.joueurs.length>8);if(bad){toast("Vérifiez les poules (3 à 8 joueurs) puis ouvrez la séance");return}opOpen();return}
   if(a==="prepDel"){confirmBox("Supprimer cette séance préparée ?","Les poules préparées seront perdues.","Supprimer",async()=>{try{await fb.deleteSession(b.dataset.id);OP.sessions=OP.sessions.filter(x=>x.id!==b.dataset.id);if(OP.draft&&OP.draft.prepId===b.dataset.id)OP.draft=newDraft();closeModal();rerenderKeep()}catch(x){closeModal();toast(authMsg(x))}},true);return}
-  if(a==="mv"){if(!FE)return;const m=fmMoves(FE.S,FE.M);if(b.dataset.v)m[b.dataset.u]=b.dataset.v;else delete m[b.dataset.u];rerenderKeep();return}
+  if(a==="mv"){if(!FE)return;const mv=fmMv(FE.S,FE.M);mv.touched=true;if(b.dataset.v)mv.m[b.dataset.u]=b.dataset.v;else delete mv.m[b.dataset.u];rerenderKeep();return}
   if(a==="next"){fmNext();return}});
 document.addEventListener("change",e=>{const el=e.target;
   if(el.dataset&&el.dataset.fm2insc!==undefined){if(el.value)fmInscrire(el.value,+el.dataset.fm2insc);return}
-  if(el.dataset&&el.dataset.fmadd!==undefined){if(OP&&OP.draft&&el.value){OP.draft.aff[el.value]=+el.dataset.fmadd;rerenderKeep()}return}
+  if(el.dataset&&el.dataset.fm2arb!==undefined){if(el.value)fmInscrire(el.value,+el.dataset.fm2arb,true);return}
+  if(el.dataset&&el.dataset.fmarbs!==undefined){if(el.value)fmArbSet(el.value,+el.dataset.fmarbs,true);return}
+  if(el.dataset&&el.dataset.fmadd!==undefined){if(OP&&OP.draft&&el.value){OP.draft.aff[el.value]=+el.dataset.fmadd;if(OP.draft.arb)OP.draft.arb[el.value]=0;rerenderKeep()}return}
+  if(el.dataset&&el.dataset.fmarbp!==undefined){if(OP&&OP.draft&&el.value){(OP.draft.arb=OP.draft.arb||{})[el.value]=+el.dataset.fmarbp;OP.draft.aff[el.value]=0;rerenderKeep()}return}
+  if(el.dataset&&el.dataset.fmmv!==undefined){if(FE&&OP){const mv=fmMv(FE.S,FE.M);mv.touched=true;if(el.value)mv.m[el.dataset.fmmv]=el.value;else delete mv.m[el.dataset.fmmv];rerenderKeep()}return}
+  if(el.dataset&&el.dataset.fmaddn!==undefined){if(FE&&OP){const mv=fmMv(FE.S,FE.M);if(el.value)mv.add[el.dataset.fmaddn]=el.value;else delete mv.add[el.dataset.fmaddn];rerenderKeep()}return}
   if(el.dataset&&el.dataset.fmj!==undefined&&FL){const i=+el.dataset.fmj;FL.src=FL.src||[];if(el.value==="__autre"){FL.src[i]="libre";FL.joueurs[i]=""}else{FL.src[i]="liste";FL.joueurs[i]=el.value.slice(0,20)}lsSet("feuilleLocale",FL);rerenderKeep();return}});
 
 
@@ -4304,6 +4392,8 @@ async function fmScoreSave(del){if(!FE||!FM_SC)return;const{pi,a,b,leg}=FM_SC,k=
 /* --- Actions --- */
 document.addEventListener("click",e=>{const b=e.target.closest("[data-fm2]");if(!b||b.disabled)return;const a=b.dataset.fm2;
   if(a==="insc"&&FE){fmInscrire(b.dataset.u,fmPi(FE.S));return}
+  if(a==="inscArb"&&FE){fmInscrire(b.dataset.u,fmPi(FE.S),true);return}
+  if(a==="arbDel"&&FE){fmArbSet(b.dataset.u,+b.dataset.pi,false);return}
   if(a==="desinsc"&&FE){fmDesinscrire(b.dataset.u);return}
   if(a==="poule"&&FE){FM_PI[FE.S.id||"x"]=+b.dataset.pi;if(FL&&FE.local)FL.pi=+b.dataset.pi;rerenderKeep();return}
   if(a==="score"){fmScoreModal(+b.dataset.pi,b.dataset.a,b.dataset.b,+b.dataset.leg||0);return}
@@ -4316,7 +4406,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-fm2]");if(
   if(a==="nouv"){fmNouvelle();return}
   if(a==="nouvOk"){fmNouvelleOk();return}
   if(a==="fin"&&FE){confirmBox("Terminer cette feuille ?","Elle disparaît des feuilles en cours. Les scores sont gardés.","Terminer",async()=>{try{await fb.updateSession(FE.S.id,{active:false});FE.S.active=false;closeModal();toast("Feuille terminée");render()}catch(x){closeModal();toast(authMsg(x))}});return}
-  if(a==="kidOpen"&&OP){openFeuille(b.dataset.id,()=>openOutilProf(OP.cls.id,OP.d.id,OP.item.id));return}
+  if(a==="kidOpen"&&OP){const k=(OP.kids||[]).find(x=>x.id===b.dataset.id);if(k){fmLeaveSession();openFeuilleProf(k)}else openFeuille(b.dataset.id,()=>openOutilProf(OP.cls.id,OP.d.id,OP.item.id));return}
   if(a==="kidFin"&&OP){fb.updateSession(b.dataset.id,{active:false}).then(()=>{OP.kids=(OP.kids||[]).filter(x=>x.id!==b.dataset.id);toast("Feuille terminée");rerenderKeep()}).catch(x=>toast(authMsg(x)));return}});
 
 /* ---------- Noms chiffrés partout (2026.11.27-3) ----------

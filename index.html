@@ -420,7 +420,10 @@ input.sc-name{width:100%}
 .sc-undo:disabled{opacity:.4}
 .sc-clock-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#141725;border:1px solid rgba(255,255,255,.12);border-radius:40px;padding:10px 14px;font-size:1.5rem}
 #sc-clock{font-size:2.6rem;font-weight:900;font-style:italic;letter-spacing:.04em}
-.sc-actions{display:grid;gap:10px}
+.sc-actions{display:grid;gap:10px;grid-template-columns:1fr 1fr}.sc-actions .sc-valid{grid-column:1/-1}
+.sc-serv{text-align:center;background:#141725;border:1px solid rgba(255,255,255,.12);border-radius:40px;padding:8px 14px;font-weight:700;color:#cfd6dc}.sc-serv b{color:#fff;font-size:1.2em}
+.sc-serv.fin{background:#1f7a3e;color:#fff;border-color:#2fb35c}
+#scoreur .sc-btns button:disabled{opacity:.35;cursor:not-allowed}
 .sc-reset,.sc-valid{border-radius:40px;padding:14px;font:800 1.1rem var(--font-display,system-ui);cursor:pointer}
 .sc-reset{background:#141725;border:2px solid rgba(255,255,255,.3);color:#fff}
 .sc-valid{background:#1aa85a;border:0;color:#fff;box-shadow:0 0 16px rgba(26,168,90,.6)}
@@ -604,7 +607,7 @@ body.shell{background:#080b13}
 .bnav button[aria-current="true"]::after{content:"";position:absolute;bottom:0;left:32%;right:32%;height:2px;border-radius:2px;background:#22d3ee}
 
 /* ---------- Espace élève v15 : En classe, activité, Vue élève, Progrès (maquettes) ---------- */
-body.shell::before{content:"";position:fixed;left:0;right:0;bottom:0;height:min(48vh,420px);background:url(bg-deco.jpg?v=2026.11.27-4) center bottom/cover no-repeat;pointer-events:none;z-index:0;opacity:.95}
+body.shell::before{content:"";position:fixed;left:0;right:0;bottom:0;height:min(48vh,420px);background:url(bg-deco.jpg?v=2026.11.27-5) center bottom/cover no-repeat;pointer-events:none;z-index:0;opacity:.95}
 body.shell main{position:relative;z-index:1}
 .bnav{z-index:12}
 .bnav.four{grid-template-columns:repeat(4,1fr)}
@@ -1048,6 +1051,21 @@ div.hn2-go{background:none;padding:0}
 .fm-chips{display:flex;flex-wrap:wrap;gap:6px}
 .fm2-insc{display:grid;gap:8px;background:#f5f8ff;border:1px dashed #9db4e8;border-radius:12px;padding:10px;margin:10px 0}
 .fm2-insc select{height:36px}
+/* 2026.11.27-5 : arbitres dispensés, fin de poule */
+.fm2-arbs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;font-size:.9rem}.fm2-arbs .fm-chip{background:#fff7e0;border-color:#f0c04a}
+.fm-pb .fm-arb{margin-top:6px;display:grid;gap:6px}.fm-pb .fm-arb .fm-chip{background:#fff7e0;border-color:#f0c04a}
+.fm2-t td.fm2-med{font-size:1.1rem}
+#fm-fin{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(10,14,30,.82);color:#fff;text-align:center;padding:24px;animation:fmFade .3s ease}
+#fm-fin .ff-ic{font-size:7rem;line-height:1;display:inline-block}
+#fm-fin.win .ff-ic{animation:fmBounce 1s ease-in-out infinite}
+#fm-fin.lose .ff-ic{animation:fmWobble 1.4s ease-in-out infinite}
+#fm-fin h2{margin:14px 0 6px;font-size:1.8rem;color:#fff}#fm-fin p{margin:0 0 16px;color:#dfe6ee}
+#fm-fin .conf{position:absolute;top:-10px;width:10px;height:16px;border-radius:2px;animation:fmFall linear forwards;pointer-events:none}
+@keyframes fmFade{from{opacity:0}to{opacity:1}}
+@keyframes fmBounce{0%,100%{transform:translateY(0) scale(1) rotate(-4deg)}50%{transform:translateY(-24px) scale(1.12) rotate(4deg)}}
+@keyframes fmWobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+@keyframes fmFall{to{transform:translateY(110vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){#fm-fin .ff-ic,#fm-fin .conf{animation:none}}
 .fm-chip{display:inline-flex;align-items:center;gap:4px;background:#eef2f6;border-radius:999px;padding:4px 4px 4px 10px;font-size:.9rem}
 .fm-chip button{border:0;background:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:.75rem;line-height:1}
 .fm-seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -1083,6 +1101,6 @@ div.hn2-go{background:none;padding:0}
 <div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
 <div id="toast" class="toast" hidden></div>
 <div id="print"></div>
-<script type="module" src="app.js?v=2026.11.27-4"></script>
+<script type="module" src="app.js?v=2026.11.27-5"></script>
 </body>
 </html>

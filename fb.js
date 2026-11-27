@@ -220,6 +220,8 @@ export const setOrient = (id, data) => setDoc(doc(db, "orient", id), clean(data)
 export const setCorr = (sid, cid, data) => setDoc(doc(db, "sessions", sid, "corr", cid), clean(data));
 export const getCorr = async (sid, cid) => snap(await getDoc(doc(db, "sessions", sid, "corr", cid)));
 export const listCorr = async sid => list(await getDocs(collection(db, "sessions", sid, "corr")));
+export const listSessionsClasse = async (profId, classeId) => list(await getDocs(query(collection(db, "sessions"), where("profId", "==", profId), where("classeId", "==", classeId))));
+export const watchVigie = (uid, cb) => onSnapshot(doc(db, "vigie", uid), d => cb(snap(d)), e => console.warn("vigie", e));
 export const listSessionsOutil = async (classeId, profId, outilId) => list(await getDocs(query(collection(db, "sessions"), where("classeId", "==", classeId), where("profId", "==", profId), where("outilId", "==", outilId))));
 // Courses des élèves : sessions/{sid}/courses/{uid}_{carton}
 export const setCourse = (sid, rid, data) => setDoc(doc(db, "sessions", sid, "courses", rid), clean(data));
