@@ -81,22 +81,32 @@ service cloud.firestore {
         function carnet() { return get(/databases/$(database)/documents/carnets/$(carnetId)).data; }
         // Propriétaire du carnet, ou membre du groupe pour un carnet partagé
         function owner() { return carnet().get('eleveUid', '') == request.auth.uid || request.auth.uid in carnet().get('membres', []); }
+        // 2026.11.28-8 : accès choisi par le prof dans Correction (classes.carnetsAcces) : « verrou » = plus d'écriture élève / coach ;
+        // « lecon » = seulement le jour où le carnet est dans la leçon du jour (seanceJour.carnets, jusqu'à seanceJour.fin)
+        function cls() { return get(/databases/$(database)/documents/classes/$(carnet().get('classeId', '-'))).data; }
+        function ouvert() {
+          let m = cls().get('carnetsAcces', {}).get(carnet().get('activite', ''), 'libre');
+          let sj = cls().get('seanceJour', {});
+          return m == 'libre' || (m == 'lecon' && sj != null
+            && carnet().get('activite', '') in sj.get('carnets', [])
+            && request.time.toMillis() < sj.get('fin', 0));
+        }
         allow read: if signedIn() && (resource.data.coachUid == request.auth.uid
           || owner() || carnet().profId == request.auth.uid || isDev());
-        allow create: if signedIn() && owner();
+        allow create: if signedIn() && owner() && ouvert();
         // Une séance validée est verrouillée pour l'élève ; seul le prof peut la déverrouiller.
         allow update: if signedIn() && (
-          (owner() && resource.data.valide != true)
+          (owner() && resource.data.valide != true && ouvert())
           || (carnet().profId == request.auth.uid && onlyKeys(['valide']))
           // Le coach choisi par l'élève ne peut écrire que les tours (passages, NO REP, adaptations).
-          || (resource.data.coachUid == request.auth.uid && resource.data.valide != true
+          || (resource.data.coachUid == request.auth.uid && resource.data.valide != true && ouvert()
               && onlyKeys(['real', 'coachMaj'])
               && request.resource.data.real.diff(resource.data.real).affectedKeys().hasOnly(['tours']))
           // Carnets modifiables : le coach n'écrit que dans les réponses (cases « remplies par le coach »).
-          || (resource.data.coachUid == request.auth.uid && resource.data.valide != true
+          || (resource.data.coachUid == request.auth.uid && resource.data.valide != true && ouvert()
               && onlyKeys(['valeurs', 'coachMaj'])));
         allow delete: if signedIn() && (
-          (owner() && resource.data.valide != true)
+          (owner() && resource.data.valide != true && ouvert())
           || carnet().profId == request.auth.uid);
       }
     }
