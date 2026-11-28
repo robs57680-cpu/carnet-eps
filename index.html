@@ -607,7 +607,7 @@ body.shell{background:#080b13}
 .bnav button[aria-current="true"]::after{content:"";position:absolute;bottom:0;left:32%;right:32%;height:2px;border-radius:2px;background:#22d3ee}
 
 /* ---------- Espace élève v15 : En classe, activité, Vue élève, Progrès (maquettes) ---------- */
-body.shell::before{content:"";position:fixed;left:0;right:0;bottom:0;height:min(48vh,420px);background:url(bg-deco.jpg?v=2026.11.27-5) center bottom/cover no-repeat;pointer-events:none;z-index:0;opacity:.95}
+body.shell::before{content:"";position:fixed;left:0;right:0;bottom:0;height:min(48vh,420px);background:url(bg-deco.jpg?v=2026.11.28-1) center bottom/cover no-repeat;pointer-events:none;z-index:0;opacity:.95}
 body.shell main{position:relative;z-index:1}
 .bnav{z-index:12}
 .bnav.four{grid-template-columns:repeat(4,1fr)}
@@ -1051,6 +1051,13 @@ div.hn2-go{background:none;padding:0}
 .fm-chips{display:flex;flex-wrap:wrap;gap:6px}
 .fm2-insc{display:grid;gap:8px;background:#f5f8ff;border:1px dashed #9db4e8;border-radius:12px;padding:10px;margin:10px 0}
 .fm2-insc select{height:36px}
+/* 2026.11.28-1 : correction des résultats par le prof */
+.fm2-prof{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#fff7e0;border:1px solid #f1d48a;color:#5a4300;font-size:.92rem}
+.fm-mlist>.fm-medit{display:grid;grid-template-columns:1fr auto 1fr 22px;gap:8px;align-items:center;width:100%;text-align:left;background:#fff;border:1px solid #dfe4ee;border-radius:10px;padding:8px 10px;cursor:pointer;font:inherit;color:inherit;min-height:44px}
+.fm-mlist>.fm-medit:hover,.fm-mlist>.fm-medit:focus-visible{border-color:#3f6fd8;background:#f3f7ff}
+.fm-mlist>.fm-medit>span:nth-of-type(2){text-align:right}
+.fm-mlist>.fm-medit small{grid-column:1/-1;text-align:center}
+.fm-mlist>.fm-medit em{font-style:normal;text-align:center;grid-row:1;grid-column:4}
 /* 2026.11.27-5 : arbitres dispensés, fin de poule */
 .fm2-arbs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;font-size:.9rem}.fm2-arbs .fm-chip{background:#fff7e0;border-color:#f0c04a}
 .fm-pb .fm-arb{margin-top:6px;display:grid;gap:6px}.fm-pb .fm-arb .fm-chip{background:#fff7e0;border-color:#f0c04a}
@@ -1101,6 +1108,6 @@ div.hn2-go{background:none;padding:0}
 <div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
 <div id="toast" class="toast" hidden></div>
 <div id="print"></div>
-<script type="module" src="app.js?v=2026.11.27-5"></script>
+<script type="module" src="app.js?v=2026.11.28-1"></script>
 </body>
 </html>

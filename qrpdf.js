@@ -2,7 +2,7 @@
 // A4 portrait, 8 fiches par page (2 × 4), pointillés de découpe, noir et blanc, QR code vectoriel.
 // Fonctionne partout (ordinateur, Android, iPhone/iPad, appli ajoutée à l'écran d'accueil),
 // contrairement à window.print() qui est ignoré sur beaucoup de téléphones.
-import { qrMatrix } from "./qr.js?v=2026.11.27-5";
+import { qrMatrix } from "./qr.js?v=2026.11.28-1";
 
 const MM = 72 / 25.4, PW = 595.28, PH = 841.89;
 // Largeurs Helvetica (‰ d'em) pour les caractères courants ; défaut 556
