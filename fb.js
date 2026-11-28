@@ -81,6 +81,22 @@ export const signOut = () => fbSignOut(auth);
 export const resetPassword = email => sendPasswordResetEmail(auth, email);
 export const changePassword = pwd => updatePassword(auth.currentUser, pwd);
 export const signUpSelf = (email, pwd) => createUserWithEmailAndPassword(auth, email, pwd);
+/* 2026.11.28-4 : vérifie qu'un compte élève s'ouvre vraiment avec les identifiants de sa fiche.
+   Connexion sur l'application secondaire (le prof reste connecté), puis lecture de ses documents AVEC LES DROITS DE L'ÉLÈVE
+   (fiche users, classe) : exactement ce que fait l'appli quand l'élève se connecte. */
+let db2 = null;
+export async function verifierCompte(email, pwd) {
+  const r = { auth: false, uid: "", user: null, classe: false, err: "" };
+  try { const cred = await signInWithEmailAndPassword(auth2, email, pwd); r.auth = true; r.uid = cred.user.uid; }
+  catch (e) { r.err = String((e && e.code) || e); return r; }
+  try {
+    if (!db2) db2 = getFirestore(app2);
+    const u = await delai(_getDoc(doc(db2, "users", r.uid)), 8000); r.user = u.exists() ? u.data() : null;
+    if (r.user && r.user.classeId) { const c = await delai(_getDoc(doc(db2, "classes", r.user.classeId)), 8000); r.classe = c.exists(); }
+  } catch (e) { r.err = String((e && e.code) || e); }
+  finally { try { await fbSignOut(auth2); } catch (e) {} }
+  return r;
+}
 export async function createAccount(email, pwd) {
   const cred = await createUserWithEmailAndPassword(auth2, email, pwd);
   const uid = cred.user.uid;
@@ -98,6 +114,7 @@ export const listProfs = async () => list(await getDocs(query(collection(db, "us
 /* ---------- Classes ---------- */
 export const listClasses = async profId => list(await getDocs(query(collection(db, "classes"), where("profId", "==", profId))));
 export const getClasse = async id => snap(await getDoc(doc(db, "classes", id)));
+export const watchClasse = (id, cb) => onSnapshot(doc(db, "classes", id), d => cb(snap(d)), e => console.warn(e));
 export const createClasse = async data => (await addDoc(collection(db, "classes"), { ...clean(data), createdAt: serverTimestamp() })).id;
 export const updateClasse = (id, patch) => updateDoc(doc(db, "classes", id), clean(patch));
 export const deleteClasse = id => deleteDoc(doc(db, "classes", id));
@@ -258,6 +275,13 @@ export const createQcmRep = (id, data) => setDoc(doc(db, "qcmrep", id), clean(da
 export const updateQcmRep = (id, data) => setDoc(doc(db, "qcmrep", id), clean(data), { merge: true });
 export const deleteQcmRep = id => deleteDoc(doc(db, "qcmrep", id));
 export const listQcmReps = async (qcmId, profId, classeId) => list(await getDocs(query(collection(db, "qcmrep"), where("qcmId", "==", qcmId), where("profId", "==", profId), where("classeId", "==", classeId))));
+// 2026.11.28-4 : images des QCM (énoncé, réponses) : qcmimgs/{id} {profId, mime, data (base64, < 100 Ko)} — partagées entre les QCM d'une même banque
+export const getQcmImg = async id => snap(await getDoc(doc(db, "qcmimgs", id)));
+export const setQcmImg = (id, data) => setDoc(doc(db, "qcmimgs", id), clean(data));
+// Banques de questions : qcmbanques/{id} {profId, dossierId, titre, questions, cle, expl, qcms:{n:{id, titre, mode}}} — prof seul (contient le corrigé)
+export const getQcmBanque = async id => snap(await getDoc(doc(db, "qcmbanques", id)));
+export const setQcmBanque = (id, data) => setDoc(doc(db, "qcmbanques", id), { ...clean(data), maj: serverTimestamp() });
+export const deleteQcmBanque = id => deleteDoc(doc(db, "qcmbanques", id));
 // Examens surveillés (2026.11.28-2) : qcmexam/{qcmId__uid} — état de l'élève pendant un QCM en mode examen
 export const getQcmExam = async id => snap(await getDoc(doc(db, "qcmexam", id)));
 export const setQcmExam = (id, data) => setDoc(doc(db, "qcmexam", id), clean(data));

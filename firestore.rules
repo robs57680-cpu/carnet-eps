@@ -311,6 +311,21 @@ service cloud.firestore {
       allow update: if isProf() && resource.data.profId == request.auth.uid && request.resource.data.profId == request.auth.uid;
       allow delete: if isProf() && resource.data.profId == request.auth.uid;
     }
+    // 2026.11.28-4 : images des QCM (lues par tous les comptes connectés, comme les questions)
+    match /qcmimgs/{id} {
+      allow read: if signedIn();
+      allow create: if isProf() && request.resource.data.profId == request.auth.uid
+        && request.resource.data.data is string && request.resource.data.data.size() < 400000;
+      allow update: if isProf() && resource.data.profId == request.auth.uid && request.resource.data.profId == request.auth.uid
+        && request.resource.data.data is string && request.resource.data.data.size() < 400000;
+      allow delete: if isProf() && resource.data.profId == request.auth.uid;
+    }
+    // 2026.11.28-4 : banques de questions (plusieurs QCM à partir d'un document) : le prof seul (corrigé dedans)
+    match /qcmbanques/{id} {
+      allow read, delete: if isProf() && resource.data.profId == request.auth.uid;
+      allow create: if isProf() && request.resource.data.profId == request.auth.uid;
+      allow update: if isProf() && resource.data.profId == request.auth.uid && request.resource.data.profId == request.auth.uid;
+    }
     // Corrigé : le prof ; l'élève seulement après avoir validé une première fois.
     match /qcmcles/{id} {
       allow read: if signedIn() && (resource.data.profId == request.auth.uid

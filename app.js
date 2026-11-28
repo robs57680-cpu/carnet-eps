@@ -1,8 +1,8 @@
 // Carnet d'entraînement EPS : application (élève, prof, développeur)
-import * as fb from "./fb.js?v=2026.11.28-3";
-import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.28-3";
-import { qrSvg } from "./qr.js?v=2026.11.28-3";
-const APP_VERSION="2026.11.28-3";
+import * as fb from "./fb.js?v=2026.11.28-4";
+import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.28-4";
+import { qrSvg } from "./qr.js?v=2026.11.28-4";
+const APP_VERSION="2026.11.28-4";
 
 /* ---------- Référentiel (paramètres par défaut, modifiables dans l'onglet Prof) ---------- */
 const DEF_SETTINGS={tol:5,themes:{
@@ -421,6 +421,8 @@ async function eleveInitPwd(u){try{const e=u&&u.classeId?await fb.getEleveSelf(u
 /* Connexion élève : mot de passe initial OU personnalisé. Les comptes dont le mot de passe Firebase avait déjà été changé sont remis
    sur le mot de passe initial (le mot de passe choisi reste valable). */
 async function signInEleve(login,pw){const email=loginToEmail(login);
+  // 2026.11.28-4 : tablette qui met une majuscule ou une espace au mot de passe de la fiche (ex. « Chat-1234 ») : on réessaie en minuscules
+  const pw2=String(pw).trim().toLowerCase();if(!login.includes("@")&&pw2!==pw){try{await fb.signIn(email,pw);}catch(x){if(!/invalid|wrong|credential/i.test(String(x&&x.code)))throw x;try{await fb.signIn(email,pw2);pw=pw2}catch(y){}}if(fb.currentUid())return}
   try{await fb.signIn(email,pw)}catch(x){if(login.includes("@")||!/invalid|wrong|credential|user-not-found/i.test(String(x&&x.code)))throw x;
     let a=null;try{a=await fb.getAlias(login)}catch(e){}const init=a?await aliasOpen(a,pw):null;if(!init)throw x;await fb.signIn(email,init);return}
   if(login.includes("@"))return;
@@ -444,14 +446,20 @@ async function qrConnexion(tok){const d=await fb.getQrLogin(await qrId(tok));if(
   try{pw=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(d.iv)},await qrKey(tok),unb64(d.ct)))}catch(e){throw{code:"qr"}}
   await fb.authReady();if(fb.currentUid()===d.uid)return;if(fb.currentUid())await fb.signOut();await signInEleve(d.login,pw)}
 /* Fiches de connexion : 8 par feuille A4 (2 × 4), pointillés de découpe, noir et blanc */
-async function printQr(ids){const L=ids?eleves.filter(e=>ids.includes(e.id)):eleves;if(!L.length)return;const manque=L.filter(e=>!e.qr);
+async function printQr(ids,dejaVu){const L=ids?eleves.filter(e=>ids.includes(e.id)):eleves;if(!L.length)return;
+  // 2026.11.28-4 : avant d'imprimer, on essaie chaque compte avec les identifiants de sa fiche
+  if(!dejaVu){const av=L.filter(e=>!VC[e.id]||!["ok","repare"].includes(VC[e.id].etat));if(av.length){toast(`Vérification des comptes avant l'impression…`);const r=await vcRun(av,true);if(!r)return;
+    if(r.stop){toast("Vérification impossible pour l'instant (connexion ou trop d'essais) : réessayez dans quelques minutes");return}
+    if(r.ko.length){const bons=L.filter(e=>!r.ko.includes(e));openModal(`<h3>⚠️ ${r.ko.length} compte${r.ko.length>1?"s":""} ne s'ouvre${r.ko.length>1?"nt":""} pas</h3><p style="margin:0">${r.ko.map(e=>`N°${e.numero} <code>${esc(e.login)}</code> : ${esc(VC[e.id].msg)}`).join("<br>")}<br><br>Touchez « Recréer le compte » sur sa ligne, puis imprimez sa nouvelle fiche.</p><div class="grid2"><button class="btn" data-mact="close">Fermer</button>${bons.length?`<button class="btn primary" id="vc-goprint">Imprimer les ${bons.length} autres</button>`:""}</div>`);
+      const g=$("#vc-goprint");if(g)g.onclick=()=>{closeModal();printQr(bons.map(e=>e.id),true)};return}}}
+  const manque=L.filter(e=>!e.qr);
   if(manque.length){try{let i=0;for(const e of manque){i++;toast(`Préparation des QR codes… ${i} / ${manque.length}`);await qrCreer(e)}}catch(x){console.error(x);toast(authMsg(x));return}
     const n=L.length;confirmBox("Fiches prêtes",`${n} fiche${n>1?"s":""} de connexion prête${n>1?"s":""} à imprimer.`,"Continuer",()=>{closeModal();qrPrintNow(L)});return}
   qrPrintNow(L)}
 /* 2026.11.27-3 : PDF généré dans l'appli (window.print() est ignoré sur beaucoup de téléphones, surtout appli sur l'écran d'accueil) */
 let qrPdfUrl=null;
 async function qrPrintNow(L){const rep=getReperes(classe.id);let blob;
-  try{const m=await import("./qrpdf.js?v=2026.11.28-3");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
+  try{const m=await import("./qrpdf.js?v=2026.11.28-4");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
   catch(x){console.error(x);toast("Impossible de créer le PDF : "+((x&&x.message)||x));return}
   const n=L.length,nom=`fiches-connexion-${slug(classe.nom)||"classe"}${n===1?"-"+L[0].numero:""}.pdf`,file=new File([blob],nom,{type:"application/pdf"});
   if(qrPdfUrl)URL.revokeObjectURL(qrPdfUrl);qrPdfUrl=URL.createObjectURL(blob);
@@ -589,7 +597,8 @@ function vActs(){const cl=coachings.slice().sort((a,b)=>String(b.date||"").local
 async function openActs(){RETRY=()=>openActs();dossierCtx=null;COACH=false;coachCtx=null;carnetId=null;data=null;cur=null;MOD=null;PREVIEW=false;go("loading");
   try{coachings=await fb.listCoachings(me.uid)}catch(e){console.error(e);coachings=[]}
   try{const cl=await fb.getClasse(me.classeId);eleveClasse=cl;actsDossiers=await loadClasseDossiers(cl);actsList=actsDossiers?[]:await loadActs(cl)}catch(e){console.error(e);actsList=[];actsDossiers=null}
-  try{eleveSessions=await fb.listSessionsActives(me.classeId,me.profId)}catch(e){eleveSessions=[]}go(actsDossiers?"enclasse":"acts")}
+  try{eleveSessions=await fb.listSessionsActives(me.classeId,me.profId)}catch(e){eleveSessions=[]}
+  ecReset();try{await ecExamLoad(eleveClasse)}catch(e){console.warn(e)}go(actsDossiers?"enclasse":"acts")}
 let actsDossiers=null;
 async function openCoach(id){RETRY=()=>openCoach(id);const c=coachings.find(x=>x.id===id);if(!c)return;go("loading",{msg:"Ouverture de la séance…"});
   try{const sd=await fb.getSeance(c.carnetId,c.sid);if(!sd)throw{code:"not-found"};
@@ -643,9 +652,9 @@ function vClasse(){const c=classe,rep=getReperes(c.id);
     <section class="card"><div class="row"><div><strong>Une autre activité ?</strong><div class="hint">Créez un carnet avec l'IA à partir de son référentiel, puis activez-le pour cette classe.</div></div><span class="spacer"></span><button class="btn" data-nav="modeles">Mes carnets</button></div></section>`;
   else if(classeTab==="vigie")body=vVgProf();
   else if(classeTab==="correction")body=vCorrTab();
-  else body=`<section class="card"><div class="sec-h"><h3>Comptes élèves</h3><span class="spacer"></span>${eleves.length?`<button class="btn small" data-act="copyIds">Copier</button><button class="btn small" data-act="printIds">Imprimer les fiches</button><button class="btn small primary" data-act="printQr">🖨 Imprimer les fiches de connexion</button>`:""}</div>
-    <p class="hint" style="margin:-4px 0 10px">Distribuez les identifiants aux élèves. La colonne « Nom » reste sur cet appareil : elle n'est jamais envoyée en clair (voir « Noms des élèves » ci-dessous).</p>
-    ${eleves.length?`<div class="scroll"><table class="ids"><thead><tr><th>N°</th><th>Identifiant</th><th>Mot de passe</th><th>Nom (cet appareil)</th><th>Fiche de connexion</th><th></th></tr></thead><tbody>${eleves.map(e=>`<tr><td>${e.numero}</td><td><code>${esc(e.login)}</code></td><td><code>${esc(e.password)}</code></td><td><input id="rep-${e.id}" data-repere="${e.id}" value="${esc(rep[e.id]||"")}" maxlength="40" style="min-width:140px"></td><td style="white-space:nowrap"><button class="btn ghost small" data-act="printQr1" data-id="${e.id}">🖨 Fiche</button> <button class="btn ghost small" data-act="regenQr" data-id="${e.id}">Régénérer le QR code</button></td><td><button class="btn ghost small" data-act="delEleve" data-id="${e.id}" aria-label="Supprimer le compte">✕</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="hint">Aucun élève dans cette classe.</p>`}
+  else body=`<section class="card"><div class="sec-h"><h3>Comptes élèves</h3><span class="spacer"></span>${eleves.length?`<button class="btn small" data-act="copyIds">Copier</button><button class="btn small" data-act="printIds">Imprimer les fiches</button><button class="btn small" data-act="vcAll" ${VC.busy?"disabled":""}>🔎 Vérifier les comptes</button><button class="btn small primary" data-act="printQr">🖨 Imprimer les fiches de connexion</button>`:""}</div>
+    <p class="hint" style="margin:-4px 0 10px">Chaque compte est essayé avec ses identifiants à sa création et avant l'impression des fiches (« 🔎 Vérifier les comptes » pour tout revérifier). Distribuez les identifiants aux élèves. La colonne « Nom » reste sur cet appareil : elle n'est jamais envoyée en clair (voir « Noms des élèves » ci-dessous).</p>
+    ${eleves.length?`<div class="scroll"><table class="ids"><thead><tr><th>N°</th><th>Identifiant</th><th>Mot de passe</th><th>Nom (cet appareil)</th><th>Fiche de connexion</th><th>Connexion</th><th></th></tr></thead><tbody>${eleves.map(e=>`<tr><td>${e.numero}</td><td><code>${esc(e.login)}</code></td><td><code>${esc(e.password)}</code></td><td><input id="rep-${e.id}" data-repere="${e.id}" value="${esc(rep[e.id]||"")}" maxlength="40" style="min-width:140px"></td><td style="white-space:nowrap"><button class="btn ghost small" data-act="printQr1" data-id="${e.id}">🖨 Fiche</button> <button class="btn ghost small" data-act="regenQr" data-id="${e.id}">Régénérer le QR code</button></td><td id="vc-${e.id}" class="vc-td">${vcChip(e)}</td><td><button class="btn ghost small" data-act="delEleve" data-id="${e.id}" aria-label="Supprimer le compte">✕</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="hint">Aucun élève dans cette classe.</p>`}
     <form id="add-eleves" class="row" style="margin-top:12px;align-items:end"><label class="f" style="width:150px">Nombre de comptes<input id="ae-n" type="number" min="1" max="40" value="${eleves.length?1:30}"></label><button class="btn primary" type="submit">Créer les comptes</button></form>
     <div id="ae-prog" class="hint" style="margin-top:8px"></div></section>
     ${eleves.length?vNomsCard()+vNomsVisCard():""}
@@ -663,7 +672,53 @@ async function addEleves(n){const prog=$("#ae-prog"),c=classe;let maxN=eleves.re
       eleves.push({id:uid,login,password,numero});maxN=numero;ok++}
     catch(e){console.error(e);toast(authMsg(e));break}}
   c.nbEleves=eleves.length;try{await fb.updateClasse(c.id,{nbEleves:eleves.length})}catch(e){}
-  toast(`${ok} compte${ok>1?"s":""} créé${ok>1?"s":""}`);render()}
+  toast(`${ok} compte${ok>1?"s":""} créé${ok>1?"s":""} : vérification de la connexion…`);render();
+  // 2026.11.28-4 : chaque compte créé est essayé avec ses identifiants (comme l'élève le fera)
+  if(ok)await vcRun(eleves.slice(-ok))}
+async function supprimerCompteEleve(el){const cs=await fb.listCarnetsEleve(me.uid,el.id);for(const c of cs){const ss=await fb.listSeances(c.id);for(const s of ss)await fb.deleteSeance(c.id,s.id);await fb.deleteCarnet(c.id)}
+  await fb.deleteUser(el.id).catch(x=>{if(x&&x.code!=="not-found")throw x});await fb.deleteEleve(classe.id,el.id);await fb.deleteAlias(el.login).catch(()=>{});if(el.qr)await qrId(el.qr).then(fb.deleteQrLogin).catch(()=>{});await fb.deleteLogin(el.login).catch(()=>{});
+  eleves=eleves.filter(x=>x.id!==el.id);delete VC[el.id];classe.nbEleves=eleves.length;await fb.updateClasse(classe.id,{nbEleves:eleves.length})}
+/* ---------- Vérification des comptes élèves (2026.11.28-4) ----------
+   Pour chaque compte : connexion avec l'identifiant et le mot de passe de la fiche (application secondaire, le prof reste connecté),
+   lecture de la fiche du compte et de la classe avec les droits de l'élève, identifiant (logins) et QR code.
+   Ce qui manque est réparé tout seul ; un compte qui refuse ses identifiants peut être recréé (même numéro, même nom). */
+let VC={};
+const VC_IC={ok:"✅",repare:"🛠️",ko:"⚠️",att:"⏳",en:"…"};
+const vcChip=e=>{const v=VC[e.id];return v?`<span class="vc vc-${v.etat}" title="${esc(v.msg)}">${VC_IC[v.etat]} ${esc(v.msg)}</span>${v.etat==="ko"?` <button class="btn small primary" data-act="vcRecreer" data-id="${e.id}">Recréer le compte</button>`:""}`:""};
+async function vcUn(e){const c=classe,r=await fb.verifierCompte(loginToEmail(e.login),e.password);
+  if(!r.auth){if(/too-many|network/.test(r.err))return{etat:"att",msg:/network/.test(r.err)?"Pas de connexion internet":"Trop d'essais : réessayez dans quelques minutes",stop:true};
+    return{etat:"ko",msg:/user-not-found/.test(r.err)?"Ce compte n'existe pas":"Le mot de passe de la fiche est refusé"}}
+  if(r.uid!==e.id)return{etat:"ko",msg:"Ces identifiants ouvrent un autre compte"};
+  const fix=[];let u=r.user;if(!u&&r.err){try{u=await fb.getUser(e.id)}catch(x){}}
+  if(!u){await fb.setUser(e.id,{role:"eleve",login:e.login,profId:me.uid,classeId:c.id,numero:e.numero});fix.push("fiche du compte refaite")}
+  else if(u.role!=="eleve"||u.classeId!==c.id||u.login!==e.login)return{etat:"ko",msg:"Ce compte est rattaché à une autre classe"};
+  else if(!r.err&&!r.classe)return{etat:"ko",msg:"La classe ne s'ouvre pas pour cet élève"};
+  let l=null,lok=true;try{l=await fb.getLogin(e.login)}catch(x){lok=false}
+  if(!lok)return{etat:"ko",msg:"Identifiant déjà pris par un autre compte"};
+  if(!l||l.uid!==e.id||l.classeId!==c.id||l.profId!==me.uid){if(l)await fb.deleteLogin(e.login).catch(()=>{});await fb.setLogin(e.login,{uid:e.id,classeId:c.id,profId:me.uid,...(l&&l.pseudo?{pseudo:l.pseudo}:{}),...(l&&l.avatar?{avatar:l.avatar}:{})});fix.push("identifiant réparé")}
+  if(e.qr){let ok=false;try{const d=await fb.getQrLogin(await qrId(e.qr));if(d&&d.uid===e.id&&d.login===e.login){const pw=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(d.iv)},await qrKey(e.qr),unb64(d.ct)));ok=pw===e.password}}catch(x){}
+    if(!ok){await qrCreer(e);fix.push("QR code refait : réimprimez sa fiche")}}
+  return fix.length?{etat:"repare",msg:"Réparé ("+fix.join(", ")+")"}:{etat:"ok",msg:"Connexion vérifiée"}}
+async function vcRun(L,silence){if(VC.busy)return null;VC.busy=true;const cid=classe.id;let n=0,ko=[],stop=false;
+  try{for(const e of L){if(!classe||classe.id!==cid)break;n++;VC[e.id]={etat:"en",msg:`Vérification ${n} / ${L.length}…`};vcPaint();
+      let r;try{r=await vcUn(e)}catch(x){console.warn(x);r={etat:"att",msg:authMsg(x)}}VC[e.id]=r;vcPaint();if(r.etat==="ko")ko.push(e);if(r.stop){stop=true;break}
+      await new Promise(ok=>setTimeout(ok,200))}}
+  finally{VC.busy=false}
+  if(!silence)toast(stop?"Vérification interrompue : réessayez dans quelques minutes":ko.length?`⚠️ ${ko.length} compte${ko.length>1?"s":""} ne s'ouvre${ko.length>1?"nt":""} pas : touchez « Recréer le compte »`:`✅ ${n} compte${n>1?"s":""} vérifié${n>1?"s":""} : tout fonctionne`);
+  if(route.name==="classe")rerenderKeep();return{ko,stop}}
+function vcPaint(){if(route.name!=="classe")return;eleves.forEach(e=>{const el=document.getElementById("vc-"+e.id);if(el)el.innerHTML=vcChip(e)})}
+// Recrée un compte qui ne s'ouvre pas : nouvel identifiant et nouveau mot de passe, même numéro, même nom (sur cet appareil)
+function vcRecreer(id){const el=eleves.find(x=>x.id===id);if(!el)return;
+  confirmBox("Recréer ce compte ?",`Le compte N°${el.numero} <code>${esc(el.login)}</code> ne s'ouvre pas avec les identifiants de sa fiche. Un nouveau compte le remplace (nouvel identifiant, nouveau mot de passe, même numéro et même nom) ; l'ancien et ses carnets sont supprimés. Il faudra donner sa nouvelle fiche à l'élève.`,"Recréer",async()=>{
+    closeModal();const c=classe;toast("Création du nouveau compte…");
+    try{const login=`${slug(c.nom)}-${String(el.numero).padStart(2,"0")}-${rnd(3)}`,password=genPwdEleve(),uid=await fb.createAccount(loginToEmail(login),password);
+      await fb.setUser(uid,{role:"eleve",login,profId:me.uid,classeId:c.id,numero:el.numero});await fb.addEleve(c.id,uid,{login,password,numero:el.numero});await fb.setLogin(login,{uid,classeId:c.id,profId:me.uid});
+      const r=getReperes(c.id);if(r[el.id]){r[uid]=r[el.id];delete r[el.id];store(reperesKey(c.id),r);etPushSoon(c.id)}
+      await supprimerCompteEleve(el).catch(x=>console.warn("ancien compte",x));const ne={id:uid,login,password,numero:el.numero};eleves.push(ne);eleves.sort((a,b)=>(a.numero||0)-(b.numero||0));
+      classe.nbEleves=eleves.length;fb.updateClasse(c.id,{nbEleves:eleves.length}).catch(()=>{});render();await vcRun([ne],true);
+      const ok=VC[uid]&&VC[uid].etat!=="ko";openModal(`<h3>${ok?"✅ Nouveau compte prêt":"⚠️ Nouveau compte créé"}</h3><p style="margin:0">N°${ne.numero} · identifiant <code>${esc(login)}</code> · mot de passe <code>${esc(password)}</code><br>${esc((VC[uid]||{}).msg||"")}</p><div class="grid2"><button class="btn" data-mact="close">Fermer</button><button class="btn primary" id="vc-print">🖨 Imprimer sa fiche</button></div>`);
+      const pb=$("#vc-print");if(pb)pb.onclick=()=>{closeModal();printQr([uid])}}
+    catch(x){console.error(x);toast(authMsg(x))}})}
 function idsText(){return`Carnet d'entraînement EPS · ${classe.nom}\nAdresse : ${location.origin+location.pathname}\n\n`+eleves.map(e=>`N°${e.numero}  identifiant : ${e.login}   mot de passe : ${e.password}`).join("\n")}
 function printIds(){const url=location.origin+location.pathname,rep=getReperes(classe.id);
   $("#print").innerHTML=`<div class="pgrid">${eleves.map(e=>`<div class="pcard"><div class="pc-h">Carnet d'entraînement EPS · ${esc(classe.nom)}</div><div class="pc-r">${esc(rep[e.id]||"")}</div><div>N°${e.numero}</div><div>Identifiant : <b>${esc(e.login)}</b></div><div>Mot de passe : <b>${esc(e.password)}</b></div><div class="pc-u">${esc(url)}</div></div>`).join("")}</div>`;
@@ -844,7 +899,7 @@ main.addEventListener("submit",async e=>{e.preventDefault();const f=e.target;
   if(f.id==="gen-form"){if(!iaBusy)iaGenerer();return}
   if(f.id==="ia-key"){const v=$("#ik-val").value.trim(),err=$("#ik-err"),btn=f.querySelector("button[type=submit]");err.textContent="";if(!v){err.textContent="Collez votre clé.";return}
     btn.disabled=true;btn.textContent="Vérification…";
-    try{const ia=await import("./ia.js?v=2026.11.28-3");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
+    try{const ia=await import("./ia.js?v=2026.11.28-4");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
     catch(x){btn.disabled=false;btn.textContent="Vérifier et enregistrer";err.textContent=/40[013]|API key|API_KEY/i.test(String(x&&x.message))?"Cette clé est refusée par Google. Vérifiez qu'elle est complète.":/429|quota/i.test(String(x&&x.message))?"Clé valide mais quota déjà atteint aujourd'hui.":authMsg(x)}return}
   if(f.id==="new-prof"){createProf($("#np-email").value);return}
   if(f.id==="chg-pwd"){const a=$("#cp-1").value,b=$("#cp-2").value,err=$("#cp-err");if(a!==b){err.textContent="Les deux mots de passe sont différents.";return}
@@ -856,7 +911,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   const b=e.target.closest("[data-act]");if(!b)return;if(b.dataset.act==="openEleve"&&e.target.closest(".noclk"))return;
   const a=b.dataset.act,i=+b.dataset.i;
   if(a==="retryNow"){retryNow();return}
-  if(a==="iaStop"){import("./ia.js?v=2026.11.28-3").then(ia=>ia.annulerIA()).catch(()=>{});return}
+  if(a==="iaStop"){import("./ia.js?v=2026.11.28-4").then(ia=>ia.annulerIA()).catch(()=>{});return}
   if(/^(cr|mAddBloc|mPaste)/.test(a)&&crClick(a,b))return;
   if(/^(co|cc)[A-Z]/.test(a)&&coClick(a,b))return;
   if(/^cp[A-Z]/.test(a)&&cpClick(a,b))return;
@@ -866,6 +921,8 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   if(/^ff[A-Z]/.test(a)&&ffClick(a,b))return;
   if(a==="mCalcAbove"&&modeleEdit){mCalcAbove(+b.dataset.si,+b.dataset.fi);return}
   if(a==="qOpenEd"){openQcmEd(b.dataset.id||null);return}
+  if(a==="qOpenBq"){openQcmEd(b.dataset.id,{banque:true});return}
+  if(a==="qCompose"){openQcmEd(null,{compose:true});return}
   if(a==="qOpen"){openQcmEleve(b.dataset.id);return}
   if(/^(corr|cx|cView)/.test(a)&&corrClick(a,b))return;
   if(/^sbx[A-Z]/.test(a)&&sbxClick(a,b))return;
@@ -887,13 +944,14 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   if(a==="copyIds"){navigator.clipboard.writeText(idsText()).then(()=>toast("Identifiants copiés")).catch(()=>toast("Copie impossible"));return}
   if(a==="printIds"){printIds();return}
   if(a==="printQr"){printQr();return}
+  if(a==="vcAll"){if(!VC.busy)vcRun(eleves.slice());return}
+  if(a==="vcRecreer"){vcRecreer(b.dataset.id);return}
   if(a==="nvToggle"){const on=!classe.nomsVisibles;b.disabled=true;nvPush(on).then(async n=>{await fb.updateClasse(classe.id,{nomsVisibles:on});classe.nomsVisibles=on;toast(on?`Noms visibles par les élèves (${n})`:"Noms masqués");rerenderKeep()}).catch(x=>{console.error(x);b.disabled=false;toast(authMsg(x))});return}
   if(a==="printQr1"){printQr([b.dataset.id]);return}
   if(a==="regenQr"){const el=eleves.find(x=>x.id===b.dataset.id);if(!el)return;confirmBox("Régénérer le QR code ?",`L'ancien QR code de <code>${esc(el.login)}</code> ne fonctionnera plus. Le pseudo et le mot de passe ne changent pas. Pense à imprimer sa nouvelle fiche.`,"Régénérer",async()=>{
       try{await qrCreer(el);confirmBox("Nouveau QR code créé","L'ancien QR code est désactivé.","🖨 Imprimer sa fiche",()=>{closeModal();qrPrintNow([el])})}catch(x){closeModal();toast(authMsg(x))}});return}
   if(a==="delEleve"){const el=eleves.find(x=>x.id===b.dataset.id);confirmBox("Supprimer ce compte élève ?",`Le compte <code>${esc(el.login)}</code> et tous ses carnets seront supprimés définitivement.`,"Supprimer",async()=>{
-      try{const cs=await fb.listCarnetsEleve(me.uid,el.id);for(const c of cs){const ss=await fb.listSeances(c.id);for(const s of ss)await fb.deleteSeance(c.id,s.id);await fb.deleteCarnet(c.id)}
-        await fb.deleteUser(el.id);await fb.deleteEleve(classe.id,el.id);await fb.deleteAlias(el.login).catch(()=>{});if(el.qr)await qrId(el.qr).then(fb.deleteQrLogin).catch(()=>{});await fb.deleteLogin(el.login).catch(()=>{});eleves=eleves.filter(x=>x.id!==el.id);classe.nbEleves=eleves.length;await fb.updateClasse(classe.id,{nbEleves:eleves.length});closeModal();toast("Compte supprimé");render()}
+      try{await supprimerCompteEleve(el);closeModal();toast("Compte supprimé");render()}
       catch(x){closeModal();toast(authMsg(x))}},true);return}
   if(a==="delClasse"){confirmBox("Supprimer la classe ?",`La classe ${esc(classe.nom)} sera supprimée.`,"Supprimer",async()=>{try{await fb.deleteClasse(classe.id);closeModal();await loadClasses();go("classes")}catch(x){closeModal();toast(authMsg(x))}},true);return}
   if(a==="exportCSV"){exportCSV();return}
@@ -921,7 +979,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   if(a==="dosGen"){dosGen=dosGen?false:"ref";rerenderKeep();return}
   if(a==="dosAddCa5"){(async()=>{await dosAddCarnet(CA5_ID);openDossierEd(dossier.id)})();return}
   if(a==="dosUp"||a==="dosDown"){const it=[...(dossier.items||[])],j=i+(a==="dosUp"?-1:1);if(j<0||j>=it.length)return;[it[i],it[j]]=[it[j],it[i]];[dossierItems[i],dossierItems[j]]=[dossierItems[j],dossierItems[i]];dosItems(it);rerenderKeep();return}
-  if(a==="dosDel"){const x=dossierItems[i];if(!x)return;if(x.t==="qcm"){openQcmEd(x.id);return}
+  if(a==="dosDel"){const x=dossierItems[i];if(!x)return;if(x.t==="qcm"){openQcmEd(x.id);return}if(x.t==="banque"){openQcmEd(x.id,{banque:true});return}
     confirmBox(x.t==="fiche"?"Supprimer cette fiche ?":"Retirer ce carnet de l'activité ?",x.t==="fiche"?`« ${esc(x.titre)} » ne sera plus visible par les élèves.`:`« ${esc(x.titre)} » n'apparaîtra plus dans l'activité. Les carnets déjà remplis par les élèves sont conservés.`,x.t==="fiche"?"Supprimer":"Retirer",async()=>{
       try{if(x.t==="fiche")await fb.deleteFiche(x.id,x.f.nb);await dosItems((dossier.items||[]).filter(y=>y.id!==x.id));closeModal();openDossierEd(dossier.id)}catch(y){closeModal();toast(authMsg(y))}},true);return}
   if(a==="dosDelete"){confirmBox("Supprimer cette activité ?","Le dossier, ses fiches et ses carnets seront supprimés et retirés de vos classes. Les carnets déjà remplis par les élèves restent en base.","Supprimer",async()=>{
@@ -937,6 +995,10 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   if(a==="shDefi"){toggleDefi(b.dataset.id);return}
   if(a==="shDefiNav"){DI+=+b.dataset.d;rerenderKeep();return}
   if(a==="ecFold"){ecFold[b.dataset.k]=!ecFold[b.dataset.k];rerenderKeep();return}
+  if(a==="ecTab"){ecTab=b.dataset.t;rerenderKeep();window.scrollTo(0,0);return}
+  if(a==="ecExam"){delete EC.hide[b.dataset.id];rerenderKeep();return}
+  if(a==="ecExamLater"){EC.hide[b.dataset.id]=true;rerenderKeep();return}
+  if(a==="ecExamGo"){ecExamStart(b.dataset.id);return}
   if(a==="dosTab"){dosTab=b.dataset.t;rerenderKeep();return}
   if(a==="openBilan"){openCarnetEleve(b.dataset.a).then(()=>{if(route.name==="carnet"&&MOD){view="bilan";render()}});return}
   if(a==="paDefiAdd"||a==="paDefiDel"||a==="paDefiRel"){paDefi(a,b.dataset.id);return}
@@ -953,8 +1015,8 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
       const items=dd.all.filter(x=>ids.includes(x.id)).map(x=>({id:x.id,t:x.t,titre:x.titre,...(x.kind?{kind:x.kind}:{})}));const old=classe.seanceJour&&classe.seanceJour.date===today()?classe.seanceJour:null,autres=old?(old.items||[]).filter(x=>x.d&&x.d!==did&&x.t==="qcm"):[];
       const sj={date:today(),dossierId:did,titre:dd.d.titre,items:[...items,...autres],qcms:[...items,...autres].filter(x=>x.t==="qcm").map(x=>x.id)};
       if(old&&old.versions)sj.versions=old.versions;try{await verRepartir(sj,dd)}catch(x){console.warn(x)}
-      try{await fb.updateClasse(classe.id,{seanceJour:sj});classe.seanceJour=sj;toast("Séance d'aujourd'hui affichée aux élèves");rerenderKeep()}catch(x){toast(authMsg(x))}})();return}
-  if(a==="sjClear"){(async()=>{try{await fb.updateClasse(classe.id,{seanceJour:null});classe.seanceJour=null;rerenderKeep()}catch(x){toast(authMsg(x))}})();return}
+      const hist=sjHist(classe,sj);try{await fb.updateClasse(classe.id,{seanceJour:sj,seancesPassees:hist});classe.seanceJour=sj;classe.seancesPassees=hist;toast("Séance d'aujourd'hui affichée aux élèves");rerenderKeep()}catch(x){toast(authMsg(x))}})();return}
+  if(a==="sjClear"){(async()=>{const hist=(classe.seancesPassees||[]).filter(x=>x.date!==today());try{await fb.updateClasse(classe.id,{seanceJour:null,seancesPassees:hist});classe.seanceJour=null;classe.seancesPassees=hist;rerenderKeep()}catch(x){toast(authMsg(x))}})();return}
   // Outils généraux
   if(a==="toolScoreur"){openScoreur({cfg:lsGet("scoreurCfg",CFG_DEF),reglable:true});return}
   if(a==="toolFeuille"){openFeuilleLocale();return}
@@ -1053,7 +1115,7 @@ else{render();
   (async()=>{if(qrTok&&/^[a-z0-9]{12,64}$/.test(qrTok)){go("loading",{msg:"Connexion avec le QR code…"});try{await qrConnexion(qrTok)}catch(e){console.warn("QR",e);qrErr=e&&e.code==="qr"?"qr":authMsg(e)}}else if(qrTok!==null)qrErr="qr";
   fb.onAuth(async u=>{
     if(qrErr){const m=qrErr;qrErr=false;setTimeout(()=>openModal(`<h3>Connexion par QR code impossible</h3><p style="margin:0">${m==="qr"?"Ce QR code n'est plus valable (il a peut-être été régénéré). Connecte-toi avec ton pseudo et ton mot de passe, ou demande une nouvelle fiche à ton enseignant.":esc(m)}</p><div class="grid2"><button class="btn primary" data-mact="close">OK</button></div>`),80)}
-    if(!u){qaStop();qxStop();me=null;RO=false;carnetId=null;data=null;ET={etab:null,dem:null,loaded:false,loading:null,demandes:[],sugg:null,form:{nom:"",commune:""}};go("login");return}
+    if(!u){qaStop();qxStop();ecUnwatch();me=null;RO=false;carnetId=null;data=null;ET={etab:null,dem:null,loaded:false,loading:null,demandes:[],sugg:null,form:{nom:"",commune:""}};go("login");return}
     go("loading");
     try{const lent=setTimeout(()=>{if(route.name==="loading")go("error",{msg:"Le chargement est bloqué, sans doute par un autre onglet resté ouvert sur une ancienne version de l'appli. Ferme les autres onglets du Carnet d'entraînement (ou redémarre le navigateur), puis touche « Réessayer »."})},15000);
       let d=await fb.getUser(u.uid);clearTimeout(lent);
@@ -2001,13 +2063,13 @@ async function iaGenerer(){const fv=id=>{const x=$(id);return x&&x.files?x.files
   if(mode==="phrase"&&consignes.length<8){err.textContent="Décrivez votre carnet en une ou deux phrases.";return}
   if((f1&&f1.size>15e6)||(f2&&f2.size>15e6)){err.textContent="Fichier trop lourd (15 Mo maximum chacun).";return}
   iaBusy=true;render();
-  try{const ia=await import("./ia.js?v=2026.11.28-3");const fichiers=[];
+  try{const ia=await import("./ia.js?v=2026.11.28-4");const fichiers=[];
     if(f1)fichiers.push({role:"referentiel",mime:f1.type||"application/pdf",base64:await fileToB64(f1)});
     if(f2)fichiers.push({role:"fiche",mime:f2.type||"application/pdf",base64:await fileToB64(f2)});
     let m;if(mode==="fidele"){const r=await ia.genererFicheFidele({fichiers,consignes,cle:IAKEY});m=r&&r.modele?r.modele:r;if(!r||!r.gabarit||!r.gabarit.html)throw new Error("Réponse de l'IA illisible.");m.gabarit=r.gabarit;if(r.versions&&!m.versions)m.versions=r.versions;m.partage=m.partage==="groupe"?"groupe":"coach";
       try{const pr=/pdf/i.test(f2.type)||/\.pdf$/i.test(f2.name)?await pdfParts(f2,()=>{}):{type:"images",parts:await imageParts(f2)};m.gabarit.ficheId=await fb.addFiche({profId:me.uid,activite:dossier?dossier.id:"",titre:"Fiche d'origine · "+String(m.titre||f2.name).slice(0,60),type:pr.type,origine:true},pr.parts)}catch(x){console.warn("fiche d'origine",x)}}
     else m=await ia.genererModele({fichiers,texte:texte.slice(0,60000),consignes,cle:IAKEY,mode});iaBusy=false;dosGen=false;startEditor({modele:null,brouillon:iaGrilleAfl(m)});toast("Ébauche prête : modifiez-la en bac à sable, puis publiez")}
-  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.28-3");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
+  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.28-4");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
 /* Après l'IA : un tableau à double entrée que rien ne lit donne la note de l'AFL1 (jamais une autoévaluation) — 2026.11.21-16 */
 function iaInfo(t){openModal(`<h3>✨ Ce que l'IA a fait</h3><p>${esc(t)}</p><p class="hint">Vérifiez dans l'aperçu, puis publiez. « ↶ Annuler » revient à la version d'avant.</p><div class="row"><span class="spacer"></span><button class="btn primary" data-mact="close">OK</button></div>`)}
 function iaGrilleAfl(m){if(!m||!Array.isArray(m.sections)||!Array.isArray(m.criteres))return m;
@@ -2018,8 +2080,8 @@ async function iaModifier(){const ta=$("#ia-req");if(ta)iaDraft=ta.value;const r
   const fl=iaFile||($("#ia-file")&&$("#ia-file").files[0])||null;if(fl&&fl.size>15e6){err.textContent="Fichier trop lourd (15 Mo maximum).";return}
   let fichiers=[];try{if(fl)fichiers=[{mime:fl.type||"application/pdf",base64:await fileToB64(fl)}]}catch(x){}
   iaBusy=true;rerenderKeep();
-  try{const ia=await import("./ia.js?v=2026.11.28-3");const g0=modeleEdit.draft.gabarit;const m=await ia.modifierModele(normModele(modeleEdit.draft),req,IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
-  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.28-3");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
+  try{const ia=await import("./ia.js?v=2026.11.28-4");const g0=modeleEdit.draft.gabarit;const m=await ia.modifierModele(normModele(modeleEdit.draft),req,IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
+  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.28-4");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
 async function saveModele(quiet){const E=modeleEdit,M=normModele(E.draft);E.draft=M;
   try{if(E.id)await fb.updateModele(E.id,{titre:M.titre,ca:M.ca,brouillon:M,statut:E.statut});
     else if(E.fixedId){await fb.setModele(E.fixedId,{profId:me.uid,titre:M.titre,ca:M.ca,brouillon:M,modele:E.pub||null,statut:E.statut});E.id=E.fixedId}
@@ -2237,6 +2299,7 @@ async function itemsOf(d,profId){
       const m=await fb.getModele(it.id);return m?{...it,titre:(m.modele||m.brouillon||{}).titre||m.titre,doc:m,pub:!!m.modele,statut:m.statut}:null}
     if(it.t==="outil")return{...it,titre:it.titre||OUTILS[it.kind].nom,pub:true};
     if(it.t==="qcm"){const q=await fb.getQcm(it.id);return q?{...it,titre:q.titre||"QCM",q,pub:true}:null}
+    if(it.t==="banque"){if(me.role==="eleve"||VUE)return null;const b=await fb.getQcmBanque(it.id);return b?{...it,titre:b.titre||"Banque de questions",b,pub:false}:null}
     const f=await fb.getFiche(it.id);return f?{...it,titre:f.titre,f}:null}catch(e){console.warn(e);return null}};
   return(await Promise.all((d.items||[]).map(one))).filter(Boolean)}
 async function openDossier(id){RETRY=()=>openDossier(id);go("loading",{msg:"Ouverture de l'activité…"});if(!dossier||dossier.id!==id)dosTab="act";
@@ -2257,7 +2320,7 @@ function vDossierEleve(){const d=dossier,its=dossierItems.filter(x=>x.t==="fiche
   <div class="dos-h"><button class="dos-back" data-nav="acts" aria-label="Retour">${IC.chev}</button><div><h1>Carnet d'entraînement</h1><p>EPS${k?" · Bac":""}</p></div><span class="spacer"></span><button class="dos-st" data-act="dosTab" data-t="res" aria-label="Mes résultats">${IC.bars}</button></div>
   ${vVueBanner(true)}
   <div class="dos-seg" role="tablist"><button role="tab" data-act="dosTab" data-t="act" aria-selected="${dosTab==="act"}"><span>${IC.cal}</span>Mes activités</button><button role="tab" data-act="dosTab" data-t="res" aria-selected="${dosTab==="res"}"><span>${IC.trophy}</span>Mes résultats</button></div>
-  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.28-3" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
+  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.28-4" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
   ${dosTab==="res"?qResItems(its)+coResItems(its)+(carnets.length||its.some(x=>x.kind==="co")?carnets.map(x=>`<div class="dl-it carnet"><span class="dl-ic">${IC.trophy}</span><div class="dl-t"><b>${esc(x.titre)}</b><small>Bilan et note de ton carnet</small></div><button class="dl-go" data-act="openBilan" data-a="${x.id}">Voir ${IC.arrow}</button></div>`).join(""):`<section class="ec-empty">Pas encore de carnet dans cette activité.</section>`)
     :(its.length?its.map(item).join(""):`<section class="ec-empty">Ton enseignant n'a encore rien déposé dans cette activité.</section>`)}</div>`}
 /* --- Prof : dossiers --- */
@@ -2280,7 +2343,7 @@ async function openDossierEd(id){RETRY=()=>openDossierEd(id);shareOpen=false;go(
 function vDossierEd(){const d=dossier,its=dossierItems;
   const st=x=>x.id===CA5_ID?(x.doc?(x.doc.statut==="brouillon"?"Bac à sable · version publiée en ligne":"Publié · votre version"):"Publié · version d'origine"):x.pub?(x.statut==="brouillon"?"Bac à sable · version publiée en ligne":"Publié"):"Bac à sable · pas encore visible";
   const rows=its.map((x,i)=>`<div class="doc-row${x.t==="fiche"&&ficheOpen===x.id?" open":""}"><div class="row" style="gap:6px;flex-wrap:nowrap">
-    ${x.t==="qcm"?`<button class="doc-item" data-act="qOpenEd" data-id="${x.id}" style="flex:1"><span class="di-ic">📝</span><span class="di-t"><strong>${esc(x.titre)}</strong><span class="hint">QCM · ${x.q.questions.length} question${x.q.questions.length>1?"s":""} · ${x.q.afl} · noté sur ${fmtN(qNorm(x.q).sur)}</span></span><span class="chip">Modifier →</span></button>`:x.t==="outil"?`<div class="doc-item outil" style="flex:1;cursor:default"><span class="di-ic">${OUTILS[x.kind].ic}</span><span class="di-t"><input data-outil-titre="${x.id}" value="${esc(x.titre)}" maxlength="40" aria-label="Nom de l'outil"><span class="hint">${OUTILS[x.kind].nom} · séances${x.kind==="co"?"":" et réglages"} : Classes › la classe › Activités</span></span>${x.kind==="co"?`<button class="chip cc-go" data-act="ccOpen" data-id="${x.id}">Cartons et correction →</button>`:""}</div>`:x.t==="carnet"?`<button class="doc-item carnet" data-act="openModele" data-id="${x.id}" style="flex:1"><span class="di-ic">📒</span><span class="di-t"><strong>${esc(x.titre)}</strong><span class="hint">${st(x)}</span></span><span class="chip">Modifier →</span></button>`
+    ${x.t==="banque"?`<button class="doc-item" data-act="qOpenBq" data-id="${x.id}" style="flex:1"><span class="di-ic">📚</span><span class="di-t"><strong>${esc(x.titre)}</strong><span class="hint">Banque de questions · ${(x.b.questions||[]).length} question${(x.b.questions||[]).length>1?"s":""} · invisible des élèves</span></span><span class="chip">Modifier →</span></button>`:x.t==="qcm"?`<button class="doc-item" data-act="qOpenEd" data-id="${x.id}" style="flex:1"><span class="di-ic">📝</span><span class="di-t"><strong>${esc(x.titre)}</strong><span class="hint">QCM ${qNorm(x.q).mode==="examen"?"examen":"entraînement"} · ${x.q.questions.length} question${x.q.questions.length>1?"s":""} · ${x.q.afl} · noté sur ${fmtN(qNorm(x.q).sur)}${x.q.banque?" · 📚 banque":""}</span></span><span class="chip">Modifier →</span></button>`:x.t==="outil"?`<div class="doc-item outil" style="flex:1;cursor:default"><span class="di-ic">${OUTILS[x.kind].ic}</span><span class="di-t"><input data-outil-titre="${x.id}" value="${esc(x.titre)}" maxlength="40" aria-label="Nom de l'outil"><span class="hint">${OUTILS[x.kind].nom} · séances${x.kind==="co"?"":" et réglages"} : Classes › la classe › Activités</span></span>${x.kind==="co"?`<button class="chip cc-go" data-act="ccOpen" data-id="${x.id}">Cartons et correction →</button>`:""}</div>`:x.t==="carnet"?`<button class="doc-item carnet" data-act="openModele" data-id="${x.id}" style="flex:1"><span class="di-ic">📒</span><span class="di-t"><strong>${esc(x.titre)}</strong><span class="hint">${st(x)}</span></span><span class="chip">Modifier →</span></button>`
       :`<button class="doc-item" data-act="showFiche" data-id="${x.id}" style="flex:1"><span class="di-ic">${ficheIcon(x.f)}</span><span class="di-t"><strong>${esc(x.titre)}</strong><span class="hint">Fiche${x.f.type==="pdf"?" PDF":x.f.type==="texte"?" texte":` · ${x.f.nb} page${x.f.nb>1?"s":""}`}</span></span><span class="chip">${ficheOpen===x.id?"Fermer":"Voir"}</span></button>`}
     <div class="stack" style="gap:2px"><button class="btn ghost small" data-act="dosUp" data-i="${i}" aria-label="Monter">↑</button><button class="btn ghost small" data-act="dosDown" data-i="${i}" aria-label="Descendre">↓</button></div><button class="btn ghost small danger" data-act="dosDel" data-i="${i}" aria-label="Retirer">✕</button></div>
     ${x.t==="fiche"&&ficheOpen===x.id?`<div class="fiche-b"><label class="f">Titre<input data-fiche-titre="${x.id}" value="${esc(x.titre)}" maxlength="80"></label>${vFicheViewer(x.f)}</div>`:""}</div>`).join("");
@@ -2292,8 +2355,9 @@ function vDossierEd(){const d=dossier,its=dossierItems;
   <section class="card"><div class="sec-h"><h3>Documents de l'activité</h3><span class="hint">Ce que l'élève trouve dans le dossier</span></div>
     ${rows?`<div class="docs">${rows}</div>`:'<p class="hint" style="margin:0">Le dossier est vide : ajoutez un carnet ou une fiche ci-dessous.</p>'}</section>
   ${vCreer(hasCa5)}
-  <section class="card stack" style="gap:8px"><h3>Ajouter un QCM</h3><p class="hint" style="margin:0">Questions à choix multiples corrigées automatiquement, en mode entraînement (autant d'essais que l'élève veut) ou examen (une seule fois, surveillé) ; la note peut compter dans un AFL du carnet. À partir d'un PDF, l'IA écrit les questions : vous les modifiez avant de publier.</p>
-    <div class="row"><label class="btn primary" style="cursor:pointer">📄 QCM à partir d'un PDF<input type="file" id="dos-qcm-pdf" accept="application/pdf,image/*" multiple hidden></label><button class="btn" data-act="qOpenEd">📝 Nouveau QCM vide</button></div></section>
+  <section class="card stack" style="gap:8px"><h3>Ajouter un QCM</h3><p class="hint" style="margin:0">Questions à choix multiples corrigées automatiquement, en mode entraînement (autant d'essais que l'élève veut) ou examen (une seule fois, surveillé) ; la note peut compter dans un AFL du carnet. À partir d'un document (PDF, Word, photo), l'IA reprend ou écrit les questions, avec leurs schémas : vous les modifiez avant de publier. Un document en plusieurs parties devient une <b>banque de questions</b> qui crée plusieurs QCM.</p>
+    <div class="row"><label class="btn primary" style="cursor:pointer">📄 QCM à partir d'un document<input type="file" id="dos-qcm-pdf" accept="application/pdf,image/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden></label><button class="btn" data-act="qOpenEd">📝 Nouveau QCM vide</button></div>
+    <div class="row"><label class="btn" style="cursor:pointer">📚 Banque de questions (plusieurs QCM)<input type="file" id="dos-bq-file" accept="application/pdf,image/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden></label>${dossierItems.some(x=>x.t==="qcm"||x.t==="banque")?`<button class="btn" data-act="qCompose">📝 Examen composé à partir des QCM</button>`:""}</div></section>
   <section class="card stack" style="gap:8px"><h3>Ajouter un outil</h3><p class="hint" style="margin:0">Feuille de match : poules de 3 à 8 joueurs sur 1 à 4 terrains, scores reportés par les élèves arbitres. Scoreur : compteur de points avec bonus et chrono. Course d'orientation : formats de course, cartons de contrôle corrigés automatiquement, chrono.</p>
     <div class="row"><button class="btn" data-act="dosAddOutil" data-k="feuille">🏆 Feuille de match</button><button class="btn" data-act="dosAddOutil" data-k="scoreur">⏱️ Scoreur</button><button class="btn" data-act="dosAddOutil" data-k="co">🧭 Course d'orientation</button></div></section>
   <form class="card stack" id="fiche-form" style="gap:10px"><h3>Ajouter une fiche</h3>
@@ -2329,7 +2393,7 @@ async function dosAddCarnet(id){if(!dossierCtx)return;const d=await fb.getDossie
 async function toggleDossierClasse(cid,on){const c=classes.find(x=>x.id===cid);if(!c)return;const ds=new Set(c.dossiers||[]);on?ds.add(dossier.id):ds.delete(dossier.id);
   try{await fb.updateClasse(cid,{dossiers:[...ds]});c.dossiers=[...ds];toast(on?`Activité visible pour ${c.nom}`:`Activité retirée pour ${c.nom}`)}catch(e){toast(authMsg(e))}}
 async function loadClasseActs(cl){const ds=await loadClasseDossiers(cl);if(!ds)return null;
-  const all=await Promise.all(ds.map(d=>itemsOf(d,me.uid)));return ds.map((d,k)=>{const its=all[k];return{d,all:its,carnets:its.filter(x=>x.t==="carnet"),outils:its.filter(x=>x.t==="outil")}})}
+  const all=await Promise.all(ds.map(d=>itemsOf(d,me.uid)));return ds.map((d,k)=>{const its=all[k].filter(x=>x.t!=="banque");return{d,all:its,carnets:its.filter(x=>x.t==="carnet"),outils:its.filter(x=>x.t==="outil")}})}
 
 
 /* ====================================================================
@@ -2537,7 +2601,7 @@ function scSide(k){const T=SC[k],c=k==="A"?"blue":"orange",fin=scFini();
     ${SC.libre?`<input class="sc-name" data-scn="${k}" value="${esc(T.nom)}" maxlength="20" aria-label="Nom ${k==="A"?"de la première équipe":"de la deuxième équipe"}">`:`<div class="sc-name">${esc(T.nom)}</div>`}
     <div class="sc-score" aria-live="polite">${T.pts}</div>
     ${SC.cfg.bonusMode==="eval"&&SC.cfg.bonus.length?`<div class="sc-bcount">${SC.cfg.bonus.map(b=>`<span>${esc(b.label)} ×${T.b[b.label]||0}</span>`).join("")}</div>`:""}
-    <div class="sc-btns"><button class="sc-pt" data-sc="${k}" data-v="1" ${fin?"disabled":""}><b>+1</b><small>Point</small></button>${SC.cfg.bonus.map(b=>`<button data-sc="${k}" data-v="${b.val}" data-l="${esc(b.label)}" data-bonus="1" ${fin&&SC.cfg.bonusMode!=="eval"?"disabled":""}><b>+${b.val}</b><small>${esc(b.label)}</small></button>`).join("")}</div>
+    <div class="sc-btns"><button class="sc-pt" data-sc="${k}" data-v="1" ${fin?"disabled":""}><b>+1</b><small>Point</small></button>${SC.cfg.bonus.map(b=>`<button class="sc-bo" data-sc="${k}" data-v="${b.val}" data-l="${esc(b.label)}" data-bonus="1" ${fin&&SC.cfg.bonusMode!=="eval"?"disabled":""}><b>${SC.cfg.bonusMode==="eval"?"★":"★ +"+b.val}</b><small>${esc(b.label)}</small></button>`).join("")}</div>
     <button class="sc-undo" data-scu="${k}" ${T.h.length?"":"disabled"}>↶ Annuler (${T.h.length?(T.h[T.h.length-1].bonus?T.h[T.h.length-1].l:"+"+T.h[T.h.length-1].v):"–"})</button></div>`}
 function scRender(){const el=$("#scoreur");if(!el||!SC)return;
   if(SC.cfgOpen){el.innerHTML=`<div class="sc-top"><button class="sc-round" data-scx="cfgDone" aria-label="Retour au scoreur">‹</button><h2>Scoreur</h2><span style="width:44px"></span></div>${scCfgPanel()}`;return}
@@ -2730,25 +2794,71 @@ const CA_FR={CA1:"Réaliser une performance motrice maximale",CA2:"Adapter ses d
 const CA_COL={CA1:"#ef4444",CA2:"#22c55e",CA3:"#a855f7",CA4:"#f97316",CA5:"#0ea5e9","":"#64748b"};
 const CA_TAG={CA1:"Repousse tes records !",CA2:"Pars à l'aventure !",CA3:"Exprime-toi et brille !",CA4:"Joue, coopère, gagne !",CA5:"Défie-toi et dépasse tes limites !"};
 let ecFold={};
-function vEnClasse(){sessWatchEleve();const sj=eleveClasse&&eleveClasse.seanceJour,isToday=sj&&sj.date===today(),sess=(eleveSessions||[]).filter(s=>s.active);
-  const ds=actsDossiers||[],groups={};ds.forEach(d=>{const k=CA_FR[d.ca]?d.ca:"";(groups[k]=groups[k]||[]).push(d)});
+/* 2026.11.28-4 : En classe = 3 onglets : Leçon du jour · Documents du cycle · Leçons passées.
+   QCM d'entraînement publiés → Documents du cycle. QCM d'examen ouvert par le prof → message plein écran pour le démarrer (en direct). */
+let ecTab="jour",EC={items:{},load:false,qcm:{},rep:{},hide:{},W:null,WK:""};
+const EC_IC=t=>t==="carnet"?IC.kettle:t==="outil"?IC.tool:t==="qcm"?"📝":IC.certif;
+function ecReset(){EC.items={};EC.load=false;EC.qcm={};EC.rep={}}
+// QCM d'examen ouverts aujourd'hui (mode lu dans qcms/{id}) et pas encore faits par l'élève
+async function ecExamLoad(cl){const sj=cl&&cl.seanceJour;if(!sj||sj.date!==today())return;const ids=(sj.qcms||[]).filter(id=>!(id in EC.qcm));
+  await Promise.all(ids.map(async id=>{try{const q=await fb.getQcm(id);EC.qcm[id]=q?qNorm(q):null;if(q&&EC.qcm[id].mode==="examen"&&!VUE)EC.rep[id]=await fb.getQcmRep(id+"__"+me.uid).catch(()=>null)}catch(e){console.warn(e);EC.qcm[id]=null}}))}
+function ecExams(){const sj=eleveClasse&&eleveClasse.seanceJour;if(!sj||sj.date!==today())return[];
+  return(sj.qcms||[]).filter(id=>EC.qcm[id]&&EC.qcm[id].mode==="examen").map(id=>{const it=(sj.items||[]).find(x=>x.id===id)||{};return{id,titre:EC.qcm[id].titre||it.titre||"QCM",d:it.d||sj.dossierId,fait:!!(EC.rep[id]||qRepsDos[id])}})}
+function ecWatch(){if(!me||me.role!=="eleve"||!me.classeId||!fb.watchClasse)return;const k=me.uid+"|"+me.classeId;if(EC.W&&EC.WK===k)return;if(EC.W){try{EC.W()}catch(e){}}EC.WK=k;
+  EC.W=fb.watchClasse(me.classeId,async cl=>{if(!cl||EC.WK!==me.uid+"|"+me.classeId)return;const av=JSON.stringify([eleveClasse&&eleveClasse.seanceJour,eleveClasse&&eleveClasse.qcmsPub,eleveClasse&&eleveClasse.seancesPassees]);
+    eleveClasse=cl;await ecExamLoad(cl);if(JSON.stringify([cl.seanceJour,cl.qcmsPub,cl.seancesPassees])===av)return;
+    if(ecTab==="docs"&&actsDossiers)ecDocsLoad(true);if(route.name==="enclasse")rerenderKeep()})}
+function ecUnwatch(){if(EC.W){try{EC.W()}catch(e){}}EC.W=null;EC.WK=""}
+async function ecDocsLoad(force){if(EC.load&&!force)return;EC.load=true;const ds=actsDossiers||[];
+  try{await Promise.all(ds.map(async d=>{const its=await itemsOf(d,me.profId);const qq=its.filter(x=>x.t==="qcm"&&!VUE&&!(x.id in qRepsDos));
+      const rs=await Promise.all(qq.map(x=>fb.getQcmRep(x.id+"__"+me.uid).catch(()=>null)));qq.forEach((x,k)=>{if(rs[k])qRepsDos[x.id]=rs[k]});EC.items[d.id]=its}))}
+  catch(e){console.warn(e)}if(route.name==="enclasse")rerenderKeep()}
+// Une ligne de document (Documents du cycle / Leçons passées) : ouvre l'activité puis le document
+function ecDocRow(did,x,opt){opt=opt||{};let st=x.t==="carnet"?"Carnet":x.t==="outil"?"Outil":x.t==="qcm"?"QCM":"Fiche",go_="Ouvrir",dis=false;
+  if(x.t==="qcm"){const r=qRepsDos[x.id],EX=x.q&&qNorm(x.q).mode==="examen";st=`QCM ${EX?"· examen":"· entraînement"}${r?(EX?" · fait ✓":` · fait ${r.essais||1} fois`):""}`;go_=r?(EX?"Voir":"Refaire"):"Faire"}
+  if(x.t==="outil"&&(x.kind==="feuille"||x.kind==="co")){const ss=(eleveSessions||[]).find(z=>z.outilId===x.id&&z.active&&!z.libre);if(!ss){st="Pas de séance ouverte";dis=true}}
+  return`<div class="dl-it ec-dl ${x.t==="carnet"?"carnet":x.t==="outil"?"outil":"fiche"}"><span class="dl-ic">${EC_IC(x.t)}</span><div class="dl-t"><b>${esc(x.titre||"Document")}</b><small>${IC.folder}${esc(st)}</small></div><button class="dl-go" data-act="sjOpen" data-d="${did}" data-id="${x.id}" data-t="${x.t}" ${dis?'aria-disabled="true"':""}>${go_} ${IC.arrow}</button></div>`}
+function vEcJour(){const sj=eleveClasse&&eleveClasse.seanceJour,isToday=sj&&sj.date===today(),sess=(eleveSessions||[]).filter(s=>s.active);
   const cl=(coachings||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
-  const docs=isToday?(sj.items||[]):[],feuilles=sess.filter(s=>s.kind==="feuille"&&(s.libre||!(isToday&&(sj.items||[]).some(i=>i.id===s.outilId))));
-  return`<div class="shell-home ec">${vVueBanner()}
-  <div class="ec-h"><span class="ec-hic">${IC.people}</span><div><h1>En classe</h1><p>Ta classe, tes défis, vos activités !</p></div><span class="ec-crown" aria-hidden="true">${IC.crown}</span><i class="ec-sw" aria-hidden="true"></i></div>
-  <section class="ec-today"><div class="ec-tag"><span class="ec-tagic">${IC.cal}</span>Séance d'aujourd'hui</div>
+  const docs=isToday?(sj.items||[]):[],feuilles=sess.filter(s=>s.kind==="feuille"&&(s.libre||!(isToday&&(sj.items||[]).some(i=>i.id===s.outilId)))),exs=ecExams();
+  return`${exs.filter(x=>!x.fait).map(x=>`<button class="ec-exbar" data-act="ecExam" data-id="${x.id}"><span>📝</span><div><b>Examen ouvert : ${esc(x.titre)}</b><small>Touche ici pour commencer</small></div><span class="h2-chev">${IC.chev}</span></button>`).join("")}
+  <section class="ec-today"><div class="ec-tag"><span class="ec-tagic">${IC.cal}</span>Leçon du jour</div>
     <div class="ec-tbody"><span class="ec-run" aria-hidden="true">${IC.runner}</span><span class="ec-chev" aria-hidden="true">›</span><div>
     ${isToday||feuilles.length?`${isToday?`<b>${esc(sj.titre||"Séance du jour")}</b>`:`<b>Feuille de match ouverte</b>`}
-      <div class="ec-docs">${docs.map(it=>`<button data-act="sjOpen" data-d="${it.d||sj.dossierId}" data-id="${it.id}" data-t="${it.t}"><span>${it.t==="carnet"?IC.kettle:it.t==="outil"?IC.tool:it.t==="qcm"?"📝":IC.certif}</span>${esc(it.titre||"Document")}</button>`).join("")}${feuilles.map(s=>`<button data-act="sjFeuille" data-id="${s.id}"><span>${IC.trophy}</span>${esc(s.titre||"Feuille de match")}${(s.poules||[]).some(p=>p.joueurs.includes(me.uid))?" · tu joues":""}</button>`).join("")}</div>
+      <div class="ec-docs">${docs.map(it=>{const ex=exs.find(z=>z.id===it.id);return`<button data-act="${ex&&!ex.fait?"ecExam":"sjOpen"}" data-d="${it.d||sj.dossierId}" data-id="${it.id}" data-t="${it.t}"><span>${EC_IC(it.t)}</span>${esc(it.titre||"Document")}${ex?(ex.fait?" · fait ✓":" · examen"):""}</button>`}).join("")}${feuilles.map(s=>`<button data-act="sjFeuille" data-id="${s.id}"><span>${IC.trophy}</span>${esc(s.titre||"Feuille de match")}${(s.poules||[]).some(p=>p.joueurs.includes(me.uid))?" · tu joues":""}</button>`).join("")}</div>
       ${isToday&&!docs.length&&!feuilles.length?`<small>Ton enseignant n'a pas encore déposé de document pour cette séance.</small>`:""}`
-    :`<b>Pas de séance programmée aujourd'hui.</b><small>Profite pour bouger quand même !</small>`}</div></div><i class="ec-sw pink" aria-hidden="true"></i></section>
+    :`<b>Pas de leçon programmée aujourd'hui.</b><small>Retrouve tes documents dans « Documents du cycle ».</small>`}</div></div><i class="ec-sw pink" aria-hidden="true"></i></section>
   ${cl.length?`<div class="ec-sub"><h2>Séances à coacher</h2><span class="spacer"></span><button class="h2-link" data-act="refreshCoach">Actualiser</button></div>${cl.map(c=>`<button class="ec-row" data-act="openCoach" data-id="${c.id}"><span class="ec-rowic">📣</span><div><b>${esc(nomL(c.eleveLogin))}</b><small>${fmtDate(c.date)}</small></div><span class="spacer"></span><span class="h2-chev">${IC.chev}</span></button>`).join("")}`:""}
-  ${Object.keys(CA_FR).concat([""]).filter(k=>groups[k]).map(k=>`<button class="ec-ca" data-act="ecFold" data-k="${k}" aria-expanded="${!ecFold[k]}" style="--c:${CA_COL[k]}"><span class="ec-cab">${k||"+"}</span><span class="ec-cat">${esc(CA_FR[k]||"Autres activités")}</span><span class="ec-cach">${IC.chev}</span></button>
-    ${ecFold[k]?"":groups[k].map(d=>`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.28-3" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Ouvrir ›</span></span></button>`).join("")}`).join("")}
-  ${ds.length?"":`<section class="ec-empty">Ton enseignant n'a pas encore ouvert d'activité pour ta classe.</section>`}
   <div class="ec-h tools"><span class="ec-hic tb" aria-hidden="true">🧰</span><div><h1>Outils</h1><p>Pour toutes tes activités</p></div><i class="ec-sw" aria-hidden="true"></i></div>
   <div class="ec-tools"><button data-act="toolScoreur" class="sc"><span class="ec-tic">⏱️</span><b>Scoreur</b><small>Compte tes points en temps réel</small><span class="ec-tch">${IC.chev}</span></button>
-    <button data-act="toolFeuille" class="fm"><span class="ec-tic">🏆</span><b>Feuille de match</b><small>Organise tes matchs et compétitions</small><span class="ec-tch">${IC.chev}</span></button></div></div>`}
+    <button data-act="toolFeuille" class="fm"><span class="ec-tic">🏆</span><b>Feuille de match</b><small>Organise tes matchs et compétitions</small><span class="ec-tch">${IC.chev}</span></button></div>`}
+function vEcDocs(){const ds=actsDossiers||[],groups={};ds.forEach(d=>{const k=CA_FR[d.ca]?d.ca:"";(groups[k]=groups[k]||[]).push(d)});if(!EC.load)setTimeout(()=>ecDocsLoad(),0);
+  const visible=x=>x.t==="fiche"||(x.t==="qcm"?(VUE&&qNorm(x.q).mode!=="examen")||(qNorm(x.q).mode!=="examen"&&qOuvertPour(eleveClasse,x.id))||qRepsDos[x.id]:x.pub);
+  if(!ds.length)return`<section class="ec-empty">Ton enseignant n'a pas encore ouvert d'activité pour ta classe.</section>`;
+  return Object.keys(CA_FR).concat([""]).filter(k=>groups[k]).map(k=>`<button class="ec-ca" data-act="ecFold" data-k="${k}" aria-expanded="${!ecFold[k]}" style="--c:${CA_COL[k]}"><span class="ec-cab">${k||"+"}</span><span class="ec-cat">${esc(CA_FR[k]||"Autres activités")}</span><span class="ec-cach">${IC.chev}</span></button>
+    ${ecFold[k]?"":groups[k].map(d=>{const its=EC.items[d.id];return`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.28-4" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Mes résultats ›</span></span></button>
+      <div class="ec-dls">${its?(its.filter(visible).map(x=>ecDocRow(d.id,x)).join("")||`<p class="ec-none">Aucun document pour l'instant.</p>`):`<p class="ec-none">Chargement des documents…</p>`}</div>`}).join("")}`).join("")}
+function ecPassees(){const cl=eleveClasse||{},t=today(),L=(cl.seancesPassees||[]).filter(x=>x&&x.date&&x.date<t).slice();
+  const sj=cl.seanceJour;if(sj&&sj.date&&sj.date<t&&!L.some(x=>x.date===sj.date))L.push(sj);return L.sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
+function vEcPassees(){const L=ecPassees();if(!L.length)return`<section class="ec-empty">Pas encore de leçon passée : les leçons de ton enseignant s'afficheront ici, avec leurs documents.</section>`;
+  return L.map(x=>{const its=(x.items||[]).filter(i=>i.t!=="qcm");return`<section class="ec-past"><div class="ec-pd"><span class="ec-tagic">${IC.cal}</span><div><b>${esc(x.titre||"Leçon")}</b><small>${esc(dLong(x.date))}</small></div></div>
+    ${its.length?`<div class="ec-docs">${its.map(it=>`<button data-act="sjOpen" data-d="${it.d||x.dossierId}" data-id="${it.id}" data-t="${it.t}"><span>${EC_IC(it.t)}</span>${esc(it.titre||"Document")}</button>`).join("")}</div>`:`<small class="ec-none">Pas de document.</small>`}</section>`}).join("")}
+function vEcExamPlein(){if(route.name!=="enclasse")return"";const x=ecExams().find(z=>!z.fait&&!EC.hide[z.id]);if(!x)return"";
+  return`<div class="ec-exfull" role="dialog" aria-modal="true" aria-labelledby="ecx-t"><div class="ec-exbox"><div class="ec-exic">📝</div><span class="ec-exk">Examen</span><h2 id="ecx-t">${esc(x.titre)}</h2>
+    <p>Ton enseignant vient d'ouvrir ce QCM. Tu ne peux le faire <b>qu'une seule fois</b>.</p>
+    <p class="ec-exr">Une fois commencé, <b>reste sur la page</b> jusqu'à « Valider » : pas d'autre application, pas de retour en arrière, ne verrouille pas l'écran. Sinon ton enseignant reçoit une alerte et ton QCM est bloqué.</p>
+    <button class="ec-exgo" data-act="ecExamGo" data-id="${x.id}">Commencer l'examen</button><button class="ec-exlater" data-act="ecExamLater" data-id="${x.id}">Plus tard</button></div></div>`}
+function vEnClasse(){sessWatchEleve();ecWatch();const t=["jour","docs","passees"].includes(ecTab)?ecTab:"jour";
+  return`<div class="shell-home ec">${vVueBanner()}
+  <div class="ec-h"><span class="ec-hic">${IC.people}</span><div><h1>En classe</h1><p>Ta classe, tes défis, vos activités !</p></div><span class="ec-crown" aria-hidden="true">${IC.crown}</span><i class="ec-sw" aria-hidden="true"></i></div>
+  <div class="dos-seg ec-seg" role="tablist">${[["jour",IC.cal,"Leçon du jour"],["docs",IC.folder,"Documents du cycle"],["passees",IC.bars,"Leçons passées"]].map(([k,ic,l])=>`<button role="tab" data-act="ecTab" data-t="${k}" aria-selected="${t===k}"><span>${ic}</span>${l}</button>`).join("")}</div>
+  ${t==="docs"?vEcDocs():t==="passees"?vEcPassees():vEcJour()}${vEcExamPlein()}</div>`}
+async function ecExamStart(id){const x=ecExams().find(z=>z.id===id);if(!x)return;await openDossier(x.d);if(route.name!=="dossier")return;openQcmEleve(id,"enclasse",{start:true})}
+/* 2026.11.28-4 : historique des leçons (onglet « Leçons passées » des élèves) : 40 dernières, une par jour, sans les QCM */
+function sjHist(cl,sj){let L=(cl.seancesPassees||[]).filter(x=>x&&x.date!==sj.date);const old=cl.seanceJour;
+  if(old&&old.date&&old.date!==sj.date&&!L.some(x=>x.date===old.date))L.push(old);
+  L.push(sj);return L.map(x=>({date:x.date,dossierId:x.dossierId||"",titre:x.titre||"",items:(x.items||[]).filter(i=>i.t!=="qcm").map(i=>({id:i.id,t:i.t,titre:i.titre||"",...(i.d?{d:i.d}:{}),...(i.kind?{kind:i.kind}:{})}))}))
+    .sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,40)}
 async function sjOpen(did,id,t){await openDossier(did);if(route.name!=="dossier")return;const x=dossierItems.find(y=>y.id===id);if(!x){toast("Document introuvable");return}
   if(t==="carnet"){openCarnetEleve(id);return}if(t==="fiche"){showFiche(id);return}if(t==="qcm"){openQcmEleve(id,"enclasse");return}ouvrirOutilEleve(x)}
 /* --- Profil élève --- */
@@ -2851,7 +2961,7 @@ const SHELL_R=["home","enclasse","profilEl","conseils","actus","dossier","progre
 function isShell(){return!!(me&&me.role==="eleve"&&SHELL_R.includes(route.name))}
 function vVueBanner(alt){if(!VUE)return"";
   if(!isShell())return`<div class="vue-banner" role="status"><span>👁 Vue élève · ${esc(VUE.nom)}</span><span class="hint" style="color:#cbd5e1">rien n'est enregistré</span><button data-act="vueQuit">Quitter</button></div>`;
-  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.28-3" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
+  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.28-4" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
 
 
 /* --- Accueil élève fidèle à la maquette : icônes SVG maison --- */
@@ -2884,14 +2994,14 @@ Object.assign(IC,{
   trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 01-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 007.5 11M17 6h3v1.5a3.5 3.5 0 01-3.5 3.5M12 14v3M8.5 20.5h7M9.5 17h5v3.5h-5z"/></svg>',
   dumbbellH:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="1.5" y="9" width="2.6" height="6" rx="1"/><rect x="4.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="7.6" y="11" width="8.8" height="2" rx=".6"/><rect x="16.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="19.9" y="9" width="2.6" height="6" rx="1"/></svg>',
   crown:'<svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 30L7 9l8 12 5-16 5 16 9-12-2 20"/><path d="M15 5l1-3M24 4l2-3M33 6l3-2"/></svg>'});
-function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.28-3" alt=""></div>`}
+function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.28-4" alt=""></div>`}
 function vHome(){const P=H.pc,a=H.ac,r=scoreAct(a,P),nv=r?niveauDe(r.score,P):null,col=(v,s)=>P.couleurs[lvl3(+v||0,s)];
   const ring=(v,max,id,c1,c2,R,W)=>{const C=2*Math.PI*R,p=Math.max(0,Math.min(1,v/max)),S=2*R+W+4;return`<svg viewBox="0 0 ${S} ${S}" class="ring-svg" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="#1c2433" stroke-width="${W}"/><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="url(#${id})" stroke-width="${W}" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 ${S/2} ${S/2})"/></svg>`};
   const cur=a&&a.semaine===semaineId(),jours=cur?+a.jours||0:0,DS=defisH();DI=DS.length?((DI%DS.length)+DS.length)%DS.length:0;const dfi=DS[DI],defiOk=dfi&&defiFait(a,dfi);
   const [a0,...aRest]=H.actus,nvC=nv?nv.c:"#22c55e";
   const stat=(ic,v,l,c)=>`<div class="hs"><span class="hs-ic">${IC[ic]}</span><div><b style="${c?`color:${c}`:""}">${v}</b><small>${l}</small></div></div>`;
   return`<div class="shell-home home2">
-  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.28-3" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
+  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.28-4" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
     <div class="h2-txt"><div class="h2-date"><span>${esc(new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}).toUpperCase())}</span><i></i></div>
       <h1>Salut <em>${esc(me.pseudo||"toi")}</em> ! <span class="wave" aria-hidden="true">👋</span></h1><p>Prêt à bouger aujourd'hui ?</p></div></section>
   ${vgHomeCard()}
@@ -3368,7 +3478,7 @@ async function ccImport(f){if(!f)return;CC.busy="Lecture du document…";CC.msg=
     CC.imp={nom:f.name,sheets,si:0,sens:"ligne",h:0,map:{},ia};ccDetect();CC.busy=""}
   catch(e){console.error(e);CC.busy="";CC.imp=null;CC.msg=e.message||String(e);CC.msgErr=true}
   if(route.name==="coCfg")rerenderKeep()}
-async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.28-3");
+async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.28-4");
   try{const mime=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":"image/jpeg"),r=await ia.lireTableau({fichiers:[{mime,base64:await fileToB64(f)}],cle:IAKEY});
     return((r&&r.tableaux)||[]).map((t,i)=>({nom:t.nom||`Tableau ${i+1}`,rows:(t.lignes||[]).map(l=>(Array.isArray(l)?l:[]).map(x=>String(x??"")))}))}
   catch(e){throw new Error(ia.iaMessage(e))}}
@@ -3659,8 +3769,13 @@ function qNorm(q){q=q||{};const afl=["AFL1","AFL2","AFL3"].includes(q.afl)?q.afl
   const mode=q.mode==="examen"||q.mode==="entrainement"?q.mode:(q.essais===undefined||+q.essais===1?"examen":"entrainement");
   return{titre:q.titre||"QCM",mode,afl,carnet:q.carnet||"",sur:+q.sur>0?+q.sur:QAFL_DEF[afl],partiel:!!q.partiel,montrer:q.montrer!==false,melange:!!q.melange,
     essais:mode==="examen"?1:0,garder:q.garder==="derniere"?"derniere":"meilleure",
-    questions:(q.questions||[]).map(x=>({id:x.id||qid(),type:["une","plusieurs","vf"].includes(x.type)?x.type:"une",texte:String(x.texte||""),
-      reponses:(x.type==="vf"?["Vrai","Faux"]:(x.reponses||["",""])).slice(0,8).map(String),points:+x.points>0?+x.points:1}))}}
+    ...(q.banque?{banque:String(q.banque),bnum:+q.bnum||0}:{}),
+    questions:(q.questions||[]).map(x=>{const type=["une","plusieurs","vf"].includes(x.type)?x.type:"une",reponses=(type==="vf"?["Vrai","Faux"]:(x.reponses||["",""])).slice(0,8).map(String);
+      const o={id:x.id||qid(),type,texte:String(x.texte||""),reponses,points:+x.points>0?+x.points:1};
+      // 2026.11.28-4 : image de l'énoncé (img) et des réponses (rimg, même ordre que reponses) ; nums = n° des QCM (banque de questions)
+      if(x.img)o.img=String(x.img);if(type!=="vf"&&Array.isArray(x.rimg)&&x.rimg.some(Boolean))o.rimg=reponses.map((_,k)=>String(x.rimg[k]||""));
+      if(Array.isArray(x.nums)){const n=[...new Set(x.nums.map(Number).filter(v=>v>0&&v<100))].sort((a,b)=>a-b);if(n.length)o.nums=n}
+      return o})}}
 // Réponse correcte d'une question (indices)
 function qScore(Q,cle,q,sel){const bon=(cle&&cle[q.id])||[],s=(sel||[]).map(Number);
   if(!bon.length)return 0;
@@ -3684,26 +3799,30 @@ const qEssaisRest=(Q,rep)=>Q.essais===0?Infinity:Q.essais-((rep&&rep.essais)||0)
 
 /* ---------- Prof : éditeur ---------- */
 let QE=null;
-async function openQcmEd(id,opt){opt=opt||{};RETRY=()=>openQcmEd(id);go("loading",{msg:opt.files?"Préparation du QCM…":"Ouverture du QCM…"});
-  try{if(!dossier)throw{code:"not-found"};await loadClasses();let q=null,c=null;
-    if(id){[q,c]=await Promise.all([fb.getQcm(id),fb.getQcmCle(id).catch(()=>null)]);if(!q)throw{code:"not-found"}}
-    const Q=qNorm(q||{titre:"QCM · "+dossier.titre,mode:"entrainement",carnet:((dossier.items||[]).find(x=>x.t==="carnet")||{}).id||""});
-    QE={id:id||null,Q,cle:clone((c&&c.cle)||{}),expl:clone((c&&c.expl)||{}),dirty:!id,tab:"q",res:{},ia:{busy:false,err:""},cls:classes.filter(cl=>(cl.dossiers||[]).includes(dossier.id))};
-    go("qcmEd");
-    // QCM créé directement depuis un PDF (bouton de la page de l'activité) : l'IA part tout de suite
-    if(opt.files&&opt.files.length){QE.ia.files=opt.files;QE.ia.garder=true;if(opt.files[0].name)QE.Q.titre="QCM · "+opt.files[0].name.replace(/\.[a-z0-9]+$/i,"").slice(0,60);qeIa()}}
+async function openQcmEd(id,opt){opt=opt||{};RETRY=()=>openQcmEd(id,opt.banque?{banque:true}:{});go("loading",{msg:opt.files?"Préparation du QCM…":"Ouverture du QCM…"});
+  try{if(!dossier)throw{code:"not-found"};await loadClasses();let q=null,c=null,B=null;
+    if(id&&opt.banque){B=await fb.getQcmBanque(id);if(!B)throw{code:"not-found"}}
+    else if(id){[q,c]=await Promise.all([fb.getQcm(id),fb.getQcmCle(id).catch(()=>null)]);if(!q)throw{code:"not-found"}}
+    const car=((dossier.items||[]).find(x=>x.t==="carnet")||{}).id||"";
+    const Q=B?qNorm({titre:B.titre,mode:"entrainement",questions:B.questions}):qNorm(q||{titre:(opt.banque?"Banque · ":opt.compose?"Examen · ":"QCM · ")+dossier.titre,mode:opt.compose?"examen":"entrainement",carnet:car});
+    QE={id:id||null,kind:B||opt.banque?"banque":"qcm",bq:{qcms:clone((B&&B.qcms)||{})},Q,cle:clone((B?B.cle:c&&c.cle)||{}),expl:clone((B?B.expl:c&&c.expl)||{}),dirty:!id,tab:"q",res:{},ia:{busy:false,err:""},cls:classes.filter(cl=>(cl.dossiers||[]).includes(dossier.id)),newImgs:new Set(),src:{}};
+    go("qcmEd");qImgsLoad(qImgIds(Q));
+    // QCM créé directement depuis un document (bouton de la page de l'activité) : l'IA part tout de suite
+    if(opt.files&&opt.files.length){QE.ia.files=opt.files;QE.ia.garder=true;if(opt.files[0].name)QE.Q.titre=(QE.kind==="banque"?"Banque · ":"QCM · ")+opt.files[0].name.replace(/\.[a-z0-9]+$/i,"").slice(0,60);qeIa()}
+    if(opt.compose)qePick()}
   catch(e){console.error(e);go("error",{msg:authMsg(e)})}}
 function qeAflInfo(){const Q=QE.Q,it=dossierItems.find(x=>x.id===Q.carnet);let p=Q.afl==="AFL1"?12:4;
   if(Q.afl==="AFL1"&&it){try{const M=it.M||normModele(it.doc.modele||it.doc.brouillon);const b=M.bareme&&M.bareme.afl1;if(b&&b.max)p=b.max}catch(e){}}
   const qp=Math.min(Q.sur,p);return`L'${Q.afl} vaut ${p} points${Q.afl!=="AFL1"?" (selon la répartition choisie par l'élève, 4 par défaut)":""} : le QCM en apporte ${fmtN(qp)}${p>qp?`, les ${fmtN(p-qp)} autres viennent du carnet`:""}.`}
-function vQcmEd(){const Q=QE.Q,cars=dossierItems.filter(x=>x.t==="carnet"),fis=dossierItems.filter(x=>x.t==="fiche"),EX=Q.mode==="examen";
-  const qh=Q.questions.map((q,i)=>{const bon=QE.cle[q.id]||[];return`<section class="card stack qe-q" style="gap:8px">
-    <div class="row" style="gap:6px"><b>Question ${i+1}</b><span class="spacer"></span><select data-qe="type" data-i="${i}" aria-label="Type"><option value="une" ${q.type==="une"?"selected":""}>Une bonne réponse</option><option value="plusieurs" ${q.type==="plusieurs"?"selected":""}>Plusieurs bonnes réponses</option><option value="vf" ${q.type==="vf"?"selected":""}>Vrai / faux</option></select>
+function vQcmEd(){const Q=QE.Q,cars=dossierItems.filter(x=>x.t==="carnet"),fis=dossierItems.filter(x=>x.t==="fiche"),EX=Q.mode==="examen",BQ=QE.kind==="banque";
+  const imgBtn=(i,k,id,lab)=>id?`<button class="qe-thumb" data-act="qeImg" data-i="${i}" data-k="${k}" aria-label="${esc(lab)} : modifier l'image">${qImg(id,lab)}</button>`:`<button class="btn ghost small qe-addimg" data-act="qeImg" data-i="${i}" data-k="${k}" aria-label="${esc(lab)} : ajouter une image" title="Ajouter une image">🖼</button>`;
+  const qh=Q.questions.map((q,i)=>{const bon=QE.cle[q.id]||[],L=k=>String.fromCharCode(65+k);return`<section class="card stack qe-q" style="gap:8px">
+    <div class="row" style="gap:6px">${BQ?`<label class="qe-num" title="Numéro du ou des QCM qui reprennent cette question (ex. 1 ou 1,3)"><span>QCM n°</span><input data-qe="nums" data-i="${i}" value="${esc((q.nums||[]).join(","))}" placeholder="–" inputmode="numeric" aria-label="Question ${i+1} : numéro(s) de QCM"></label>`:""}<b>Question ${i+1}</b><span class="spacer"></span><select data-qe="type" data-i="${i}" aria-label="Type"><option value="une" ${q.type==="une"?"selected":""}>Une bonne réponse</option><option value="plusieurs" ${q.type==="plusieurs"?"selected":""}>Plusieurs bonnes réponses</option><option value="vf" ${q.type==="vf"?"selected":""}>Vrai / faux</option></select>
       <label class="hint" style="display:flex;gap:4px;align-items:center">Points <input data-qe="points" data-i="${i}" value="${q.points}" inputmode="decimal" style="width:50px"></label>
       <button class="btn ghost small" data-act="qeUp" data-i="${i}" aria-label="Monter">↑</button><button class="btn ghost small" data-act="qeDown" data-i="${i}" aria-label="Descendre">↓</button><button class="btn ghost small danger" data-act="qeDelQ" data-i="${i}" aria-label="Supprimer la question">✕</button></div>
-    <textarea data-qe="texte" data-i="${i}" rows="2" placeholder="Énoncé de la question">${esc(q.texte)}</textarea>
-    <div class="stack" style="gap:4px">${q.reponses.map((r,k)=>`<div class="row" style="gap:6px;flex-wrap:nowrap"><label class="qe-ok" title="Bonne réponse"><input type="${q.type==="plusieurs"?"checkbox":"radio"}" name="qe-ok-${i}" data-qe="ok" data-i="${i}" data-k="${k}" ${bon.includes(k)?"checked":""}> ✓</label>
-      ${q.type==="vf"?`<span style="flex:1">${esc(r)}</span>`:`<input data-qe="rep" data-i="${i}" data-k="${k}" value="${esc(r)}" placeholder="Réponse ${k+1}" style="flex:1">${q.reponses.length>2?`<button class="btn ghost small" data-act="qeDelR" data-i="${i}" data-k="${k}" aria-label="Retirer la réponse">✕</button>`:""}`}</div>`).join("")}</div>
+    <div class="row qe-st" style="gap:6px;flex-wrap:nowrap;align-items:flex-start"><textarea data-qe="texte" data-i="${i}" rows="2" placeholder="Énoncé de la question" style="flex:1">${esc(q.texte)}</textarea>${imgBtn(i,-1,q.img,"Énoncé")}</div>
+    <div class="stack" style="gap:4px">${q.reponses.map((r,k)=>`<div class="row qe-r" style="gap:6px;flex-wrap:nowrap"><label class="qe-ok" title="Bonne réponse"><input type="${q.type==="plusieurs"?"checkbox":"radio"}" name="qe-ok-${i}" data-qe="ok" data-i="${i}" data-k="${k}" ${bon.includes(k)?"checked":""}> ✓</label>
+      ${q.type==="vf"?`<span style="flex:1">${esc(r)}</span>`:`<span class="qe-l">${L(k)}</span>${imgBtn(i,k,(q.rimg||[])[k],"Réponse "+L(k))}<input data-qe="rep" data-i="${i}" data-k="${k}" value="${esc(r)}" placeholder="${(q.rimg||[])[k]?"Texte sous le schéma (facultatif)":"Réponse "+L(k)}" style="flex:1;min-width:0">${q.reponses.length>2?`<button class="btn ghost small" data-act="qeDelR" data-i="${i}" data-k="${k}" aria-label="Retirer la réponse">✕</button>`:""}`}</div>`).join("")}</div>
     ${q.type!=="vf"&&q.reponses.length<8?`<button class="btn ghost small" data-act="qeAddR" data-i="${i}" style="align-self:flex-start">+ Réponse</button>`:""}
     <textarea data-qe="expl" data-i="${i}" rows="2" class="qe-expl" placeholder="💡 Explication de la bonne réponse (montrée dans la correction, facultatif)">${esc(QE.expl[q.id]||"")}</textarea>
     ${bon.length?"":`<p class="err" style="margin:0">Cochez la ou les bonnes réponses (✓).</p>`}</section>`}).join("");
@@ -3723,9 +3842,9 @@ function vQcmEd(){const Q=QE.Q,cars=dossierItems.filter(x=>x.t==="carnet"),fis=d
     <label class="chk"><input type="checkbox" data-qe="montrer" ${Q.montrer?"checked":""}> Montrer la correction et les explications à l'élève ${EX?"une fois le QCM validé":"après chaque essai"}</label>
     <label class="chk"><input type="checkbox" data-qe="melange" ${Q.melange?"checked":""}> Mélanger les questions et les réponses (ordre différent pour chaque élève)</label></section>`;
   const nf=(QE.ia.files||[]).length;
-  const iaC=`<section class="card stack qe-ia" style="gap:8px"><h3>✨ Créer les questions avec l'IA</h3><p class="hint" style="margin:0">L'IA lit le document et écrit les questions, les bonnes réponses et les explications. Vous les vérifiez et les modifiez ensuite, avant de publier.</p>
-    <label class="qe-pdf"><input type="file" id="qe-file" accept="application/pdf,image/*" multiple hidden><span class="btn">📄 Choisir un PDF ou une photo sur l'appareil</span><span class="hint">${nf?esc(QE.ia.files.map(f=>f.name).join(", ")):"Aucun fichier choisi"}</span></label>
-    ${nf?`<label class="chk"><input type="checkbox" id="qe-keep" ${QE.ia.garder!==false?"checked":""}> Ranger aussi ce document dans les fiches de l'activité (les élèves pourront le relire)</label>`:""}
+  const iaC=`<section class="card stack qe-ia" style="gap:8px"><h3>✨ Créer les questions avec l'IA</h3><p class="hint" style="margin:0">L'IA lit le document et écrit les questions, les bonnes réponses et les explications. Si c'est déjà un QCM, elle reprend toutes ses questions, avec ses schémas (Word : images reprises telles quelles ; PDF ou photo : schémas découpés, à vérifier). Vous vérifiez et modifiez avant de publier.</p>
+    <label class="qe-pdf"><input type="file" id="qe-file" accept="application/pdf,image/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden><span class="btn">📄 Choisir un PDF, un Word ou une photo</span><span class="hint">${nf?esc(QE.ia.files.map(f=>f.name).join(", ")):"Aucun fichier choisi"}</span></label>
+    ${nf&&!QE.ia.files.every(isDocx)?`<label class="chk"><input type="checkbox" id="qe-keep" ${QE.ia.garder!==false?"checked":""}> Ranger aussi ce document dans les fiches de l'activité (les élèves pourront le relire)</label>`:""}
     <label class="f">ou une fiche déjà dans l'activité<select id="qe-fi"><option value="">—</option>${fis.map(f=>`<option value="${f.id}">${esc(f.titre)}</option>`).join("")}</select></label>
     <label class="f">ou du texte<textarea id="qe-txt" rows="3" placeholder="Collez un cours, des règles…"></textarea></label>
     <div class="grid2"><label class="f">Nombre de questions<input id="qe-nb" value="${QE.ia.nb||10}" inputmode="numeric"></label><label class="f">Consignes (facultatif)<input id="qe-cons" placeholder="niveau 2nde, règles de sécurité…"></label></div>
@@ -3736,12 +3855,14 @@ function vQcmEd(){const Q=QE.Q,cars=dossierItems.filter(x=>x.t==="carnet"),fis=d
       <button class="btn small ${o?"":"primary"}" data-act="${o?"qeFermer":"qeOuvrir"}" data-c="${cl.id}">${o?(EX?"Fermer":"Retirer"):(EX?"📢 Ouvrir l'examen aujourd'hui":"📢 Publier")}</button><button class="btn small" data-act="qeRes" data-c="${cl.id}">${r?"Masquer":"Résultats"}</button></div>${r?vQeRes(cl,r):""}</div>`}).join("")
       :`<p class="hint" style="margin:0">Activez d'abord cette activité dans une classe.</p>`):`<p class="hint" style="margin:0">Enregistrez le QCM pour pouvoir le publier.</p>`}</section>`;
   const vide=!Q.questions.length;
-  return`<div class="stack"><div class="row"><button class="btn ghost small" data-act="qeBack">← ${esc(dossier.titre)}</button><span class="spacer"></span>${QE.id?`<button class="btn danger small" data-act="qeDel">Supprimer</button>`:""}<button class="btn small" data-act="qeTry">▶ Essayer</button><button class="btn primary small" data-act="qeSave" ${QE.dirty?"":"disabled"}>${QE.dirty?"Enregistrer":"Enregistré ✓"}</button></div>
-  <section class="class-hero"><span class="eyebrow">📝 QCM · ${esc(dossier.titre)} · ${EX?"Examen":"Entraînement"}</span><h2>${esc(Q.titre)}</h2></section>
-  ${vide?iaC+modeC:modeC}${reg}${dispo}${vide?"":iaC}
-  <div class="sec-h"><h3>Questions (${Q.questions.length})</h3><span class="spacer"></span><span class="hint">Total : ${fmtN(Q.questions.reduce((a,q)=>a+q.points,0))} pts → ramené sur ${fmtN(Q.sur)}</span></div>
-  ${qh||`<p class="hint">Aucune question : ajoutez-en ou créez-les avec l'IA.</p>`}
-  <button class="btn" data-act="qeAddQ">+ Question</button></div>`}
+  const bqC=BQ?vQeBanqueCard():"",fromB=!BQ&&Q.banque?`<section class="card qe-from"><p style="margin:0">📚 Ces questions viennent d'une <b>banque de questions</b> (QCM n°${Q.bnum||"?"}). Modifiez-les plutôt dans la banque : à son prochain enregistrement, les questions de ce QCM sont remplacées (vos réglages et la publication sont gardés).</p>${dossierItems.some(x=>x.id===Q.banque)?`<button class="btn small" data-act="qeOpenB" data-id="${Q.banque}">Ouvrir la banque →</button>`:""}</section>`:"";
+  const pick=`<div class="row" style="gap:6px"><button class="btn" data-act="qeAddQ">+ Question</button><button class="btn" data-act="qePick">➕ Reprendre des questions d'autres QCM</button>${!BQ&&!QE.id?`<button class="btn ghost" data-act="qeToBanque">📚 Faire plusieurs QCM avec ces questions</button>`:""}</div>`;
+  return`<div class="stack"><input type="file" id="qe-imgf" accept="image/*" hidden><div class="row"><button class="btn ghost small" data-act="qeBack">← ${esc(dossier.titre)}</button><span class="spacer"></span>${QE.id?`<button class="btn danger small" data-act="qeDel">Supprimer</button>`:""}${BQ?"":`<button class="btn small" data-act="qeTry">▶ Essayer</button>`}<button class="btn primary small" data-act="qeSave" ${QE.dirty?"":"disabled"}>${QE.dirty?"Enregistrer":"Enregistré ✓"}</button></div>
+  <section class="class-hero"><span class="eyebrow">${BQ?`📚 Banque de questions · ${esc(dossier.titre)}`:`📝 QCM · ${esc(dossier.titre)} · ${EX?"Examen":"Entraînement"}`}</span><h2>${esc(Q.titre)}</h2></section>
+  ${fromB}${BQ?(vide?iaC+bqC:bqC):(vide?iaC+modeC:modeC)+reg+dispo}${vide?"":iaC}
+  <div class="sec-h"><h3>Questions (${Q.questions.length})</h3><span class="spacer"></span><span class="hint">${BQ?"Numéro de QCM à gauche de chaque question":`Total : ${fmtN(Q.questions.reduce((a,q)=>a+q.points,0))} pts → ramené sur ${fmtN(Q.sur)}`}</span></div>
+  ${qh||`<p class="hint">Aucune question : ajoutez-en, reprenez-en d'autres QCM ou créez-les avec l'IA.</p>`}
+  ${pick}</div>`}
 const QX_ETAT={"en cours":"✍️ en cours",bloque:"🔒 bloqué",autorise:"✅ autorisé à reprendre",termine:"terminé"};
 function vQeRes(cl,r){if(r.load)return`<p class="hint">Chargement…</p>`;if(r.err)return`<p class="err">${esc(r.err)}</p>`;
   const Q=QE.Q,EX=Q.mode==="examen"||(r.exams||[]).length,rows=r.eleves.map(e=>{const rep=r.reps.find(x=>x.eleveUid===e.id),n=rep?qcmRetenue(Q,QE.cle,rep):null,x=(r.exams||[]).find(z=>z.eleveUid===e.id),ns=x?(x.sorties||[]).length:0;
@@ -3754,11 +3875,11 @@ function vQeRes(cl,r){if(r.load)return`<p class="hint">Chargement…</p>`;if(r.e
 async function qeLoadRes(cid){if(!QE.res[cid]||QE.res[cid].err)QE.res[cid]={load:true};rerenderKeep();
   try{const[el,reps,exams]=await Promise.all([fb.listEleves(cid),fb.listQcmReps(QE.id,me.uid,cid),fb.listQcmExams(QE.id,me.uid,cid).catch(()=>[])]);QE.res[cid]={eleves:el.sort((a,b)=>(a.numero||0)-(b.numero||0)),reps,exams}}
   catch(e){QE.res[cid]={err:authMsg(e)}}if(route.name==="qcmEd")rerenderKeep()}
-async function qeSave(){const Q=QE.Q,bad=Q.questions.findIndex(q=>!q.texte.trim()||!(QE.cle[q.id]||[]).length);
+async function qeSave(){if(QE.kind==="banque")return qeSaveBanque();const Q=QE.Q,bad=Q.questions.findIndex(q=>!q.texte.trim()||!(QE.cle[q.id]||[]).length);
   if(!Q.questions.length){toast("Ajoutez au moins une question");return false}
   if(bad>=0){toast(`Question ${bad+1} : énoncé ou bonne réponse manquant`);return false}
   const id=QE.id||"qcm_"+Math.random().toString(36).slice(2,10),cle={},expl={};Q.questions.forEach(q=>{cle[q.id]=(QE.cle[q.id]||[]).filter(k=>k<q.reponses.length);const e=String(QE.expl[q.id]||"").trim();if(e)expl[q.id]=e.slice(0,1500)});
-  try{await fb.setQcm(id,{profId:me.uid,dossierId:dossier.id,...clone(Q)});await fb.setQcmCle(id,{profId:me.uid,cle,expl});
+  try{await qeSaveImgs();await fb.setQcm(id,{profId:me.uid,dossierId:dossier.id,...clone(Q)});await fb.setQcmCle(id,{profId:me.uid,cle,expl});
     if(!QE.id){QE.id=id;await dosItems([...(dossier.items||[]),{t:"qcm",id}]);dossierItems.push({t:"qcm",id,titre:Q.titre,q:Q,pub:true})}
     else{const it=dossierItems.find(x=>x.id===id);if(it){it.titre=Q.titre;it.q=Q}}
     // Passé en examen : il n'est plus publié en continu (il s'ouvre jour par jour)
@@ -3777,21 +3898,47 @@ async function qeOuvrir(cid,ouvrir){const cl=QE.cls.find(c=>c.id===cid);if(!cl)r
 async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";if(route.name==="qcmEd")rerenderKeep()};
   const el=id=>document.getElementById(id),fid=(el("qe-fi")||{}).value||"",files=QE.ia.files||[],texte=((el("qe-txt")||{}).value||"").trim(),nb=Math.max(1,Math.min(30,parseInt((el("qe-nb")||{}).value)||QE.ia.nb||10)),consignes=((el("qe-cons")||{}).value||"").trim();
   if(el("qe-keep"))QE.ia.garder=el("qe-keep").checked;
-  if(!fid&&!files.length&&!texte){err("Choisissez un PDF, une fiche ou collez un texte.");return}
+  if(!fid&&!files.length&&!texte){err("Choisissez un document, une fiche ou collez un texte.");return}
   QE.ia={...QE.ia,busy:true,err:"",nb,etape:"Lecture du document…"};rerenderKeep();
-  try{const fichiers=[];let txt=texte;
+  const prog=t=>{QE.ia.etape=t;if(route.name==="qcmEd")rerenderKeep()};
+  try{const fichiers=[],docImgs=[],pages=[];let txt=texte,nOcc=0;
     if(fid){const f=dossierItems.find(x=>x.id===fid).f;if(f.type==="texte")txt=(txt?txt+"\n\n":"")+(f.texte||"");
-      else{const parts=await fb.getFicheParts(fid);if(f.type==="pdf")fichiers.push({mime:"application/pdf",base64:parts.map(p=>p.data).join("")});else parts.forEach(p=>fichiers.push({mime:p.mime||"image/jpeg",base64:p.data}))}}
-    for(const f of files){if(f.size>15e6)throw new Error(`« ${f.name} » est trop lourd (15 Mo au plus).`);fichiers.push({mime:f.type||"application/pdf",base64:await fileToB64(f)})}
-    QE.ia.etape="L'IA écrit les questions…";if(route.name==="qcmEd")rerenderKeep();
-    const ia=await import("./ia.js?v=2026.11.28-3");const r=await ia.genererQcm({fichiers,texte:txt,nb,consignes,cle:IAKEY});
-    const add=qNorm({questions:(r.questions||[])}).questions;(r.questions||[]).forEach((x,k)=>{const q=add[k];if(!q)return;QE.cle[q.id]=(x.bonnes||[]).map(Number).filter(n=>n>=0&&n<q.reponses.length);if(x.explication)QE.expl[q.id]=String(x.explication).slice(0,1500)});
-    if(!add.length)throw new Error("Réponse de l'IA illisible.");QE.Q.questions.push(...add);QE.dirty=true;
-    // Le document importé est rangé dans les fiches de l'activité (si la case est cochée)
-    const garder=files.length&&QE.ia.garder!==false;QE.ia={busy:false,err:"",nb,files:garder?[]:files,garder:QE.ia.garder};
-    toast(`${add.length} question${add.length>1?"s":""} ajoutée${add.length>1?"s":""} : vérifiez-les puis enregistrez`);if(route.name==="qcmEd")rerenderKeep();
-    if(garder)qeRangerFiches(files)}
-  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.28-3");m=ia.iaMessage(e)}catch(x){}err(m)}}
+      else{const parts=await fb.getFicheParts(fid);
+        if(f.type==="pdf"){const b64=parts.map(p=>p.data).join(""),bin=atob(b64),u8=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u8[k]=bin.charCodeAt(k);let pg=null;try{pg=await qePagesOf([new File([u8],"fiche.pdf",{type:"application/pdf"})],prog)}catch(e){console.warn(e)}
+          if(pg&&pg.length)pages.push(...pg);else fichiers.push({mime:"application/pdf",base64:b64})}
+        else parts.forEach(p=>pages.push({url:`data:${p.mime||"image/jpeg"};base64,${p.data}`,ia:`data:${p.mime||"image/jpeg"};base64,${p.data}`}))}}
+    // 2026.11.28-4 : Word (.docx) : texte + images extraites telles quelles ; PDF / photos : pages en images (l'IA donne le cadre de chaque schéma)
+    for(const f of files.filter(isDocx)){prog("Lecture du fichier Word…");const r=await docxLire(f);r.images.forEach(im=>docImgs.push({...im,n:im.n+nOcc}));txt=(txt?txt+"\n\n":"")+r.texte.replace(/\[IMAGE (\d+)\]/g,(m,n)=>`[IMAGE ${+n+nOcc}]`);nOcc+=r.nOcc}
+    const autres=files.filter(f=>!isDocx(f));for(const f of autres)if(f.size>15e6)throw new Error(`« ${f.name} » est trop lourd (15 Mo au plus).`);
+    if(autres.length){let pg=null;try{pg=await qePagesOf(autres,prog)}catch(e){console.warn(e)}if(pg&&pg.length)pages.push(...pg);else for(const f of autres)fichiers.push({mime:f.type||"application/pdf",base64:await fileToB64(f)})}
+    // Word + PDF en même temps : les pages partent comme simples documents (les schémas viennent du Word)
+    if(docImgs.length&&pages.length){pages.splice(0).forEach(g=>fichiers.push({mime:"image/jpeg",base64:g.ia.split(",")[1]}))}
+    prog("L'IA écrit les questions…");
+    const ia=await import("./ia.js?v=2026.11.28-4");
+    const r=await ia.genererQcm({fichiers,texte:txt,nb,consignes,cle:IAKEY,images:docImgs.slice(0,160).map(x=>({n:x.n,mime:"image/jpeg",base64:x.thumb.split(",")[1]})),pages:pages.map((g,k)=>({p:k+1,mime:"image/jpeg",base64:g.ia.split(",")[1]}))});
+    prog("Préparation des schémas…");
+    const idOf={},ref=async x=>{if(x==null||x===""||x===false)return"";
+      if(typeof x==="number"||/^\d+$/.test(String(x))){const im=docImgs.find(z=>z.n===+x);if(!im)return"";if(!idOf[im.path])idOf[im.path]=qImgAdd(im.url);return idOf[im.path]}
+      if(typeof x==="object"&&Array.isArray(x.box)&&x.box.length===4){const pg=pages[(parseInt(x.page)||1)-1];if(!pg)return"";const box=qBoxPad(x.box);try{return qImgAdd(await qCropUrl(pg.url,box),{url:pg.url,box})}catch(e){return""}}
+      return""};
+    const raw=r.questions||[],add=qNorm({questions:raw}).questions,parties=(r.parties||[]).map(String).filter(Boolean);let nImg=0;
+    for(let k=0;k<raw.length;k++){const x=raw[k],q=add[k];if(!q)continue;
+      const im=await ref(x.img);if(im){q.img=im;nImg++}
+      if(q.type!=="vf"&&Array.isArray(x.reponses_img)&&x.reponses_img.some(v=>v!=null&&v!=="")){while(q.reponses.length<Math.min(8,x.reponses_img.length))q.reponses.push("");const ri=[];for(let j=0;j<q.reponses.length;j++)ri.push(await ref(x.reponses_img[j]));if(ri.some(Boolean)){q.rimg=ri;nImg+=ri.filter(Boolean).length}}
+      // réponses « A », « B »… seules à côté d'un schéma : inutiles (la lettre est affichée par l'appli)
+      if(q.rimg)q.reponses=q.reponses.map((t,j)=>q.rimg[j]&&/^\s*(\(?[A-H][).]?|schéma [A-H]|[A-H] ?:?)\s*$/i.test(t)?"":t);
+      QE.cle[q.id]=(x.bonnes||[]).map(Number).filter(n=>n>=0&&n<q.reponses.length);if(x.explication)QE.expl[q.id]=String(x.explication).slice(0,1500);q._p=Math.max(1,parseInt(x.partie)||1)}
+    if(!add.length)throw new Error("Réponse de l'IA illisible.");
+    // Plusieurs parties dans le document : la banque de questions est préparée (QCM 1 = partie 1…)
+    const nParts=new Set(add.map(q=>q._p)).size,auto=QE.kind!=="banque"&&!QE.id&&!QE.Q.questions.length&&nParts>=2;
+    if(auto)qeToBanque(parties.length>=nParts?parties:[...Array(Math.max(...add.map(q=>q._p)))].map((_,k)=>"Partie "+(k+1)));
+    add.forEach(q=>{if(QE.kind==="banque"&&nParts>=2)q.nums=[q._p];delete q._p});
+    QE.Q.questions.push(...add);QE.dirty=true;
+    // Le document importé est rangé dans les fiches de l'activité (si la case est cochée ; pas les fichiers Word)
+    const aRanger=QE.ia.garder!==false?files.filter(f=>!isDocx(f)):[];QE.ia={busy:false,err:"",nb,files:aRanger.length||files.every(isDocx)?[]:files,garder:QE.ia.garder};
+    toast(auto?`${add.length} questions en ${nParts} parties : une banque de questions est prête (un QCM par partie). Vérifiez puis enregistrez`:`${add.length} question${add.length>1?"s":""} ajoutée${add.length>1?"s":""}${nImg?` (${nImg} schéma${nImg>1?"s":""})`:""} : vérifiez-les puis enregistrez`);if(route.name==="qcmEd")rerenderKeep();
+    if(aRanger.length)qeRangerFiches(aRanger)}
+  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.28-4");m=ia.iaMessage(e)}catch(x){}err(m)}}
 async function qeRangerFiches(files){const added=[];let ordre=dossierItems.filter(x=>x.t==="fiche").reduce((m,x)=>Math.max(m,(x.f&&x.f.ordre)||0),0);
   try{for(const f of files){const t=f.name.replace(/\.[a-z0-9]+$/i,"").slice(0,80)||"Document";
       const r=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)?await pdfParts(f,()=>{}):{type:"images",parts:await imageParts(f)};
@@ -3799,22 +3946,30 @@ async function qeRangerFiches(files){const added=[];let ordre=dossierItems.filte
     await dosItems([...(dossier.items||[]),...added.map(id=>({t:"fiche",id}))]);toast(`Document rangé dans les fiches de « ${dossier.titre} »`);if(route.name==="qcmEd")rerenderKeep()}
   catch(e){console.warn(e);toast("Le document n'a pas pu être rangé dans les fiches : "+(e&&e.code?authMsg(e):String(e&&e.message||e)))}}
 function qeField(t){const k=t.dataset.qe,i=+t.dataset.i,Q=QE.Q,q=Q.questions[i];let re=false;
-  if(k==="titre")Q.titre=t.value;else if(k==="sur"){const v=parseFloat(String(t.value).replace(",","."));if(v>0)Q.sur=v;re=true}
+  if(k==="titre")Q.titre=t.value;
+  else if(k==="nums"){q.nums=[...new Set(String(t.value).split(/[^0-9]+/).map(Number).filter(n=>n>0&&n<100))].sort((a,b)=>a-b);if(!q.nums.length)delete q.nums}
+  else if(k==="bqt"){const n=t.dataset.n;QE.bq.qcms[n]={...(QE.bq.qcms[n]||{}),titre:t.value.slice(0,80)}}
+  else if(k==="bqm"){const n=t.dataset.n;QE.bq.qcms[n]={...(QE.bq.qcms[n]||{}),mode:t.value==="examen"?"examen":"entrainement"}}
+  else if(k==="sur"){const v=parseFloat(String(t.value).replace(",","."));if(v>0)Q.sur=v;re=true}
   else if(["afl","carnet","garder"].includes(k)){Q[k]=t.value;if(k==="afl")Q.sur=QAFL_DEF[t.value];re=true}
   else if(k==="mode"){Q.mode=t.value==="examen"?"examen":"entrainement";Q.essais=Q.mode==="examen"?1:0;re=true}else if(["partiel","montrer","melange"].includes(k))Q[k]=t.checked;
   else if(k==="expl")QE.expl[q.id]=t.value;
   else if(k==="texte")q.texte=t.value;else if(k==="rep")q.reponses[+t.dataset.k]=t.value;
   else if(k==="points"){const v=parseFloat(String(t.value).replace(",","."));if(v>0)q.points=v}
-  else if(k==="type"){q.type=t.value;if(q.type==="vf")q.reponses=["Vrai","Faux"];else if(q.reponses.join()==="Vrai,Faux")q.reponses=["",""];if(q.type!=="plusieurs")QE.cle[q.id]=(QE.cle[q.id]||[]).slice(0,1);re=true}
+  else if(k==="type"){q.type=t.value;if(q.type==="vf"){q.reponses=["Vrai","Faux"];delete q.rimg}else if(q.reponses.join()==="Vrai,Faux")q.reponses=["",""];if(q.type!=="plusieurs")QE.cle[q.id]=(QE.cle[q.id]||[]).slice(0,1);re=true}
   else if(k==="ok"){const n=+t.dataset.k;if(q.type==="plusieurs"){const s=new Set(QE.cle[q.id]||[]);t.checked?s.add(n):s.delete(n);QE.cle[q.id]=[...s].sort()}else QE.cle[q.id]=[n];re=true}
   QE.dirty=true;if(re&&t.type!=="text"&&t.tagName!=="TEXTAREA")rerenderKeep();else{const b=document.querySelector('[data-act="qeSave"]');if(b){b.disabled=false;b.textContent="Enregistrer"}}}
 function qeClick(a,b){if(!QE)return false;const i=+b.dataset.i,Q=QE.Q;
   if(a==="qeBack"){const go2=()=>openDossierEd(dossier.id);if(QE.dirty)confirmBox("Quitter sans enregistrer ?","Les modifications du QCM seront perdues.","Quitter",()=>{closeModal();go2()},true);else go2();return true}
-  if(a==="qeAddQ"){Q.questions.push({id:qid(),type:"une",texte:"",reponses:["","",""],points:1});QE.dirty=true;rerenderKeep();return true}
+  if(a==="qeAddQ"){Q.questions.push({id:qid(),type:"une",texte:"",reponses:["","",""],points:1});if(QE.kind==="banque"){const ns=qeBNums();if(ns.length===1)Q.questions[Q.questions.length-1].nums=[ns[0]]}QE.dirty=true;rerenderKeep();return true}
   if(a==="qeDelQ"){const q=Q.questions[i];Q.questions.splice(i,1);delete QE.cle[q.id];QE.dirty=true;rerenderKeep();return true}
   if(a==="qeUp"||a==="qeDown"){const j=a==="qeUp"?i-1:i+1;if(j<0||j>=Q.questions.length)return true;[Q.questions[i],Q.questions[j]]=[Q.questions[j],Q.questions[i]];QE.dirty=true;rerenderKeep();return true}
-  if(a==="qeAddR"){Q.questions[i].reponses.push("");QE.dirty=true;rerenderKeep();return true}
-  if(a==="qeDelR"){const q=Q.questions[i],k=+b.dataset.k;q.reponses.splice(k,1);QE.cle[q.id]=(QE.cle[q.id]||[]).filter(x=>x!==k).map(x=>x>k?x-1:x);QE.dirty=true;rerenderKeep();return true}
+  if(a==="qeAddR"){Q.questions[i].reponses.push("");if(Q.questions[i].rimg)Q.questions[i].rimg.push("");QE.dirty=true;rerenderKeep();return true}
+  if(a==="qeImg"){qeImgMenu(i,+b.dataset.k);return true}
+  if(a==="qePick"){qePick();return true}
+  if(a==="qeToBanque"){qeToBanque();rerenderKeep();toast("Écrivez le numéro de QCM à gauche de chaque question, puis enregistrez");return true}
+  if(a==="qeOpenQ"||a==="qeOpenB"){const go2=()=>openQcmEd(b.dataset.id,a==="qeOpenB"?{banque:true}:{});if(QE.dirty)confirmBox("Quitter sans enregistrer ?","Les modifications seront perdues.","Quitter",()=>{closeModal();go2()},true);else go2();return true}
+  if(a==="qeDelR"){const q=Q.questions[i],k=+b.dataset.k;q.reponses.splice(k,1);if(q.rimg){q.rimg.splice(k,1);if(!q.rimg.some(Boolean))delete q.rimg}QE.cle[q.id]=(QE.cle[q.id]||[]).filter(x=>x!==k).map(x=>x>k?x-1:x);QE.dirty=true;rerenderKeep();return true}
   if(a==="qeSave"){qeSave();return true}
   if(a==="qeIa"){if(!QE.ia.busy)qeIa();return true}
   if(a==="qeOuvrir"||a==="qeFermer"){qeOuvrir(b.dataset.c,a==="qeOuvrir");return true}
@@ -3822,16 +3977,155 @@ function qeClick(a,b){if(!QE)return false;const i=+b.dataset.i,Q=QE.Q;
   if(a==="qeZero"){confirmBox("Remettre à zéro ?","Les réponses de cet élève (et son suivi d'examen) seront effacées : il pourra refaire le QCM s'il est ouvert.","Remettre à zéro",async()=>{try{await fb.deleteQcmRep(b.dataset.id).catch(x=>{if(x&&x.code!=="not-found")throw x});await fb.deleteQcmExam(b.dataset.id).catch(()=>{});closeModal();qeLoadRes(b.dataset.c)}catch(x){closeModal();toast(authMsg(x))}},true);return true}
   if(a==="qxOk"){qaAutoriser(b.dataset.id).then(()=>qeLoadRes(b.dataset.c));return true}
   if(a==="qeNotif"){try{Notification.requestPermission().then(()=>rerenderKeep())}catch(e){}return true}
-  if(a==="qeTry"){QV={Q:clone(Q),cle:clone(QE.cle),rep:null,sel:{},prof:true,back:"qcmEd",ord:qcmOrdre(Q,"essai"),fini:false};go("qcm");return true}
+  if(a==="qeTry"){if(QE.kind==="banque")return true;qImgsLoad(qImgIds(Q));QV={Q:clone(Q),cle:clone(QE.cle),rep:null,sel:{},prof:true,back:"qcmEd",ord:qcmOrdre(Q,"essai"),fini:false};go("qcm");return true}
+  if(a==="qeDel"&&QE.kind==="banque"){confirmBox("Supprimer cette banque ?","Les questions de la banque sont supprimées. Les QCM déjà créés à partir d'elle sont gardés.","Supprimer",async()=>{
+      try{await dosItems((dossier.items||[]).filter(y=>y.id!==QE.id));await fb.deleteQcmBanque(QE.id);dossierItems=dossierItems.filter(y=>y.id!==QE.id);closeModal();QE=null;openDossierEd(dossier.id)}catch(x){closeModal();toast(authMsg(x))}},true);return true}
   if(a==="qeDel"){confirmBox("Supprimer ce QCM ?","Les questions, le corrigé et sa place dans la séance d'aujourd'hui sont supprimés. Les réponses déjà données restent en base.","Supprimer",async()=>{
       try{for(const cl of QE.cls)if(qOuvertPour(cl,QE.id)||(cl.seanceJour&&(cl.seanceJour.items||[]).some(x=>x.id===QE.id))){const sj=clone(cl.seanceJour);sj.items=(sj.items||[]).filter(x=>x.id!==QE.id);sj.qcms=(sj.qcms||[]).filter(x=>x!==QE.id);await fb.updateClasse(cl.id,{seanceJour:sj});cl.seanceJour=sj}
         await dosItems((dossier.items||[]).filter(y=>y.id!==QE.id));await fb.deleteQcmCle(QE.id).catch(()=>{});await fb.deleteQcm(QE.id);closeModal();QE=null;openDossierEd(dossier.id)}catch(x){closeModal();toast(authMsg(x))}},true);return true}
   return false}
 
+/* ---------- QCM avec images, banque de questions, examen composé (2026.11.28-4) ---------- */
+// Images : qcmimgs/{id} (JPEG ≈ 600 px, < 80 Ko). Cache QIMG : id → data URL (ou "err").
+const QIMG={},QIMG_P={};
+const qImgId=()=>"im_"+rnd(12,"abcdefghijklmnopqrstuvwxyz0123456789");
+function qImgIds(Q){const s=new Set();((Q&&Q.questions)||[]).forEach(q=>{if(q.img)s.add(q.img);(q.rimg||[]).forEach(x=>{if(x)s.add(x)})});return[...s]}
+async function qImgsLoad(ids){const need=(ids||[]).filter(id=>id&&!QIMG[id]&&!QIMG_P[id]);if(!need.length)return;
+  await Promise.all(need.map(id=>(QIMG_P[id]=fb.getQcmImg(id).then(d=>{QIMG[id]=d&&d.data?`data:${d.mime||"image/jpeg"};base64,${d.data}`:"err"}).catch(e=>{console.warn(e);QIMG[id]="err"}).finally(()=>{delete QIMG_P[id]}))));
+  if(["qcm","qcmEd"].includes(route.name))rerenderKeep()}
+const qImg=(id,alt,cls)=>{const u=QIMG[id];return u&&u!=="err"?`<img class="${cls||""}" src="${u}" alt="${esc(alt||"Schéma")}" draggable="false">`:`<span class="${cls||""} qimg-wait" role="img" aria-label="${u==="err"?"Image introuvable":"Chargement de l'image"}">${u==="err"?"🖼️ ?":"…"}</span>`};
+const loadImg=url=>new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});
+// Réduit une zone d'image à ≈ 600 px de large, fond blanc, JPEG < 80 Ko
+function qImgCompress(src,sx,sy,sw,sh,maxW,maxB){maxW=maxW||600;maxB=maxB||108000;const sc=Math.min(1,maxW/sw),cv=document.createElement("canvas");cv.width=Math.max(1,Math.round(sw*sc));cv.height=Math.max(1,Math.round(sh*sc));
+  const cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(src,sx,sy,sw,sh,0,0,cv.width,cv.height);
+  let q=.86,u;do{u=cv.toDataURL("image/jpeg",q);q-=.1}while(u.length>maxB&&q>.3);
+  if(u.length>maxB){const c2=document.createElement("canvas");c2.width=Math.round(cv.width*.7);c2.height=Math.round(cv.height*.7);const x2=c2.getContext("2d");x2.fillStyle="#fff";x2.fillRect(0,0,c2.width,c2.height);x2.drawImage(cv,0,0,c2.width,c2.height);u=c2.toDataURL("image/jpeg",.6)}return u}
+async function qImgFromFile(f){const url=URL.createObjectURL(f);try{const im=await loadImg(url);return qImgCompress(im,0,0,im.naturalWidth,im.naturalHeight)}finally{URL.revokeObjectURL(url)}}
+// Découpe un cadre [ymin, xmin, ymax, xmax] (0 à 1000) d'une page
+async function qCropUrl(url,box){const im=await loadImg(url),W=im.naturalWidth,H=im.naturalHeight;let[y0,x0,y1,x1]=box.map(Number);
+  y0=Math.max(0,Math.min(1000,y0));y1=Math.max(0,Math.min(1000,y1));x0=Math.max(0,Math.min(1000,x0));x1=Math.max(0,Math.min(1000,x1));if(y1<y0)[y0,y1]=[y1,y0];if(x1<x0)[x0,x1]=[x1,x0];
+  const sx=x0/1000*W,sy=y0/1000*H,sw=Math.max(8,(x1-x0)/1000*W),sh=Math.max(8,(y1-y0)/1000*H);return qImgCompress(im,sx,sy,Math.min(sw,W-sx),Math.min(sh,H-sy))}
+const qBoxPad=b=>{const[y0,x0,y1,x1]=b.map(Number),py=Math.max(8,(y1-y0)*.04),px=Math.max(8,(x1-x0)*.04);return[Math.max(0,y0-py),Math.max(0,x0-px),Math.min(1000,y1+py),Math.min(1000,x1+px)]};
+function qImgAdd(url,src){const id=qImgId();QIMG[id]=url;QE.newImgs.add(id);if(src)QE.src[id]=src;return id}
+function qeSetImg(i,k,id){const q=QE.Q.questions[i];if(!q)return;if(k<0){if(id)q.img=id;else delete q.img}
+  else{q.rimg=q.rimg||q.reponses.map(()=>"");while(q.rimg.length<q.reponses.length)q.rimg.push("");q.rimg[k]=id||"";if(!q.rimg.some(Boolean))delete q.rimg}QE.dirty=true}
+async function qeSaveImgs(){const used=new Set(qImgIds(QE.Q));for(const id of [...QE.newImgs]){if(!used.has(id)){continue}const u=QIMG[id];if(!u||u==="err")continue;
+  await fb.setQcmImg(id,{profId:me.uid,mime:"image/jpeg",data:u.split(",")[1]});QE.newImgs.delete(id)}}
+// Menu d'une image : remplacer, recadrer, retirer
+function qeImgMenu(i,k){const q=QE.Q.questions[i];if(!q)return;const id=k<0?q.img:(q.rimg||[])[k];const lab=k<0?"Image de l'énoncé":"Réponse "+String.fromCharCode(65+k);
+  if(!id){QE.imgT={i,k};const f=$("#qe-imgf");if(f){f.value="";f.click()}return}
+  openModal(`<h3>🖼 ${esc(lab)}</h3><div class="qe-imgprev">${qImg(id,lab)}</div><div class="grid2"><button class="btn" id="qim-rep">Choisir une autre image</button><button class="btn" id="qim-crop">✂️ Recadrer</button></div><div class="grid2"><button class="btn danger" id="qim-del">Retirer l'image</button><button class="btn primary" data-mact="close">Fermer</button></div>`);
+  $("#qim-rep").onclick=()=>{closeModal();QE.imgT={i,k};const f=$("#qe-imgf");if(f){f.value="";f.click()}};
+  $("#qim-del").onclick=()=>{closeModal();qeSetImg(i,k,"");rerenderKeep()};
+  $("#qim-crop").onclick=()=>qeCrop(i,k,id)}
+// Recadrage : 4 curseurs sur la page d'origine (import PDF) ou sur l'image elle-même
+function qeCrop(i,k,id){const src=QE.src[id]||{url:QIMG[id],box:[0,0,1000,1000]};if(!src.url||src.url==="err")return;let box=src.box.slice();
+  const sl=(n,l)=>`<label class="f qcr-s">${l}<input type="range" min="0" max="1000" step="2" value="${Math.round(box[n])}" data-qcr="${n}"></label>`;
+  openModal(`<h3>✂️ Recadrer</h3><p class="hint" style="margin:0">Le cadre bleu montre la partie gardée${QE.src[id]?" (sur la page du document)":""}.</p><div class="qcr-w"><img src="${src.url}" alt="Image à recadrer"><i class="qcr-b"></i></div>
+    <div class="grid2">${sl(0,"Haut")}${sl(2,"Bas")}${sl(1,"Gauche")}${sl(3,"Droite")}</div><div class="grid2"><button class="btn" data-mact="close">Annuler</button><button class="btn primary" id="qcr-ok">Valider</button></div>`);
+  const paint=()=>{const b=$(".qcr-b");if(!b)return;b.style.top=box[0]/10+"%";b.style.left=box[1]/10+"%";b.style.height=Math.max(0,box[2]-box[0])/10+"%";b.style.width=Math.max(0,box[3]-box[1])/10+"%"};paint();
+  $("#sheet").querySelectorAll("[data-qcr]").forEach(r=>r.oninput=()=>{const n=+r.dataset.qcr;box[n]=+r.value;if(n===0&&box[0]>box[2]-20)box[0]=box[2]-20;if(n===2&&box[2]<box[0]+20)box[2]=box[0]+20;if(n===1&&box[1]>box[3]-20)box[1]=box[3]-20;if(n===3&&box[3]<box[1]+20)box[3]=box[1]+20;paint()});
+  $("#qcr-ok").onclick=async()=>{try{const u=await qCropUrl(src.url,box);const nid=qImgAdd(u,{url:src.url,box:box.slice()});qeSetImg(i,k,nid);closeModal();rerenderKeep()}catch(e){toast("Recadrage impossible")}}}
+document.addEventListener("change",async e=>{const t=e.target;if(t.id!=="qe-imgf"||!QE||!QE.imgT)return;const f=t.files&&t.files[0],T=QE.imgT;QE.imgT=null;t.value="";if(!f)return;
+  try{const u=await qImgFromFile(f);qeSetImg(T.i,T.k,qImgAdd(u));rerenderKeep()}catch(x){toast("Image illisible (JPEG ou PNG)")}});
+
+/* Lecture d'un fichier Word (.docx) sans bibliothèque : archive zip (DecompressionStream) puis word/document.xml.
+   Texte dans l'ordre du document avec des marqueurs [IMAGE n] ; tableaux ligne par ligne ; case encadrée ou surlignée en vert → [encadré vert]. */
+async function zipLire(buf){const u8=new Uint8Array(buf),dv=new DataView(buf),td=new TextDecoder();let e=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-70000);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}if(e<0)throw new Error("Fichier Word illisible.");
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={};
+  for(let k=0;k<n;k++){if(dv.getUint32(p,true)!==0x02014b50)break;const meth=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+    files[td.decode(u8.subarray(p+46,p+46+nl))]={meth,csz,off};p+=46+nl+xl+cl}
+  return{names:Object.keys(files),async get(name){const f=files[name];if(!f)return null;const st=f.off+30+dv.getUint16(f.off+26,true)+dv.getUint16(f.off+28,true),data=u8.slice(st,st+f.csz);
+    if(f.meth===0)return data;if(f.meth!==8||typeof DecompressionStream==="undefined")throw new Error("Ce navigateur ne sait pas ouvrir ce fichier Word : enregistrez-le en PDF.");
+    return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer())}}}
+const vertHex=c=>{c=String(c||"").replace("#","");if(!/^[0-9a-f]{6}$/i.test(c))return false;const r=parseInt(c.slice(0,2),16),g=parseInt(c.slice(2,4),16),b=parseInt(c.slice(4,6),16);return g>90&&g>r+40&&g>b+15};
+async function docxLire(file){const z=await zipLire(await file.arrayBuffer()),td=new TextDecoder(),P=new DOMParser(),x=await z.get("word/document.xml");
+  if(!x)throw new Error("Ce fichier n'est pas un document Word (.docx).");
+  const doc=P.parseFromString(td.decode(x),"application/xml"),rx=await z.get("word/_rels/document.xml.rels"),rels={};
+  if(rx)[...P.parseFromString(td.decode(rx),"application/xml").getElementsByTagName("Relationship")].forEach(r=>rels[r.getAttribute("Id")]=r.getAttribute("Target"));
+  const occ=[];// occurrences d'images, dans l'ordre : chemin dans l'archive
+  const ln=el=>el.localName,attr=(el,n)=>{for(const a of el.attributes||[])if(a.localName===n)return a.value;return null};
+  const inFallback=(el,stop)=>{for(let p=el.parentNode;p&&p!==stop;p=p.parentNode)if(p.localName==="Fallback")return true;return false};
+  const para=p=>{let t="";for(const el of p.getElementsByTagName("*")){const n=ln(el);if(n==="t"&&!inFallback(el,p))t+=el.textContent;else if(n==="tab")t+=" ";else if(n==="br"||n==="cr")t+="\n";
+      else if((n==="blip"||n==="imagedata")&&!inFallback(el,p)){const rid=attr(el,"embed")||attr(el,"id");let tg=rels[rid];if(tg){tg=tg.replace(/^\.?\//,"");tg=tg.startsWith("word/")?tg:"word/"+tg;occ.push(tg);t+=` [IMAGE ${occ.length}] `}}}return t};
+  const cellVert=tc=>{const pr=[...tc.children].find(c=>ln(c)==="tcPr");if(!pr)return false;for(const el of pr.getElementsByTagName("*")){if(vertHex(attr(el,"color"))||vertHex(attr(el,"fill")))return true}return false};
+  const out=[];const walk=node=>{for(const el of node.children){const n=ln(el);
+      if(n==="p"){const t=para(el).replace(/[ \t]+/g," ").trim();if(t)out.push(t)}
+      else if(n==="tbl"){for(const tr of [...el.children].filter(c=>ln(c)==="tr")){const cells=[...tr.children].filter(c=>ln(c)==="tc").map(tc=>{const ps=[...tc.getElementsByTagName("*")].filter(c=>ln(c)==="p"&&c.parentNode===tc);return(cellVert(tc)?"[encadré vert] ":"")+ps.map(para).join(" ").replace(/\s+/g," ").trim()});out.push("| "+cells.join(" | ")+" |")}}
+      else if(n!=="sectPr")walk(el)}};
+  const body=[...doc.getElementsByTagName("*")].find(e=>ln(e)==="body");if(body)walk(body);
+  // Images : chaque fichier décodé une fois (les doublons gardent le même fichier) ; EMF / WMF ignorés
+  const uniq={},images=[];for(const path of new Set(occ)){try{const b=await z.get(path);if(!b)continue;const ext=(path.split(".").pop()||"").toLowerCase(),mime={png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",bmp:"image/bmp",webp:"image/webp"}[ext];if(!mime)continue;
+      const url=URL.createObjectURL(new Blob([b],{type:mime}));try{const im=await loadImg(url);uniq[path]={url:qImgCompress(im,0,0,im.naturalWidth,im.naturalHeight),thumb:qImgCompress(im,0,0,im.naturalWidth,im.naturalHeight,260,30000)}}finally{URL.revokeObjectURL(url)}}catch(e){console.warn("image Word",path,e)}}
+  occ.forEach((path,k)=>{const u=uniq[path];if(u)images.push({n:k+1,path,url:u.url,thumb:u.thumb})});
+  return{texte:out.join("\n"),images,nOcc:occ.length}}
+// Pages d'un PDF ou photos → images (pour que l'IA donne le cadre de chaque schéma, et pour les découper)
+async function qePagesOf(files,prog){const pages=[];
+  for(const f of files){if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)){const pdfjs=await import(PDFJS);pdfjs.GlobalWorkerOptions.workerSrc=PDFJS_W;const d=await pdfjs.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+      if(d.numPages+pages.length>20)return null;
+      for(let i=1;i<=d.numPages;i++){if(prog)prog(`Lecture de la page ${i} / ${d.numPages}…`);const pg=await d.getPage(i),v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:Math.min(3,1600/v0.width)}),cv=document.createElement("canvas");cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);const cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:cx,viewport:vp}).promise;
+        pages.push({url:cv.toDataURL("image/jpeg",.88),ia:qImgCompress(cv,0,0,cv.width,cv.height,1100,400000)})}}
+    else if(/^image\//.test(f.type)){const url=URL.createObjectURL(f);try{const im=await loadImg(url),sc=Math.min(1,1800/im.naturalWidth),cv=document.createElement("canvas");cv.width=Math.round(im.naturalWidth*sc);cv.height=Math.round(im.naturalHeight*sc);const cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(im,0,0,cv.width,cv.height);
+        pages.push({url:cv.toDataURL("image/jpeg",.88),ia:qImgCompress(cv,0,0,cv.width,cv.height,1100,400000)})}finally{URL.revokeObjectURL(url)}}}
+  return pages}
+const isDocx=f=>/\.docx$/i.test(f.name||"")||/wordprocessingml/.test(f.type||"");
+
+/* Banque de questions : un QCM par numéro (case « QCM n° » à gauche de chaque question). Questions COPIÉES dans chaque QCM. */
+function qeBNums(){const s=new Set();QE.Q.questions.forEach(q=>(q.nums||[]).forEach(n=>s.add(n)));Object.keys(QE.bq.qcms||{}).forEach(n=>{if(QE.bq.qcms[n].id)s.add(+n)});return[...s].sort((a,b)=>a-b)}
+function vQeBanqueCard(){const Q=QE.Q,ns=qeBNums(),sans=Q.questions.filter(q=>!(q.nums||[]).length).length;
+  return`<section class="card stack" style="gap:10px"><h3>📚 QCM créés à partir de cette banque</h3>
+    <p class="hint" style="margin:0">Dans la petite case « QCM n° » à gauche de chaque question, écrivez le numéro du QCM qui la reprend (ex. <b>1</b> ; plusieurs : <b>1,3</b> ; vide = question gardée en réserve). « Enregistrer » crée ou met à jour un QCM par numéro, rangé dans l'activité ; ses réglages (entraînement / examen, AFL, publication) se font ensuite dans le QCM lui-même.</p>
+    <label class="f">Nom de la banque<input data-qe="titre" value="${esc(Q.titre)}" maxlength="80"></label>
+    ${ns.length?`<div class="qe-bqs">${ns.map(n=>{const m=QE.bq.qcms[n]||{},nb=Q.questions.filter(q=>(q.nums||[]).includes(n)).length;return`<div class="qe-bq"><span class="qe-bqn">${n}</span><div class="stack" style="gap:4px;flex:1;min-width:0">
+      <input data-qe="bqt" data-n="${n}" value="${esc(m.titre||`QCM ${n} · ${Q.titre.replace(/^Banque · /,"")}`)}" maxlength="80" aria-label="Titre du QCM ${n}">
+      <span class="hint">${nb} question${nb>1?"s":""}${m.id?(nb?" · QCM déjà créé : mis à jour à l'enregistrement":" · plus aucune question : ce QCM n'est pas modifié"):" · sera créé à l'enregistrement"}</span></div>
+      ${m.id?`<button class="btn small" data-act="qeOpenQ" data-id="${m.id}">Ouvrir →</button>`:`<select data-qe="bqm" data-n="${n}" aria-label="Mode du QCM ${n}"><option value="entrainement" ${m.mode!=="examen"?"selected":""}>🏋️ Entraînement</option><option value="examen" ${m.mode==="examen"?"selected":""}>📝 Examen</option></select>`}</div>`}).join("")}</div>`:`<p class="hint" style="margin:0">Aucun numéro pour l'instant.</p>`}
+    ${sans&&Q.questions.length?`<p class="hint" style="margin:0">${sans} question${sans>1?"s":""} sans numéro (en réserve).</p>`:""}</section>`}
+async function qeSaveBanque(){const Q=QE.Q,bad=Q.questions.findIndex(q=>!q.texte.trim()||!(QE.cle[q.id]||[]).length);
+  if(!Q.questions.length){toast("Ajoutez au moins une question");return false}if(bad>=0){toast(`Question ${bad+1} : énoncé ou bonne réponse manquant`);return false}
+  const id=QE.id||"bq_"+rnd(10,"abcdefghijklmnopqrstuvwxyz0123456789"),cle={},expl={};Q.questions.forEach(q=>{cle[q.id]=(QE.cle[q.id]||[]).filter(k=>k<q.reponses.length);const e=String(QE.expl[q.id]||"").trim();if(e)expl[q.id]=e.slice(0,1500)});
+  toast("Enregistrement de la banque et de ses QCM…");
+  try{await qeSaveImgs();const B=QE.bq,qs=clone(Q.questions),car=((dossier.items||[]).find(x=>x.t==="carnet")||{}).id||"",nouveaux=[];let nC=0,nM=0;
+    for(const n of qeBNums()){const sel=qs.filter(q=>(q.nums||[]).includes(n)).map(q=>{const c=clone(q);delete c.nums;return c});const m=B.qcms[n]=B.qcms[n]||{};
+      if(!m.titre)m.titre=`QCM ${n} · ${Q.titre.replace(/^Banque · /,"")}`;if(!sel.length)continue;
+      const q0=m.id?await fb.getQcm(m.id).catch(()=>null):null,qid2=q0?m.id:"qcm_"+rnd(8,"abcdefghijklmnopqrstuvwxyz0123456789");
+      const base=q0?qNorm(q0):qNorm({titre:m.titre,mode:m.mode==="examen"?"examen":"entrainement",carnet:car}),Qn=qNorm({...base,titre:m.titre,questions:sel,banque:id,bnum:n});
+      const c2={},e2={};sel.forEach(q=>{c2[q.id]=cle[q.id]||[];if(expl[q.id])e2[q.id]=expl[q.id]});
+      await fb.setQcm(qid2,{profId:me.uid,dossierId:dossier.id,...clone(Qn)});await fb.setQcmCle(qid2,{profId:me.uid,cle:c2,expl:e2});
+      const it=dossierItems.find(x=>x.id===qid2);if(it){it.titre=Qn.titre;it.q=Qn;nM++}else{m.id=qid2;nouveaux.push({t:"qcm",id:qid2});dossierItems.push({t:"qcm",id:qid2,titre:Qn.titre,q:Qn,pub:true});nC++}}
+    await fb.setQcmBanque(id,{profId:me.uid,dossierId:dossier.id,titre:Q.titre,questions:qs,cle,expl,qcms:B.qcms});
+    if(!QE.id){QE.id=id;nouveaux.unshift({t:"banque",id});dossierItems.push({t:"banque",id,titre:Q.titre,b:{titre:Q.titre,questions:qs}})}else{const it=dossierItems.find(x=>x.id===id);if(it){it.titre=Q.titre;it.b={titre:Q.titre,questions:qs}}}
+    if(nouveaux.length)await dosItems([...(dossier.items||[]),...nouveaux]);
+    QE.dirty=false;toast(`Banque enregistrée${nC?` · ${nC} QCM créé${nC>1?"s":""}`:""}${nM?` · ${nM} QCM mis à jour`:""}`);rerenderKeep();return true}
+  catch(e){console.error(e);toast(authMsg(e));return false}}
+// Passer un QCM neuf en banque de questions (numéros pré-remplis par partie du document)
+function qeToBanque(parties){QE.kind="banque";QE.bq=QE.bq||{qcms:{}};QE.Q.titre=QE.Q.titre.replace(/^(QCM|Examen) · /,"Banque · ");if(!/^Banque · /.test(QE.Q.titre))QE.Q.titre="Banque · "+QE.Q.titre;
+  (parties||[]).forEach((t,k)=>{const n=k+1;QE.bq.qcms[n]=QE.bq.qcms[n]||{titre:`QCM ${n} · ${String(t||"Partie "+n).slice(0,60)}`,mode:"entrainement"}});QE.dirty=true}
+
+/* Reprendre des questions d'autres QCM (examen composé) : questions COPIÉES (nouvel identifiant, corrigé et explication repris) */
+let QPK=null;
+async function qePick(){toast("Chargement des QCM de l'activité…");
+  try{const srcs=dossierItems.filter(x=>(x.t==="qcm"||x.t==="banque")&&x.id!==QE.id);
+    const data=await Promise.all(srcs.map(async x=>{try{if(x.t==="banque"){const B=await fb.getQcmBanque(x.id);return B&&{titre:"📚 "+(B.titre||"Banque"),qs:qNorm({questions:B.questions}).questions,cle:B.cle||{},expl:B.expl||{}}}
+      const[q,c]=await Promise.all([fb.getQcm(x.id),fb.getQcmCle(x.id).catch(()=>null)]);if(!q)return null;const N=qNorm(q);return{titre:(N.mode==="examen"?"📝 ":"🏋️ ")+N.titre,qs:N.questions,cle:(c&&c.cle)||{},expl:(c&&c.expl)||{}}}catch(e){console.warn(e);return null}}));
+    QPK=data.filter(x=>x&&x.qs.length);if(!QPK.length){toast("Pas d'autre QCM avec des questions dans cette activité");return}
+    await qImgsLoad(QPK.flatMap(s=>qImgIds({questions:s.qs})));
+    openModal(`<h3>➕ Reprendre des questions</h3><p class="hint" style="margin:0">Cochez les questions à ajouter${QE.Q.mode==="examen"?" à l'examen":""}. Elles sont copiées avec leur corrigé et leur explication : modifier ce QCM ne change pas les autres.</p>
+      <div class="qpk">${QPK.map((S,si)=>`<details ${QPK.length<4?"open":""}><summary><label class="qpk-all"><input type="checkbox" data-qpkall="${si}"> <b>${esc(S.titre)}</b></label><span class="hint"> · ${S.qs.length} question${S.qs.length>1?"s":""}</span></summary>
+        ${S.qs.map((q,qi)=>`<label class="qpk-q"><input type="checkbox" class="qpk-c" value="${si}:${qi}" data-s="${si}"><span>${esc(q.texte||"(sans énoncé)")}${q.img||q.rimg?` <span class="qpk-im">🖼</span>`:""}</span></label>`).join("")}</details>`).join("")}</div>
+      <div class="grid2"><button class="btn" data-mact="close">Annuler</button><button class="btn primary" id="qpk-ok">Ajouter les questions cochées</button></div>`);
+    $("#qpk-ok").onclick=()=>{const ch=[...document.querySelectorAll(".qpk-c:checked")].map(x=>x.value.split(":").map(Number));if(!ch.length){toast("Cochez au moins une question");return}
+      const dej=new Set(QE.Q.questions.map(q=>q.texte.trim()));let n=0,dbl=0;
+      ch.forEach(([si,qi])=>{const S=QPK[si],q=S.qs[qi];if(dej.has(q.texte.trim())){dbl++;return}const c=clone(q);delete c.nums;c.id=qid();QE.cle[c.id]=(S.cle[q.id]||[]).slice();if(S.expl[q.id])QE.expl[c.id]=S.expl[q.id];if(QE.kind==="banque"&&q.nums)c.nums=[];QE.Q.questions.push(c);dej.add(q.texte.trim());n++});
+      QE.dirty=true;closeModal();rerenderKeep();toast(`${n} question${n>1?"s":""} ajoutée${n>1?"s":""}${dbl?` (${dbl} déjà présente${dbl>1?"s":""})`:""}`)}}
+  catch(e){console.error(e);toast(authMsg(e))}}
+document.addEventListener("change",e=>{const t=e.target;if(!t.dataset||t.dataset.qpkall===undefined)return;document.querySelectorAll(`.qpk-c[data-s="${t.dataset.qpkall}"]`).forEach(c=>c.checked=t.checked)});
+
 /* ---------- Élève : passer le QCM ---------- */
 let QV=null;
-async function openQcmEleve(id,back){RETRY=()=>openQcmEleve(id,back);go("loading",{msg:"Ouverture du QCM…"});
-  try{const Q0=await fb.getQcm(id);if(!Q0)throw{code:"not-found"};const Q=qNorm(Q0);
+async function openQcmEleve(id,back,opt){RETRY=()=>openQcmEleve(id,back);go("loading",{msg:"Ouverture du QCM…"});
+  try{const Q0=await fb.getQcm(id);if(!Q0)throw{code:"not-found"};const Q=qNorm(Q0);qImgsLoad(qImgIds(Q));
     if(VUE){let c={};try{c=(await fb.getQcmCle(id))||{}}catch(e){}QV={id,Q,cle:c.cle||{},expl:c.expl||{},rep:null,sel:{},prof:true,back:back||"dossier",ord:qcmOrdre(Q,me.uid),fini:false};go("qcm");return}
     const rid=id+"__"+me.uid,EX=Q.mode==="examen";
     const[rep,cl,xs]=await Promise.all([fb.getQcmRep(rid).catch(()=>null),fb.getClasse(me.classeId).catch(()=>eleveClasse),EX?fb.getQcmExam(rid).catch(()=>null):null]);if(cl)eleveClasse=cl;
@@ -3842,7 +4136,9 @@ async function openQcmEleve(id,back){RETRY=()=>openQcmEleve(id,back);go("loading
       if(xs.etat==="autorise")await qxReprendre();
       else if(xs.etat==="en cours"&&!(QX&&QX.rid===rid&&QX.actif)){qxEcoute(rid);await qxSortie("a fermé puis rouvert le QCM",true)}
       else qxEcoute(rid)}
-    go("qcm")}
+    go("qcm");
+    // 2026.11.28-4 : lancé depuis le message plein écran « Examen » d'En classe : on commence tout de suite
+    if(opt&&opt.start&&EX&&!rep&&!QV.xs&&qOuvertPour(eleveClasse,id))qxDemarrer()}
   catch(e){console.error(e);go("error",{msg:authMsg(e)})}}
 function vQcm(){const{Q,rep}=QV,EX=Q.mode==="examen",ouvert=QV.prof||qOuvertPour(eleveClasse,QV.id),rest=QV.prof?Infinity:qEssaisRest(Q,rep);
   const fini=QV.fini,der=fini?(QV.prof?QV.sel:rep.reponses):QV.sel,can=fini&&!QV.prof&&ouvert&&rest>0,dernier=fini&&!can;
@@ -3850,8 +4146,10 @@ function vQcm(){const{Q,rep}=QV,EX=Q.mode==="examen",ouvert=QV.prof||qOuvertPour
   const n=fini&&QV.cle?(QV.prof?qcmNote(Q,QV.cle,QV.sel):qcmRetenue(Q,QV.cle,rep)):null,nDer=fini&&QV.cle?qcmNote(Q,QV.cle,der):null;
   const qs=QV.ord.map(({q,ord},i)=>{const s=(der[q.id]||[]).map(Number),bon=(QV.cle&&QV.cle[q.id])||[],pts=marks?qScore(Q,QV.cle,q,s):0,ok=marks&&pts>=q.points,ex=corr&&QV.expl&&QV.expl[q.id];
     return`<section class="card stack qv-q${marks?(ok?" ok":pts>0?" mid":" ko"):""}" style="gap:8px"><div class="row" style="gap:6px;flex-wrap:nowrap"><b style="flex:1">${i+1}. ${esc(q.texte)}</b>${marks?`<span class="qv-m">${ok?"✓":pts>0?"½":"✗"}</span>`:""}<span class="hint">${fmtN(q.points)} pt${q.points>1?"s":""}</span></div>
+      ${q.img?`<div class="qv-sti">${qImg(q.img,"Schéma de la question "+(i+1))}</div>`:""}
       ${q.type==="plusieurs"&&!fini?`<span class="hint">Plusieurs réponses possibles</span>`:""}
-      <div class="qv-reps">${ord.map(k=>{const on=s.includes(k),good=corr&&bon.includes(k);return`<label class="qv-r${on?" on":""}${good?" good":""}${corr&&on&&!bon.includes(k)?" bad":""}"><input type="${q.type==="plusieurs"?"checkbox":"radio"}" name="qv-${q.id}" data-qv="${q.id}" data-k="${k}" ${on?"checked":""} ${fini?"disabled":""}><span>${esc(q.reponses[k])}</span>${good?"<em>✓</em>":""}</label>`}).join("")}</div>
+      ${q.rimg?`<div class="qv-reps qv-grid">${ord.map((k,j)=>{const on=s.includes(k),good=corr&&bon.includes(k),L=String.fromCharCode(65+j);return`<label class="qv-ri${on?" on":""}${good?" good":""}${corr&&on&&!bon.includes(k)?" bad":""}"><input type="${q.type==="plusieurs"?"checkbox":"radio"}" name="qv-${q.id}" data-qv="${q.id}" data-k="${k}" ${on?"checked":""} ${fini?"disabled":""} aria-label="Réponse ${L}${q.reponses[k]?" : "+esc(q.reponses[k]):""}"><span class="qv-rl">${L}</span>${q.rimg[k]?qImg(q.rimg[k],"Réponse "+L):""}${q.reponses[k]?`<span class="qv-rt">${esc(q.reponses[k])}</span>`:""}${good?"<em>✓</em>":""}</label>`}).join("")}</div>`
+      :`<div class="qv-reps">${ord.map(k=>{const on=s.includes(k),good=corr&&bon.includes(k);return`<label class="qv-r${on?" on":""}${good?" good":""}${corr&&on&&!bon.includes(k)?" bad":""}"><input type="${q.type==="plusieurs"?"checkbox":"radio"}" name="qv-${q.id}" data-qv="${q.id}" data-k="${k}" ${on?"checked":""} ${fini?"disabled":""}><span>${esc(q.reponses[k])}</span>${good?"<em>✓</em>":""}</label>`}).join("")}</div>`}
       ${ex?`<p class="qv-ex">💡 ${esc(ex)}</p>`:""}</section>`}).join("");
   const nb=Object.keys(QV.sel).filter(k=>(QV.sel[k]||[]).length).length;
   const top=`<div class="row"><button class="btn ghost small" data-act="qvBack">← Retour</button><span class="spacer"></span><span class="hint">📝 ${Q.questions.length} question${Q.questions.length>1?"s":""} · noté sur ${fmtN(Q.sur)}</span></div>
@@ -3952,6 +4250,8 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 document.addEventListener("change",e=>{const t=e.target;
   if(t.id==="qe-file"&&QE){QE.ia.files=[...(t.files||[])];QE.ia.garder=true;rerenderKeep();return}
   if(t.id==="dos-qcm-pdf"){const fs=[...(t.files||[])];t.value="";if(fs.length)openQcmEd(null,{files:fs});return}
+  if(t.id==="dos-bq-file"){const fs=[...(t.files||[])];t.value="";if(fs.length)openQcmEd(null,{files:fs,banque:true});return}
+  if(t.dataset&&t.dataset.qe==="nums"&&QE&&route.name==="qcmEd"){qeField(t);rerenderKeep();return}
   if(t.dataset&&t.dataset.qe&&QE&&route.name==="qcmEd")qeField(t);else if(t.dataset&&t.dataset.qv&&route.name==="qcm")qvField(t)});
 document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.qe&&QE&&route.name==="qcmEd"&&(t.tagName==="TEXTAREA"||t.type==="text"||!t.type)&&t.tagName!=="SELECT")qeField(t)});
 

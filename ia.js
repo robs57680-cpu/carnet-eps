@@ -242,17 +242,30 @@ Réponds uniquement en JSON : {"tableaux":[{"nom":"titre du tableau ou de la pag
 }
 
 /** Crée des questions de QCM à partir d'une fiche (images, PDF) et/ou d'un texte. */
-export async function genererQcm({ fichiers, texte, nb, consignes, cle }) {
-  const parts = [{ text: `Tu es professeur d'EPS (collège et lycée, France). À partir du document fourni, écris ${nb || 10} questions de QCM claires pour des élèves, portant sur les connaissances utiles du document (règles, sécurité, technique, principes d'entraînement, vocabulaire…).
-- Types : "une" (une seule bonne réponse, 3 ou 4 réponses), "plusieurs" (2 bonnes réponses ou plus parmi 4 à 6), "vf" (vrai / faux : réponses exactement ["Vrai","Faux"]).
+export async function genererQcm({ fichiers, texte, nb, consignes, cle, images, pages }) {
+  /* 2026.11.28-4 : schémas en réponse (ou dans l'énoncé).
+     images : images d'un fichier Word, numérotées dans l'ordre du document (marqueurs [IMAGE n] dans le texte).
+     pages : pages d'un PDF / photos rendues en images (PAGE p) : l'IA donne le cadre de chaque schéma. */
+  const avecImg = (images && images.length) || (pages && pages.length);
+  const refImg = images && images.length
+    ? `un NUMÉRO d'image n (marqueur [IMAGE n] du texte, image « IMAGE n » jointe)`
+    : `{"page": numéro de la PAGE (à partir de 1), "box": [ymin, xmin, ymax, xmax]} : cadre serré autour du schéma seul, coordonnées de 0 à 1000 sur la page (0,0 = coin haut gauche), sans la lettre A/B/C/D ni la légende`;
+  const parts = [{ text: `Tu es professeur d'EPS (collège et lycée, France). À partir du document fourni, écris des questions de QCM claires pour des élèves.
+- SI LE DOCUMENT EST DÉJÀ UN QCM (questions numérotées avec leurs réponses proposées) : reprends TOUTES ses questions, dans le même ordre, avec le même énoncé et les mêmes réponses, sans en inventer ni en supprimer (ignore la consigne de nombre). Sinon : écris ${nb || 10} questions portant sur les connaissances utiles du document (règles, sécurité, technique, principes d'entraînement, vocabulaire…).
+- Types : "une" (une seule bonne réponse), "plusieurs" (2 bonnes réponses ou plus), "vf" (vrai / faux : réponses exactement ["Vrai","Faux"]).
 - Réponses courtes, plausibles, sans « toutes les réponses ». Ne rien inventer qui contredise le document.
-- "bonnes" = indices (à partir de 0) des bonnes réponses dans "reponses".
+- "bonnes" = indices (à partir de 0) des bonnes réponses dans "reponses". Si le document contient un corrigé (réponses cochées, ✔, bonne réponse en gras, encadrée en vert, liste « Corrigé : 1 B, 2 A… »), utilise-le pour "bonnes" et pour "explication".
 - "explication" = 1 à 3 phrases simples, adressées à l'élève, qui expliquent pourquoi la bonne réponse est juste (en s'appuyant sur le document) et, si utile, pourquoi le piège principal est faux.
+- "partie" = numéro (à partir de 1) de la partie du document où se trouve la question (titres « Partie 1 », « I. », « A – Règles officielles »…) ; 1 s'il n'y a pas de parties. "parties" = les titres de ces parties, dans l'ordre.
 - Aucune donnée personnelle, aucun nom d'élève.
+${avecImg ? `- SCHÉMAS : quand les réponses proposées sont des schémas / images (ex. 4 terrains A B C D), mets dans "reponses_img" une entrée par réponse, dans le même ordre que "reponses" : ${refImg} ; et dans "reponses" le texte écrit à côté du schéma (souvent rien : "") — jamais la lettre seule. Quand l'énoncé contient un schéma, mets-le dans "img" (même format). Sinon "img": null et pas de "reponses_img".
+- Prends les schémas du SUJET, jamais ceux du corrigé (le corrigé montre souvent la bonne réponse cochée, encadrée en vert ou marquée ✔ : ces images-là ne doivent pas aller aux élèves) ; le corrigé sert seulement à trouver "bonnes".` : ""}
 ${consignes ? "CONSIGNES DU PROFESSEUR : " + consignes : ""}
-Réponds uniquement en JSON : {"questions":[{"type":"une|plusieurs|vf","texte":"énoncé","reponses":["…","…"],"bonnes":[0],"points":1,"explication":"…"}]}` }];
+Réponds uniquement en JSON : {"parties":["titre"],"questions":[{"partie":1,"type":"une|plusieurs|vf","texte":"énoncé","img":null,"reponses":["…","…"],${avecImg ? `"reponses_img":[…],` : ""}"bonnes":[0],"points":1,"explication":"…"}]}` }];
   for (const f of fichiers || []) { parts.push({ text: "DOCUMENT :" }); parts.push({ inlineData: { mimeType: f.mime, data: f.base64 } }); }
+  for (const g of pages || []) { parts.push({ text: `PAGE ${g.p} :` }); parts.push({ inlineData: { mimeType: g.mime, data: g.base64 } }); }
   if (texte) parts.push({ text: "DOCUMENT (texte) :\n" + texte });
+  for (const g of images || []) { parts.push({ text: `IMAGE ${g.n} :` }); parts.push({ inlineData: { mimeType: g.mime, data: g.base64 } }); }
   return call(parts, cle);
 }
 
