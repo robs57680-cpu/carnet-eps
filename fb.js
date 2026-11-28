@@ -39,17 +39,42 @@ export function relancerReseau() {
   })().finally(() => setTimeout(() => (relanceEnCours = null), 1500));
   return relanceEnCours;
 }
-async function lire(enLigne, cache, vide) {
-  try { return await delai(enLigne(), 6000); }
-  catch (e) {
-    if (e.code !== "lent") throw e;
-    relancerReseau();
-    try { const c = await delai(cache(), 2500); if (!vide(c)) return c; } catch (e2) {}
-    try { return await delai(enLigne(), 9000); }
-    catch (e3) { throw e3.code === "lent" ? Object.assign(new Error("Connexion trop lente"), { code: "lent" }) : e3; }
-  }
+/* 2026.11.28-9 : changements de page rapides.
+   Le serveur a RAPIDE ms pour répondre ; au-delà, on affiche tout de suite la copie locale (si elle existe)
+   et la lecture serveur continue en arrière-plan : si elle apporte du nouveau, onFrais() prévient app.js
+   qui rafraîchit la page en silence. Sans copie locale : on attend le serveur, relance au bout de 4 s. */
+const RAPIDE = 900;
+let fraisCb = null, fraisT = null;
+export function onFrais(cb) { fraisCb = cb; }
+const empreinte = x => { try {
+  if (!x) return "";
+  if (x.docs) return JSON.stringify(x.docs.map(d => [d.id, d.data()]));
+  return JSON.stringify([x.id, x.exists() ? x.data() : null]);
+} catch (e) { return String(Math.random()); } };
+function enFond(p, servi) {
+  const t = setTimeout(() => relancerReseau(), 5000);
+  p.then(r => { clearTimeout(t);
+    if (empreinte(r) !== empreinte(servi) && fraisCb) { clearTimeout(fraisT); fraisT = setTimeout(() => { try { fraisCb(); } catch (e) {} }, 250); }
+  }, () => clearTimeout(t));
 }
-const getDoc = r => lire(() => _getDoc(r), () => getDocFromCache(r), d => !d || !d.exists());
+async function lire(enLigne, cache, vide) {
+  const p = enLigne(); p.catch(() => {});
+  try { return await delai(p, RAPIDE); }
+  catch (e) { if (e.code !== "lent") throw e; }
+  try { const c = await delai(cache(), 1500); if (!vide(c)) { enFond(p, c); return c; } } catch (e2) {}
+  try { return await delai(p, 4000); }
+  catch (e) { if (e.code !== "lent") throw e; }
+  relancerReseau();
+  try { return await delai(enLigne(), 9000); }
+  catch (e3) { throw e3.code === "lent" ? Object.assign(new Error("Connexion trop lente"), { code: "lent" }) : e3; }
+}
+// Une même fiche demandée deux fois en même temps : une seule lecture.
+const enVol = new Map();
+const getDoc = r => {
+  const k = r.path; if (enVol.has(k)) return enVol.get(k);
+  const p = lire(() => _getDoc(r), () => getDocFromCache(r), d => !d || !d.exists()).finally(() => enVol.delete(k));
+  enVol.set(k, p); return p;
+};
 const getDocs = q => lire(() => _getDocs(q), () => getDocsFromCache(q), s => !s || s.empty);
 if (typeof window !== "undefined" && !globalThis.__carnetRelance) {
   globalThis.__carnetRelance = true;
