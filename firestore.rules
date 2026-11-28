@@ -321,8 +321,16 @@ service cloud.firestore {
     }
     // Réponses : id = qcmId__uid. Créées puis mises à jour (nouvel essai) par l'élève, seulement si le QCM est ouvert
     // dans la séance d'aujourd'hui de sa classe et qu'il lui reste des essais.
+    // 2026.11.28-2 : ouvert = dans la séance d'aujourd'hui (examen) ou publié en continu pour la classe (entraînement, classes.qcmsPub)
     function qcmOuvert(qid) {
-      return qid in get(/databases/$(database)/documents/classes/$(me().classeId)).data.get('seanceJour', {}).get('qcms', []);
+      let cl = get(/databases/$(database)/documents/classes/$(me().classeId)).data;
+      return qid in cl.get('seanceJour', {}).get('qcms', []) || qid in cl.get('qcmsPub', []);
+    }
+    // Mode examen : la réponse n'est acceptée que si l'examen surveillé de l'élève est « en cours » (pas bloqué)
+    function qcmExamOk(qid, rid) {
+      return get(/databases/$(database)/documents/qcms/$(qid)).data.get('mode', '') != 'examen'
+        || (exists(/databases/$(database)/documents/qcmexam/$(rid))
+          && get(/databases/$(database)/documents/qcmexam/$(rid)).data.etat == 'en cours');
     }
     function qcmEssaisMax(qid) { return get(/databases/$(database)/documents/qcms/$(qid)).data.get('essais', 1); }
     match /qcmrep/{rid} {
@@ -334,7 +342,8 @@ service cloud.firestore {
         && request.resource.data.profId == me().profId
         && request.resource.data.classeId == me().classeId
         && request.resource.data.essais == 1
-        && qcmOuvert(request.resource.data.qcmId);
+        && qcmOuvert(request.resource.data.qcmId)
+        && qcmExamOk(request.resource.data.qcmId, rid);
       allow update: if isEleve()
         && resource.data.eleveUid == request.auth.uid
         && request.resource.data.eleveUid == request.auth.uid
@@ -344,6 +353,31 @@ service cloud.firestore {
         && request.resource.data.essais == resource.data.get('essais', 1) + 1
         && (qcmEssaisMax(resource.data.qcmId) == 0 || request.resource.data.essais <= qcmEssaisMax(resource.data.qcmId))
         && qcmOuvert(resource.data.qcmId);
+      allow delete: if isProf() && resource.data.profId == request.auth.uid;
+    }
+    // Examen surveillé (2026.11.28-2) : id = qcmId__uid. L'élève le crée en commençant, passe « bloque » quand il quitte la page ;
+    // seul le prof peut le débloquer (« autorise ») ; l'élève repasse alors « en cours », puis « termine » une fois sa réponse envoyée.
+    match /qcmexam/{rid} {
+      allow read: if signedIn() && (rid.matches('.*__' + request.auth.uid)
+        || resource.data.profId == request.auth.uid);
+      allow create: if isEleve()
+        && rid == request.resource.data.qcmId + '__' + request.auth.uid
+        && request.resource.data.eleveUid == request.auth.uid
+        && request.resource.data.profId == me().profId
+        && request.resource.data.classeId == me().classeId
+        && request.resource.data.etat == 'en cours'
+        && qcmOuvert(request.resource.data.qcmId)
+        && !exists(/databases/$(database)/documents/qcmrep/$(rid));
+      allow update: if (isEleve()
+          && resource.data.eleveUid == request.auth.uid
+          && request.resource.data.eleveUid == resource.data.eleveUid
+          && request.resource.data.qcmId == resource.data.qcmId
+          && request.resource.data.profId == resource.data.profId
+          && request.resource.data.classeId == resource.data.classeId
+          && (request.resource.data.etat == 'bloque'
+            || (request.resource.data.etat == 'en cours' && resource.data.etat in ['en cours', 'autorise'])
+            || (request.resource.data.etat == 'termine' && exists(/databases/$(database)/documents/qcmrep/$(rid)))))
+        || (isProf() && resource.data.profId == request.auth.uid && request.resource.data.profId == request.auth.uid);
       allow delete: if isProf() && resource.data.profId == request.auth.uid;
     }
     // Notes retenues par le prof (tableau des carnets).

@@ -607,7 +607,7 @@ body.shell{background:#080b13}
 .bnav button[aria-current="true"]::after{content:"";position:absolute;bottom:0;left:32%;right:32%;height:2px;border-radius:2px;background:#22d3ee}
 
 /* ---------- Espace élève v15 : En classe, activité, Vue élève, Progrès (maquettes) ---------- */
-body.shell::before{content:"";position:fixed;left:0;right:0;bottom:0;height:min(48vh,420px);background:url(bg-deco.jpg?v=2026.11.28-1) center bottom/cover no-repeat;pointer-events:none;z-index:0;opacity:.95}
+body.shell::before{content:"";position:fixed;left:0;right:0;bottom:0;height:min(48vh,420px);background:url(bg-deco.jpg?v=2026.11.28-2) center bottom/cover no-repeat;pointer-events:none;z-index:0;opacity:.95}
 body.shell main{position:relative;z-index:1}
 .bnav{z-index:12}
 .bnav.four{grid-template-columns:repeat(4,1fr)}
@@ -1086,6 +1086,40 @@ div.hn2-go{background:none;padding:0}
 .fm-mlist>div{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}
 .fm-mlist>div>span:last-of-type{text-align:right}
 .fm-mlist>div small{grid-column:1/-1;text-align:center}
+/* 2026.11.28-2 : QCM entraînement / examen surveillé, import PDF, explications */
+.qe-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:560px){.qe-modes{grid-template-columns:1fr}}
+.qe-mode{display:flex;flex-direction:column;gap:4px;border:1.5px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;background:var(--paper)}
+.qe-mode input{position:absolute;opacity:0;pointer-events:none}
+.qe-mode b{font-size:1.02rem}.qe-mode span{font-size:.86rem;color:var(--muted,#666);line-height:1.35}
+.qe-mode.on,.qe-mode:has(input:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--paper))}
+.qe-mode:has(input:focus-visible){outline:2px solid var(--accent)}
+.qe-pdf{display:flex;align-items:center;gap:10px;flex-wrap:wrap;cursor:pointer}
+.qe-ia{border:2px solid var(--accent)}
+.qe-expl{font-size:.9rem;background:#fffbea}
+.qv-ex{margin:2px 0 0;padding:8px 10px;border-radius:10px;background:#eef6ff;border-left:4px solid #3b82f6;font-size:.92rem;line-height:1.4;color:#1e293b}
+.qv-exam{border:2px solid #f59e0b;background:#fffbeb;color:#1f2937}.qv-exam p{margin:6px 0 0;line-height:1.45}.qv-exam h3{margin:0}
+.qv-live{border:2px solid #dc2626;background:#fef2f2;color:#7f1d1d}
+.qv-bloc{border:2px solid #dc2626;background:#fef2f2;color:#7f1d1d;text-align:center;padding:22px 16px}
+.qv-bloc h3{margin:4px 0 8px;font-size:1.3rem}.qv-bloc p{margin:6px 0;line-height:1.45}
+.qv-bloc-ic{font-size:2.6rem;animation:qvpulse 1.4s ease-in-out infinite}
+@keyframes qvpulse{50%{transform:scale(1.15)}}
+#qalerte{position:fixed;z-index:9999;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));width:min(560px,calc(100vw - 20px));background:#fff;color:#1f2937;border:3px solid #dc2626;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.35);padding:10px 12px;max-height:70vh;overflow:auto;animation:qashake .5s 2}
+#qalerte .qa-h{display:flex;align-items:center;gap:8px;color:#b91c1c;font-size:1.05rem;margin-bottom:6px}
+#qalerte .qa-x{border:0;background:#fee2e2;color:#b91c1c;border-radius:8px;width:32px;height:28px;font-size:1.1rem;cursor:pointer}
+#qalerte .qa-it{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #fecaca}
+#qalerte .qa-it>div{flex:1;min-width:0;line-height:1.35}#qalerte small{color:#6b7280}
+#qalerte.mini{width:auto;padding:0;border-width:2px;animation:none}
+#qalerte.mini button{border:0;background:#dc2626;color:#fff;font:700 .95rem inherit;padding:10px 16px;border-radius:11px;cursor:pointer}
+@keyframes qashake{25%{transform:translateX(calc(-50% - 6px))}75%{transform:translateX(calc(-50% + 6px))}}
+/* 2026.11.28-3 : volets de l'onglet Correction */
+.cx-seg{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px;background:var(--panel2,#f1f1f1);border-radius:14px;margin-bottom:12px;scrollbar-width:none}
+.cx-seg::-webkit-scrollbar{display:none}
+.cx-seg button{flex:1 0 auto;scroll-snap-align:center;border:0;background:transparent;font:700 .92rem inherit;color:inherit;padding:10px 14px;border-radius:10px;cursor:pointer;white-space:nowrap}
+.cx-seg button[aria-selected="true"]{background:var(--paper,#fff);box-shadow:0 1px 4px rgba(0,0,0,.15);color:var(--accent)}
+tr.cxq-0 td{opacity:.55}
+.cxq-min{color:#b91c1c}.cxq-max{color:#15803d;font-weight:700}
+.chip.cxq-bloc{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}
 </style>
 </head>
 <body>
@@ -1108,6 +1142,6 @@ div.hn2-go{background:none;padding:0}
 <div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
 <div id="toast" class="toast" hidden></div>
 <div id="print"></div>
-<script type="module" src="app.js?v=2026.11.28-1"></script>
+<script type="module" src="app.js?v=2026.11.28-3"></script>
 </body>
 </html>

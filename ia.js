@@ -247,9 +247,10 @@ export async function genererQcm({ fichiers, texte, nb, consignes, cle }) {
 - Types : "une" (une seule bonne réponse, 3 ou 4 réponses), "plusieurs" (2 bonnes réponses ou plus parmi 4 à 6), "vf" (vrai / faux : réponses exactement ["Vrai","Faux"]).
 - Réponses courtes, plausibles, sans « toutes les réponses ». Ne rien inventer qui contredise le document.
 - "bonnes" = indices (à partir de 0) des bonnes réponses dans "reponses".
+- "explication" = 1 à 3 phrases simples, adressées à l'élève, qui expliquent pourquoi la bonne réponse est juste (en s'appuyant sur le document) et, si utile, pourquoi le piège principal est faux.
 - Aucune donnée personnelle, aucun nom d'élève.
 ${consignes ? "CONSIGNES DU PROFESSEUR : " + consignes : ""}
-Réponds uniquement en JSON : {"questions":[{"type":"une|plusieurs|vf","texte":"énoncé","reponses":["…","…"],"bonnes":[0],"points":1}]}` }];
+Réponds uniquement en JSON : {"questions":[{"type":"une|plusieurs|vf","texte":"énoncé","reponses":["…","…"],"bonnes":[0],"points":1,"explication":"…"}]}` }];
   for (const f of fichiers || []) { parts.push({ text: "DOCUMENT :" }); parts.push({ inlineData: { mimeType: f.mime, data: f.base64 } }); }
   if (texte) parts.push({ text: "DOCUMENT (texte) :\n" + texte });
   return call(parts, cle);

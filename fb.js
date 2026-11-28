@@ -258,6 +258,14 @@ export const createQcmRep = (id, data) => setDoc(doc(db, "qcmrep", id), clean(da
 export const updateQcmRep = (id, data) => setDoc(doc(db, "qcmrep", id), clean(data), { merge: true });
 export const deleteQcmRep = id => deleteDoc(doc(db, "qcmrep", id));
 export const listQcmReps = async (qcmId, profId, classeId) => list(await getDocs(query(collection(db, "qcmrep"), where("qcmId", "==", qcmId), where("profId", "==", profId), where("classeId", "==", classeId))));
+// Examens surveillés (2026.11.28-2) : qcmexam/{qcmId__uid} — état de l'élève pendant un QCM en mode examen
+export const getQcmExam = async id => snap(await getDoc(doc(db, "qcmexam", id)));
+export const setQcmExam = (id, data) => setDoc(doc(db, "qcmexam", id), clean(data));
+export const updateQcmExam = (id, patch) => updateDoc(doc(db, "qcmexam", id), clean(patch));
+export const deleteQcmExam = id => deleteDoc(doc(db, "qcmexam", id));
+export const listQcmExams = async (qcmId, profId, classeId) => list(await getDocs(query(collection(db, "qcmexam"), where("qcmId", "==", qcmId), where("profId", "==", profId), where("classeId", "==", classeId))));
+export const watchQcmExam = (id, cb) => onSnapshot(doc(db, "qcmexam", id), d => cb(snap(d)), e => console.warn(e));
+export const watchQcmExamsBloques = (profId, cb) => onSnapshot(query(collection(db, "qcmexam"), where("profId", "==", profId), where("etat", "==", "bloque")), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => console.warn(e));
 export const getAflNotes = async id => snap(await getDoc(doc(db, "aflnotes", id)));
 export const setAflNotes = (id, data) => setDoc(doc(db, "aflnotes", id), { ...clean(data), maj: serverTimestamp() });
 

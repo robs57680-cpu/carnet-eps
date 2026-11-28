@@ -1,8 +1,8 @@
 // Carnet d'entraînement EPS : application (élève, prof, développeur)
-import * as fb from "./fb.js?v=2026.11.28-1";
-import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.28-1";
-import { qrSvg } from "./qr.js?v=2026.11.28-1";
-const APP_VERSION="2026.11.28-1";
+import * as fb from "./fb.js?v=2026.11.28-3";
+import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.28-3";
+import { qrSvg } from "./qr.js?v=2026.11.28-3";
+const APP_VERSION="2026.11.28-3";
 
 /* ---------- Référentiel (paramètres par défaut, modifiables dans l'onglet Prof) ---------- */
 const DEF_SETTINGS={tol:5,themes:{
@@ -451,7 +451,7 @@ async function printQr(ids){const L=ids?eleves.filter(e=>ids.includes(e.id)):ele
 /* 2026.11.27-3 : PDF généré dans l'appli (window.print() est ignoré sur beaucoup de téléphones, surtout appli sur l'écran d'accueil) */
 let qrPdfUrl=null;
 async function qrPrintNow(L){const rep=getReperes(classe.id);let blob;
-  try{const m=await import("./qrpdf.js?v=2026.11.28-1");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
+  try{const m=await import("./qrpdf.js?v=2026.11.28-3");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
   catch(x){console.error(x);toast("Impossible de créer le PDF : "+((x&&x.message)||x));return}
   const n=L.length,nom=`fiches-connexion-${slug(classe.nom)||"classe"}${n===1?"-"+L[0].numero:""}.pdf`,file=new File([blob],nom,{type:"application/pdf"});
   if(qrPdfUrl)URL.revokeObjectURL(qrPdfUrl);qrPdfUrl=URL.createObjectURL(blob);
@@ -488,7 +488,8 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 
 /* ---------- Navigation ---------- */
 let RETRY=null,LOADT=null;
-function go(name,params){clearTimeout(LOADT);route={name,...(params||{})};
+function go(name,params){clearTimeout(LOADT);const avant=route&&route.name;route={name,...(params||{})};
+  if(avant==="qcm"&&name!=="qcm"&&typeof QX!=="undefined"&&QX&&QX.actif)qxSortie("a quitté la page du QCM");
   if(name==="loading"){const r0=route;LOADT=setTimeout(()=>{if(route===r0){try{fb.relancerReseau()}catch(e){}go("error",{msg:"Le chargement prend trop de temps (connexion lente ou figée). Touche « Réessayer » : la connexion est relancée.",retry:true})}},20000)}
   render();window.scrollTo(0,0)}
 async function retryNow(){go("loading",{msg:"Relance de la connexion…"});try{await fb.relancerReseau()}catch(e){}const f=RETRY;if(f){try{await f()}catch(e){go("error",{msg:authMsg(e),retry:true})}}else go("home")}
@@ -843,7 +844,7 @@ main.addEventListener("submit",async e=>{e.preventDefault();const f=e.target;
   if(f.id==="gen-form"){if(!iaBusy)iaGenerer();return}
   if(f.id==="ia-key"){const v=$("#ik-val").value.trim(),err=$("#ik-err"),btn=f.querySelector("button[type=submit]");err.textContent="";if(!v){err.textContent="Collez votre clé.";return}
     btn.disabled=true;btn.textContent="Vérification…";
-    try{const ia=await import("./ia.js?v=2026.11.28-1");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
+    try{const ia=await import("./ia.js?v=2026.11.28-3");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
     catch(x){btn.disabled=false;btn.textContent="Vérifier et enregistrer";err.textContent=/40[013]|API key|API_KEY/i.test(String(x&&x.message))?"Cette clé est refusée par Google. Vérifiez qu'elle est complète.":/429|quota/i.test(String(x&&x.message))?"Clé valide mais quota déjà atteint aujourd'hui.":authMsg(x)}return}
   if(f.id==="new-prof"){createProf($("#np-email").value);return}
   if(f.id==="chg-pwd"){const a=$("#cp-1").value,b=$("#cp-2").value,err=$("#cp-err");if(a!==b){err.textContent="Les deux mots de passe sont différents.";return}
@@ -855,13 +856,13 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   const b=e.target.closest("[data-act]");if(!b)return;if(b.dataset.act==="openEleve"&&e.target.closest(".noclk"))return;
   const a=b.dataset.act,i=+b.dataset.i;
   if(a==="retryNow"){retryNow();return}
-  if(a==="iaStop"){import("./ia.js?v=2026.11.28-1").then(ia=>ia.annulerIA()).catch(()=>{});return}
+  if(a==="iaStop"){import("./ia.js?v=2026.11.28-3").then(ia=>ia.annulerIA()).catch(()=>{});return}
   if(/^(cr|mAddBloc|mPaste)/.test(a)&&crClick(a,b))return;
   if(/^(co|cc)[A-Z]/.test(a)&&coClick(a,b))return;
   if(/^cp[A-Z]/.test(a)&&cpClick(a,b))return;
   if(/^vg[A-Z]/.test(a)&&vgClick(a,b))return;
-  if(/^qe[A-Z]/.test(a)&&qeClick(a,b))return;
-  if(/^qv[A-Z]/.test(a)&&qvClick(a,b))return;
+  if((/^qe[A-Z]/.test(a)||a==="qxOk")&&qeClick(a,b))return;
+  if(/^q[vx][A-Z]/.test(a)&&qvClick(a,b))return;
   if(/^ff[A-Z]/.test(a)&&ffClick(a,b))return;
   if(a==="mCalcAbove"&&modeleEdit){mCalcAbove(+b.dataset.si,+b.dataset.fi);return}
   if(a==="qOpenEd"){openQcmEd(b.dataset.id||null);return}
@@ -1052,14 +1053,14 @@ else{render();
   (async()=>{if(qrTok&&/^[a-z0-9]{12,64}$/.test(qrTok)){go("loading",{msg:"Connexion avec le QR code…"});try{await qrConnexion(qrTok)}catch(e){console.warn("QR",e);qrErr=e&&e.code==="qr"?"qr":authMsg(e)}}else if(qrTok!==null)qrErr="qr";
   fb.onAuth(async u=>{
     if(qrErr){const m=qrErr;qrErr=false;setTimeout(()=>openModal(`<h3>Connexion par QR code impossible</h3><p style="margin:0">${m==="qr"?"Ce QR code n'est plus valable (il a peut-être été régénéré). Connecte-toi avec ton pseudo et ton mot de passe, ou demande une nouvelle fiche à ton enseignant.":esc(m)}</p><div class="grid2"><button class="btn primary" data-mact="close">OK</button></div>`),80)}
-    if(!u){me=null;RO=false;carnetId=null;data=null;ET={etab:null,dem:null,loaded:false,loading:null,demandes:[],sugg:null,form:{nom:"",commune:""}};go("login");return}
+    if(!u){qaStop();qxStop();me=null;RO=false;carnetId=null;data=null;ET={etab:null,dem:null,loaded:false,loading:null,demandes:[],sugg:null,form:{nom:"",commune:""}};go("login");return}
     go("loading");
     try{const lent=setTimeout(()=>{if(route.name==="loading")go("error",{msg:"Le chargement est bloqué, sans doute par un autre onglet resté ouvert sur une ancienne version de l'appli. Ferme les autres onglets du Carnet d'entraînement (ou redémarre le navigateur), puis touche « Réessayer »."})},15000);
       let d=await fb.getUser(u.uid);clearTimeout(lent);
       if(!d&&u.email&&u.email.toLowerCase()===String(DEV_EMAIL).toLowerCase()){await fb.setUser(u.uid,{role:"dev",email:u.email});d={role:"dev",email:u.email}}
       if(!d){me={uid:u.uid,role:""};go("noaccount");return}
       me={uid:u.uid,...d};
-      if(me.role==="eleve"){try{const l=await fb.getLogin(me.login);me.pseudo=(l&&l.pseudo)||"";me.avatar=(l&&l.avatar)||""}catch(e){me.pseudo=""}openHome()}else{try{const pr=await fb.getPrefs(u.uid);IAKEY=(pr&&pr.geminiKey)||""}catch(e){IAKEY=""}await loadClasses();go("classes");etLoad().then(etRefresh)}}
+      if(me.role==="eleve"){try{const l=await fb.getLogin(me.login);me.pseudo=(l&&l.pseudo)||"";me.avatar=(l&&l.avatar)||""}catch(e){me.pseudo=""}openHome()}else{try{const pr=await fb.getPrefs(u.uid);IAKEY=(pr&&pr.geminiKey)||""}catch(e){IAKEY=""}await loadClasses();go("classes");etLoad().then(etRefresh);qaStart()}}
     catch(e){console.error(e);go("error",{msg:authMsg(e)})}})})()}
 
 /* ====================================================================
@@ -1681,7 +1682,7 @@ async function openCorrTab(){RETRY=()=>openCorrTab();go("loading",{msg:"Chargeme
   try{const L=await fb.listCorrections(me.uid,classe.id);const acts=(classeDossiers||[]).flatMap(x=>x.carnets.map(k=>({id:k.id,titre:k.titre,pub:k.pub,dos:x.d.titre})));
     (classeActs||[]).forEach(a=>{if(!acts.some(x=>x.id===a.id))acts.push({id:a.id,titre:a.titre,pub:true})});
     L.forEach(c=>{if(!acts.some(x=>x.id===c.activite))acts.push({id:c.activite,titre:c.activite===CA5_ID?"Cross training CA5":"Carnet",pub:true})});
-    CX={list:L.sort((a,b)=>String(a.date).localeCompare(String(b.date))),acts};await cxfLoad();classeTab="correction";go("classe")}
+    const seg=CX&&CX.cid===classe.id?CX.seg:"carnets";CX={cid:classe.id,seg,list:L.sort((a,b)=>String(a.date).localeCompare(String(b.date))),acts};await cxfLoad();classeTab="correction";if(seg!=="carnets")cxqLoad();go("classe")}
   catch(e){console.error(e);go("error",{msg:authMsg(e)})}}
 /* --- 2026.11.27-5 : feuilles de match de la classe dans l'onglet Correction, classements en direct --- */
 let CXF=null;
@@ -1710,7 +1711,51 @@ function vCxFeuilles(){if(!CXF||CXF.cid!==classe.id)return"";const rep=getRepere
       <div class="stack" style="gap:8px;margin-top:8px">${pou}<div class="row"><button class="btn small" data-act="cxfEdit" data-id="${esc(s.id)}">✏️ Modifier les résultats</button><button class="btn small primary" data-act="cxfOpen" data-id="${esc(s.id)}">Ouvrir · préparer la séance suivante →</button></div></div></details>`}).join("");
   return`<section class="card stack" style="gap:10px"><div class="sec-h"><h3>🏆 Feuilles de match</h3><span class="spacer"></span><span class="hint">en direct</span><button class="btn ghost small" data-act="cxfReload" aria-label="Actualiser">↻</button></div>
     ${CXF.err?`<p class="err" style="margin:0">${esc(CXF.err)}</p>`:""}${cards||'<p class="hint" style="margin:0">Aucune feuille de match pour cette classe.</p>'}</section>`}
+/* --- 2026.11.28-3 : onglet Correction en 3 volets (Carnets et feuilles · QCM d'entraînement · QCM d'examen) --- */
+let CXQ=null;
+const CX_SEGS=[["carnets","📒 Carnets · matchs"],["entrainement","🏋️ Entraînement"],["examen","📝 Examen"]];
+function cxSeg(){return(CX&&CX.seg)||"carnets"}
+function cxSetSeg(k){if(!CX||!CX_SEGS.some(x=>x[0]===k))return;CX.seg=k;if(k!=="carnets"&&(!CXQ||CXQ.cid!==classe.id))cxqLoad();rerenderKeep()}
+async function cxqLoad(){const cid=classe.id,dos=new Set((classe.dossiers)||[]);CXQ={cid,load:true,items:[],err:""};if(route.name==="classe")rerenderKeep();
+  try{const all=(await fb.listQcms(me.uid)).filter(q=>!dos.size||dos.has(q.dossierId));
+    const items=await Promise.all(all.map(async q=>{const Q=qNorm(q),[c,reps,exams]=await Promise.all([fb.getQcmCle(q.id).catch(()=>null),fb.listQcmReps(q.id,me.uid,cid).catch(()=>[]),Q.mode==="examen"?fb.listQcmExams(q.id,me.uid,cid).catch(()=>[]):[]]);
+      return{id:q.id,dossierId:q.dossierId,Q,cle:(c&&c.cle)||{},reps,exams,ouvert:qOuvertPour(classe,q.id)}}));
+    if(!CXQ||CXQ.cid!==cid)return;CXQ={cid,load:false,items:items.sort((a,b)=>(b.ouvert?1:0)-(a.ouvert?1:0)||a.Q.titre.localeCompare(b.Q.titre)),err:""}}
+  catch(e){console.warn(e);CXQ={cid,load:false,items:[],err:authMsg(e)}}
+  if(route.name==="classe"&&classeTab==="correction")rerenderKeep()}
+// Toutes les notes d'un élève (un passage = un essai), sur la note du QCM
+function cxqNotes(it,rep){if(!rep)return[];return[...(rep.prec||[]).map(p=>p.r),rep.reponses].filter(Boolean).map(r=>qcmNote(it.Q,it.cle,r).note)}
+function vCxQcm(mode){if(!CXQ||CXQ.cid!==classe.id||CXQ.load)return`<div class="card"><p class="hint" style="margin:0">Chargement des QCM…</p></div>`;
+  if(CXQ.err)return`<div class="card"><p class="err" style="margin:0">${esc(CXQ.err)}</p></div>`;
+  const rep=getReperes(classe.id),its=CXQ.items.filter(x=>x.Q.mode===mode),EX=mode==="examen";
+  const lst=[...eleves].sort((a,b)=>(a.numero||0)-(b.numero||0));
+  const nomEl=e=>`<strong>N°${e.numero}</strong>${rep[e.id]?` ${esc(rep[e.id])}`:""} <code>${esc(e.login||"")}</code>`;
+  const f=v=>v==null?"–":fmtN(Math.round(v*100)/100);
+  if(!its.length)return`<div class="card"><p class="hint" style="margin:0">Aucun QCM ${EX?"d'examen":"d'entraînement"} dans les activités de cette classe. Créez-en un dans Activités › l'activité › « Ajouter un QCM ».</p></div>`;
+  return its.map(it=>{const Q=it.Q,sur=fmtN(Q.sur);let head,rows,stats="";
+    if(!EX){const parEl=lst.map(e=>{const r=it.reps.find(x=>x.eleveUid===e.id),ns=cxqNotes(it,r);return{e,r,ns,n:r?(r.essais||ns.length):0,moy:ns.length?ns.reduce((a,b)=>a+b,0)/ns.length:null,min:ns.length?Math.min(...ns):null,max:ns.length?Math.max(...ns):null}});
+      const faits=parEl.filter(x=>x.n),tot=faits.reduce((a,x)=>a+x.n,0),toutes=faits.flatMap(x=>x.ns);
+      stats=`<div class="row" style="gap:6px;margin-bottom:8px"><span class="chip">👥 ${faits.length} / ${lst.length} élève${lst.length>1?"s":""}</span><span class="chip">🔁 ${tot} passage${tot>1?"s":""}</span>${toutes.length?`<span class="chip">Moyenne de classe <b>${f(toutes.reduce((a,b)=>a+b,0)/toutes.length)}</b> / ${sur}</span>`:""}</div>`;
+      head=`<th>Élève</th><th class="n">Passages</th><th class="n">Moyenne</th><th class="n">Pire</th><th class="n">Meilleure</th><th></th>`;
+      rows=parEl.map(x=>`<tr${x.n?"":' class="cxq-0"'}><td>${nomEl(x.e)}</td><td class="n"><b>${x.n||0}</b></td><td class="n">${x.moy==null?"–":`<b>${f(x.moy)}</b><span class="hint"> / ${sur}</span>`}</td><td class="n cxq-min">${f(x.min)}</td><td class="n cxq-max">${f(x.max)}</td>
+        <td>${x.r?`<button class="btn ghost small" data-act="cxqZero" data-id="${esc(it.id)}__${esc(x.e.id)}">Remettre à zéro</button>`:""}</td></tr>`).join("")}
+    else{const parEl=lst.map(e=>{const r=it.reps.find(x=>x.eleveUid===e.id),x=it.exams.find(z=>z.eleveUid===e.id),n=r?qcmRetenue(Q,it.cle,r):null;return{e,r,x,n}});
+      const notes=parEl.filter(x=>x.n).map(x=>x.n.note),bloq=parEl.filter(x=>x.x&&x.x.etat==="bloque"&&!x.r).length;
+      stats=`<div class="row" style="gap:6px;margin-bottom:8px"><span class="chip">✅ ${notes.length} / ${lst.length} rendu${notes.length>1?"s":""}</span>${notes.length?`<span class="chip">Moyenne <b>${f(notes.reduce((a,b)=>a+b,0)/notes.length)}</b> / ${sur}</span><span class="chip">Pire ${f(Math.min(...notes))} · Meilleure ${f(Math.max(...notes))}</span>`:""}${bloq?`<span class="chip cxq-bloc">🔒 ${bloq} bloqué${bloq>1?"s":""}</span>`:""}</div>`;
+      head=`<th>Élève</th><th class="n">Note</th><th>Surveillance</th><th></th>`;
+      rows=parEl.map(({e,r,x,n})=>{const ns=x?(x.sorties||[]).length:0;return`<tr${r||x?"":' class="cxq-0"'}><td>${nomEl(e)}</td><td class="n">${n?`<b>${f(n.note)}</b><span class="hint"> / ${sur}</span>`:"–"}</td>
+        <td>${x?`<span class="${x.etat==="bloque"&&!r?"err":""}">${r?"terminé":QX_ETAT[x.etat]||""}</span>${ns?`<br><span class="hint">⚠️ ${ns} sortie${ns>1?"s":""}</span>`:""}${x.etat==="bloque"&&!r?` <button class="btn small primary" data-act="cxqOk" data-id="${esc(x.id)}">Laisser reprendre</button>`:""}`:'<span class="hint">pas commencé</span>'}</td>
+        <td>${r||x?`<button class="btn ghost small" data-act="cxqZero" data-id="${esc(it.id)}__${esc(e.id)}">Remettre à zéro</button>`:""}</td></tr>`}).join("")}
+    return`<section class="card"><div class="sec-h"><h3>📝 ${esc(Q.titre)}</h3><span class="hint">${it.ouvert?(EX?"🟢 ouvert aujourd'hui":"🟢 publié"):"non publié"} · ${Q.questions.length} question${Q.questions.length>1?"s":""} · sur ${sur}</span><span class="spacer"></span><button class="btn small" data-act="cxqEdit" data-id="${esc(it.id)}" data-d="${esc(it.dossierId||"")}">Ouvrir le QCM →</button></div>
+      ${stats}<div class="scroll"><table class="suivi"><thead><tr>${head}</tr></thead><tbody>${rows||'<tr><td colspan="6" class="hint">Aucun élève.</td></tr>'}</tbody></table></div>
+      ${EX?"":`<p class="hint" style="margin:6px 0 0">Moyenne, pire et meilleure note : sur tous les passages de l'élève.</p>`}</section>`}).join("")}
+function vCxSegs(){const k=cxSeg();return`<div class="cx-seg" role="tablist" aria-label="Type de correction">${CX_SEGS.map(([v,l])=>`<button role="tab" data-act="cxSeg" data-k="${v}" aria-selected="${k===v}">${l}</button>`).join("")}</div>`}
+// Glisser à gauche / à droite sur l'onglet Correction pour changer de volet
+(()=>{let x0=null,y0=0;document.addEventListener("touchstart",e=>{if(route.name!=="classe"||classeTab!=="correction"||e.touches.length!==1||e.target.closest(".scroll,input,textarea,select")){x0=null;return}x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
+  document.addEventListener("touchend",e=>{if(x0===null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)<70||Math.abs(dy)>Math.abs(dx)*.6)return;
+    const i=CX_SEGS.findIndex(s=>s[0]===cxSeg()),j=i+(dx<0?1:-1);if(j>=0&&j<CX_SEGS.length)cxSetSeg(CX_SEGS[j][0])},{passive:true})})();
 function vCorrTab(){if(!CX)return`<div class="card"><p style="margin:0">Chargement…</p></div>`;const rep=getReperes(classe.id);
+  if(cxSeg()!=="carnets")return vCxSegs()+vCxQcm(cxSeg());
   const who=c=>{const e=eleves.find(x=>(c.eleves||[]).includes(x.id));return`<strong>${e?"N°"+e.numero:""}${e&&rep[e.id]?" · "+esc(rep[e.id]):""}</strong><div class="hint"><code>${esc(c.eleveLogin||"")}</code></div>`};
   const cards=CX.acts.map(a=>{const L=CX.list.filter(c=>c.activite===a.id),nb=L.filter(c=>!c.envoye).length;
     const juges={};L.forEach(c=>{if(c.coachUid&&c.jugeNote!=null){const j=juges[c.coachUid]=juges[c.coachUid]||{login:c.coachLogin,n:0,s:0,max:c.jugeMax,ec:0};j.n++;j.s+=c.jugeNote;j.ec+=c.ecarts||0}});
@@ -1726,12 +1771,16 @@ function vCorrTab(){if(!CX)return`<div class="card"><p style="margin:0">Chargeme
       ${jl.length?`<div class="sec-h" style="margin-top:14px"><h3 style="font-size:1rem">⚖️ Notes de juge</h3><span class="hint">Calculées automatiquement à partir des écarts avec vos corrections</span></div>
         <div class="row" style="gap:6px">${jl.map(j=>`<span class="chip"><code>${esc(j.login||"")}</code> <b>${fmtN(Math.round(j.s/j.n*10)/10)} / ${fmtN(j.max)}</b> <span class="hint">· ${j.n} page${j.n>1?"s":""}, ${j.ec} écart${j.ec>1?"s":""}</span></span>`).join("")}</div>`:""}`
       :`<p class="hint" style="margin:0">Aucune correction. Ouvrez un carnet d'élève puis « Corriger » sur une page.</p>`}</section>`}).join("");
-  return`${vCxFeuilles()}<p class="hint" style="margin:0">Vos corrections restent privées jusqu'à l'envoi. Une correction envoyée n'est visible par l'élève que si « Élève voit » est coché ; il voit alors ses choix et ceux de son juge face aux vôtres.</p>${cards||'<div class="card"><p style="margin:0">Aucun carnet dans cette classe.</p></div>'}`}
+  return`${vCxSegs()}${vCxFeuilles()}<p class="hint" style="margin:0">Vos corrections restent privées jusqu'à l'envoi. Une correction envoyée n'est visible par l'élève que si « Élève voit » est coché ; il voit alors ses choix et ceux de son juge face aux vôtres.</p>${cards||'<div class="card"><p style="margin:0">Aucun carnet dans cette classe.</p></div>'}`}
 async function cxPatch(c,patch){const d={...c,...patch};d.visible=!!(d.envoye&&d.partage!==false);const up={...patch,visible:d.visible};
   try{await fb.updateCorrection(c.id,up);Object.assign(c,up);return true}catch(e){toast(authMsg(e));return false}}
 async function cxOpen(id){const c=CX&&CX.list.find(x=>x.id===id);if(!c)return;await openSuivi(c.activite);if(route.name!=="suivi")return;
   const i=suivi.rows.findIndex(r=>r.c&&r.c.id===c.carnetId);if(i<0){toast("Carnet introuvable");return}openEleve(i);if(!data.seances.some(s=>s.id===c.sid)){toast("Page introuvable (supprimée ?)");return}cur=c.sid;corrStart("tab")}
 function corrClick(a,b){
+  if(a==="cxSeg"){cxSetSeg(b.dataset.k);return true}
+  if(a==="cxqOk"){b.disabled=true;qaAutoriser(b.dataset.id).then(()=>cxqLoad());return true}
+  if(a==="cxqZero"){confirmBox("Remettre à zéro ?","Tous les passages de cet élève (et son suivi d'examen) seront effacés : il pourra refaire le QCM s'il est ouvert.","Remettre à zéro",async()=>{try{await fb.deleteQcmRep(b.dataset.id).catch(x=>{if(x&&x.code!=="not-found")throw x});await fb.deleteQcmExam(b.dataset.id).catch(()=>{});closeModal();cxqLoad()}catch(x){closeModal();toast(authMsg(x))}},true);return true}
+  if(a==="cxqEdit"){const id=b.dataset.id,did=b.dataset.d;if(!did){toast("Activité du QCM introuvable");return true}cxfStop();openDossierEd(did).then(()=>{if(dossier&&dossier.id===did)openQcmEd(id)});return true}
   if(a==="corrStart"){corrStart();return true}
   if(a==="corrExit"){corrExit();return true}
   if(a==="corrSend"){corrEnvoyer();return true}
@@ -1952,13 +2001,13 @@ async function iaGenerer(){const fv=id=>{const x=$(id);return x&&x.files?x.files
   if(mode==="phrase"&&consignes.length<8){err.textContent="Décrivez votre carnet en une ou deux phrases.";return}
   if((f1&&f1.size>15e6)||(f2&&f2.size>15e6)){err.textContent="Fichier trop lourd (15 Mo maximum chacun).";return}
   iaBusy=true;render();
-  try{const ia=await import("./ia.js?v=2026.11.28-1");const fichiers=[];
+  try{const ia=await import("./ia.js?v=2026.11.28-3");const fichiers=[];
     if(f1)fichiers.push({role:"referentiel",mime:f1.type||"application/pdf",base64:await fileToB64(f1)});
     if(f2)fichiers.push({role:"fiche",mime:f2.type||"application/pdf",base64:await fileToB64(f2)});
     let m;if(mode==="fidele"){const r=await ia.genererFicheFidele({fichiers,consignes,cle:IAKEY});m=r&&r.modele?r.modele:r;if(!r||!r.gabarit||!r.gabarit.html)throw new Error("Réponse de l'IA illisible.");m.gabarit=r.gabarit;if(r.versions&&!m.versions)m.versions=r.versions;m.partage=m.partage==="groupe"?"groupe":"coach";
       try{const pr=/pdf/i.test(f2.type)||/\.pdf$/i.test(f2.name)?await pdfParts(f2,()=>{}):{type:"images",parts:await imageParts(f2)};m.gabarit.ficheId=await fb.addFiche({profId:me.uid,activite:dossier?dossier.id:"",titre:"Fiche d'origine · "+String(m.titre||f2.name).slice(0,60),type:pr.type,origine:true},pr.parts)}catch(x){console.warn("fiche d'origine",x)}}
     else m=await ia.genererModele({fichiers,texte:texte.slice(0,60000),consignes,cle:IAKEY,mode});iaBusy=false;dosGen=false;startEditor({modele:null,brouillon:iaGrilleAfl(m)});toast("Ébauche prête : modifiez-la en bac à sable, puis publiez")}
-  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.28-1");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
+  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.28-3");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
 /* Après l'IA : un tableau à double entrée que rien ne lit donne la note de l'AFL1 (jamais une autoévaluation) — 2026.11.21-16 */
 function iaInfo(t){openModal(`<h3>✨ Ce que l'IA a fait</h3><p>${esc(t)}</p><p class="hint">Vérifiez dans l'aperçu, puis publiez. « ↶ Annuler » revient à la version d'avant.</p><div class="row"><span class="spacer"></span><button class="btn primary" data-mact="close">OK</button></div>`)}
 function iaGrilleAfl(m){if(!m||!Array.isArray(m.sections)||!Array.isArray(m.criteres))return m;
@@ -1969,8 +2018,8 @@ async function iaModifier(){const ta=$("#ia-req");if(ta)iaDraft=ta.value;const r
   const fl=iaFile||($("#ia-file")&&$("#ia-file").files[0])||null;if(fl&&fl.size>15e6){err.textContent="Fichier trop lourd (15 Mo maximum).";return}
   let fichiers=[];try{if(fl)fichiers=[{mime:fl.type||"application/pdf",base64:await fileToB64(fl)}]}catch(x){}
   iaBusy=true;rerenderKeep();
-  try{const ia=await import("./ia.js?v=2026.11.28-1");const g0=modeleEdit.draft.gabarit;const m=await ia.modifierModele(normModele(modeleEdit.draft),req,IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
-  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.28-1");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
+  try{const ia=await import("./ia.js?v=2026.11.28-3");const g0=modeleEdit.draft.gabarit;const m=await ia.modifierModele(normModele(modeleEdit.draft),req,IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
+  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.28-3");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
 async function saveModele(quiet){const E=modeleEdit,M=normModele(E.draft);E.draft=M;
   try{if(E.id)await fb.updateModele(E.id,{titre:M.titre,ca:M.ca,brouillon:M,statut:E.statut});
     else if(E.fixedId){await fb.setModele(E.fixedId,{profId:me.uid,titre:M.titre,ca:M.ca,brouillon:M,modele:E.pub||null,statut:E.statut});E.id=E.fixedId}
@@ -2198,17 +2247,17 @@ async function openDossier(id){RETRY=()=>openDossier(id);go("loading",{msg:"Ouve
     go("dossier")}
   catch(e){console.error(e);go("error",{msg:authMsg(e)})}}
 let dosTab="act";
-function vDossierEleve(){const d=dossier,its=dossierItems.filter(x=>x.t==="fiche"||x.pub),carnets=its.filter(x=>x.t==="carnet"),k=CA_FR[d.ca]?d.ca:"";
+function vDossierEleve(){const d=dossier,its=dossierItems.filter(x=>x.t==="fiche"||(x.t==="qcm"?VUE||qOuvertPour(eleveClasse,x.id)||qRepsDos[x.id]:x.pub)),carnets=its.filter(x=>x.t==="carnet"),k=CA_FR[d.ca]?d.ca:"";
   const item=x=>{if(x.t==="outil"){const s=(eleveSessions||[]).find(z=>z.outilId===x.id&&z.active&&!z.libre),ok=x.kind!=="feuille"||s;
       return`<div class="dl-it outil"><span class="dl-ic">${IC.tool}</span><div class="dl-t"><b>${esc(x.titre)}</b><small>${IC.folder}${x.kind==="feuille"||x.kind==="co"?(s?`Séance du ${fmtDate(s.date)} en cours`:"Pas de séance ouverte"):"Outil"}</small></div><button class="dl-go" data-act="openOutil" data-id="${x.id}" ${ok?"":'aria-disabled="true"'}>${ok?`Ouvrir ${IC.arrow}`:"Fermé"}</button></div>`}
-    if(x.t==="qcm"){const o=qOuvertPour(eleveClasse,x.id),r=qRepsDos[x.id];return`<div class="dl-it fiche"><span class="dl-ic">📝</span><div class="dl-t"><b>${esc(x.titre)}</b><small>${IC.folder}QCM · ${r?"fait ✓":o?"disponible":"pas encore ouvert"}</small></div><button class="dl-go" data-act="qOpen" data-id="${x.id}" ${o||r||VUE?"":'aria-disabled="true"'}>${r?`Voir ${IC.arrow}`:o||VUE?`Faire ${IC.arrow}`:"Fermé"}</button></div>`}
+    if(x.t==="qcm"){const o=qOuvertPour(eleveClasse,x.id),r=qRepsDos[x.id],EX=qNorm(x.q).mode==="examen",tr=!EX&&o&&r;return`<div class="dl-it fiche"><span class="dl-ic">📝</span><div class="dl-t"><b>${esc(x.titre)}</b><small>${IC.folder}QCM ${EX?"· examen":"· entraînement"} · ${r?(EX?"fait ✓":`fait ${r.essais||1} fois`):o?"disponible":"pas encore ouvert"}</small></div><button class="dl-go" data-act="qOpen" data-id="${x.id}" ${o||r||VUE?"":'aria-disabled="true"'}>${tr?`Refaire ${IC.arrow}`:r?`Voir ${IC.arrow}`:o||VUE?`Faire ${IC.arrow}`:"Fermé"}</button></div>`}
     if(x.t==="carnet")return`<div class="dl-it carnet"><span class="dl-ic">${IC.kettle}</span><div class="dl-t"><b>${esc(x.titre)}</b><small>${IC.folder}${x.M&&x.M.partage==="groupe"?"Carnet de groupe":"Carnet"}</small></div><button class="dl-go" data-act="openAct" data-a="${x.id}">Ouvrir ${IC.arrow}</button></div>`;
     const o=ficheOpen===x.id;return`<div class="dl-it fiche${o?" open":""}"><span class="dl-ic">${IC.certif}</span><div class="dl-t"><b>${esc(x.titre)}</b><small>${IC.folder}Fiche</small></div><button class="dl-go" data-act="showFiche" data-id="${x.id}" aria-expanded="${o}">${o?"Fermer":`Voir ${IC.arrow}`}</button>${o?`<div class="dl-fb">${vFicheViewer(x.f)}</div>`:""}</div>`};
   return`<div class="shell-home dos">
   <div class="dos-h"><button class="dos-back" data-nav="acts" aria-label="Retour">${IC.chev}</button><div><h1>Carnet d'entraînement</h1><p>EPS${k?" · Bac":""}</p></div><span class="spacer"></span><button class="dos-st" data-act="dosTab" data-t="res" aria-label="Mes résultats">${IC.bars}</button></div>
   ${vVueBanner(true)}
   <div class="dos-seg" role="tablist"><button role="tab" data-act="dosTab" data-t="act" aria-selected="${dosTab==="act"}"><span>${IC.cal}</span>Mes activités</button><button role="tab" data-act="dosTab" data-t="res" aria-selected="${dosTab==="res"}"><span>${IC.trophy}</span>Mes résultats</button></div>
-  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.28-1" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
+  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.28-3" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
   ${dosTab==="res"?qResItems(its)+coResItems(its)+(carnets.length||its.some(x=>x.kind==="co")?carnets.map(x=>`<div class="dl-it carnet"><span class="dl-ic">${IC.trophy}</span><div class="dl-t"><b>${esc(x.titre)}</b><small>Bilan et note de ton carnet</small></div><button class="dl-go" data-act="openBilan" data-a="${x.id}">Voir ${IC.arrow}</button></div>`).join(""):`<section class="ec-empty">Pas encore de carnet dans cette activité.</section>`)
     :(its.length?its.map(item).join(""):`<section class="ec-empty">Ton enseignant n'a encore rien déposé dans cette activité.</section>`)}</div>`}
 /* --- Prof : dossiers --- */
@@ -2243,8 +2292,8 @@ function vDossierEd(){const d=dossier,its=dossierItems;
   <section class="card"><div class="sec-h"><h3>Documents de l'activité</h3><span class="hint">Ce que l'élève trouve dans le dossier</span></div>
     ${rows?`<div class="docs">${rows}</div>`:'<p class="hint" style="margin:0">Le dossier est vide : ajoutez un carnet ou une fiche ci-dessous.</p>'}</section>
   ${vCreer(hasCa5)}
-  <section class="card stack" style="gap:8px"><h3>Ajouter un QCM</h3><p class="hint" style="margin:0">Questions à choix multiples corrigées automatiquement ; la note peut compter dans un AFL du carnet. L'IA peut écrire les questions à partir d'une fiche.</p>
-    <div class="row"><button class="btn" data-act="qOpenEd">📝 Nouveau QCM</button></div></section>
+  <section class="card stack" style="gap:8px"><h3>Ajouter un QCM</h3><p class="hint" style="margin:0">Questions à choix multiples corrigées automatiquement, en mode entraînement (autant d'essais que l'élève veut) ou examen (une seule fois, surveillé) ; la note peut compter dans un AFL du carnet. À partir d'un PDF, l'IA écrit les questions : vous les modifiez avant de publier.</p>
+    <div class="row"><label class="btn primary" style="cursor:pointer">📄 QCM à partir d'un PDF<input type="file" id="dos-qcm-pdf" accept="application/pdf,image/*" multiple hidden></label><button class="btn" data-act="qOpenEd">📝 Nouveau QCM vide</button></div></section>
   <section class="card stack" style="gap:8px"><h3>Ajouter un outil</h3><p class="hint" style="margin:0">Feuille de match : poules de 3 à 8 joueurs sur 1 à 4 terrains, scores reportés par les élèves arbitres. Scoreur : compteur de points avec bonus et chrono. Course d'orientation : formats de course, cartons de contrôle corrigés automatiquement, chrono.</p>
     <div class="row"><button class="btn" data-act="dosAddOutil" data-k="feuille">🏆 Feuille de match</button><button class="btn" data-act="dosAddOutil" data-k="scoreur">⏱️ Scoreur</button><button class="btn" data-act="dosAddOutil" data-k="co">🧭 Course d'orientation</button></div></section>
   <form class="card stack" id="fiche-form" style="gap:10px"><h3>Ajouter une fiche</h3>
@@ -2695,7 +2744,7 @@ function vEnClasse(){sessWatchEleve();const sj=eleveClasse&&eleveClasse.seanceJo
     :`<b>Pas de séance programmée aujourd'hui.</b><small>Profite pour bouger quand même !</small>`}</div></div><i class="ec-sw pink" aria-hidden="true"></i></section>
   ${cl.length?`<div class="ec-sub"><h2>Séances à coacher</h2><span class="spacer"></span><button class="h2-link" data-act="refreshCoach">Actualiser</button></div>${cl.map(c=>`<button class="ec-row" data-act="openCoach" data-id="${c.id}"><span class="ec-rowic">📣</span><div><b>${esc(nomL(c.eleveLogin))}</b><small>${fmtDate(c.date)}</small></div><span class="spacer"></span><span class="h2-chev">${IC.chev}</span></button>`).join("")}`:""}
   ${Object.keys(CA_FR).concat([""]).filter(k=>groups[k]).map(k=>`<button class="ec-ca" data-act="ecFold" data-k="${k}" aria-expanded="${!ecFold[k]}" style="--c:${CA_COL[k]}"><span class="ec-cab">${k||"+"}</span><span class="ec-cat">${esc(CA_FR[k]||"Autres activités")}</span><span class="ec-cach">${IC.chev}</span></button>
-    ${ecFold[k]?"":groups[k].map(d=>`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.28-1" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Ouvrir ›</span></span></button>`).join("")}`).join("")}
+    ${ecFold[k]?"":groups[k].map(d=>`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.28-3" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Ouvrir ›</span></span></button>`).join("")}`).join("")}
   ${ds.length?"":`<section class="ec-empty">Ton enseignant n'a pas encore ouvert d'activité pour ta classe.</section>`}
   <div class="ec-h tools"><span class="ec-hic tb" aria-hidden="true">🧰</span><div><h1>Outils</h1><p>Pour toutes tes activités</p></div><i class="ec-sw" aria-hidden="true"></i></div>
   <div class="ec-tools"><button data-act="toolScoreur" class="sc"><span class="ec-tic">⏱️</span><b>Scoreur</b><small>Compte tes points en temps réel</small><span class="ec-tch">${IC.chev}</span></button>
@@ -2802,7 +2851,7 @@ const SHELL_R=["home","enclasse","profilEl","conseils","actus","dossier","progre
 function isShell(){return!!(me&&me.role==="eleve"&&SHELL_R.includes(route.name))}
 function vVueBanner(alt){if(!VUE)return"";
   if(!isShell())return`<div class="vue-banner" role="status"><span>👁 Vue élève · ${esc(VUE.nom)}</span><span class="hint" style="color:#cbd5e1">rien n'est enregistré</span><button data-act="vueQuit">Quitter</button></div>`;
-  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.28-1" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
+  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.28-3" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
 
 
 /* --- Accueil élève fidèle à la maquette : icônes SVG maison --- */
@@ -2835,14 +2884,14 @@ Object.assign(IC,{
   trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 01-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 007.5 11M17 6h3v1.5a3.5 3.5 0 01-3.5 3.5M12 14v3M8.5 20.5h7M9.5 17h5v3.5h-5z"/></svg>',
   dumbbellH:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="1.5" y="9" width="2.6" height="6" rx="1"/><rect x="4.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="7.6" y="11" width="8.8" height="2" rx=".6"/><rect x="16.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="19.9" y="9" width="2.6" height="6" rx="1"/></svg>',
   crown:'<svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 30L7 9l8 12 5-16 5 16 9-12-2 20"/><path d="M15 5l1-3M24 4l2-3M33 6l3-2"/></svg>'});
-function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.28-1" alt=""></div>`}
+function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.28-3" alt=""></div>`}
 function vHome(){const P=H.pc,a=H.ac,r=scoreAct(a,P),nv=r?niveauDe(r.score,P):null,col=(v,s)=>P.couleurs[lvl3(+v||0,s)];
   const ring=(v,max,id,c1,c2,R,W)=>{const C=2*Math.PI*R,p=Math.max(0,Math.min(1,v/max)),S=2*R+W+4;return`<svg viewBox="0 0 ${S} ${S}" class="ring-svg" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="#1c2433" stroke-width="${W}"/><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="url(#${id})" stroke-width="${W}" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 ${S/2} ${S/2})"/></svg>`};
   const cur=a&&a.semaine===semaineId(),jours=cur?+a.jours||0:0,DS=defisH();DI=DS.length?((DI%DS.length)+DS.length)%DS.length:0;const dfi=DS[DI],defiOk=dfi&&defiFait(a,dfi);
   const [a0,...aRest]=H.actus,nvC=nv?nv.c:"#22c55e";
   const stat=(ic,v,l,c)=>`<div class="hs"><span class="hs-ic">${IC[ic]}</span><div><b style="${c?`color:${c}`:""}">${v}</b><small>${l}</small></div></div>`;
   return`<div class="shell-home home2">
-  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.28-1" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
+  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.28-3" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
     <div class="h2-txt"><div class="h2-date"><span>${esc(new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}).toUpperCase())}</span><i></i></div>
       <h1>Salut <em>${esc(me.pseudo||"toi")}</em> ! <span class="wave" aria-hidden="true">👋</span></h1><p>Prêt à bouger aujourd'hui ?</p></div></section>
   ${vgHomeCard()}
@@ -3319,7 +3368,7 @@ async function ccImport(f){if(!f)return;CC.busy="Lecture du document…";CC.msg=
     CC.imp={nom:f.name,sheets,si:0,sens:"ligne",h:0,map:{},ia};ccDetect();CC.busy=""}
   catch(e){console.error(e);CC.busy="";CC.imp=null;CC.msg=e.message||String(e);CC.msgErr=true}
   if(route.name==="coCfg")rerenderKeep()}
-async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.28-1");
+async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.28-3");
   try{const mime=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":"image/jpeg"),r=await ia.lireTableau({fichiers:[{mime,base64:await fileToB64(f)}],cle:IAKEY});
     return((r&&r.tableaux)||[]).map((t,i)=>({nom:t.nom||`Tableau ${i+1}`,rows:(t.lignes||[]).map(l=>(Array.isArray(l)?l:[]).map(x=>String(x??"")))}))}
   catch(e){throw new Error(ia.iaMessage(e))}}
@@ -3606,8 +3655,10 @@ const STOCK_INT=[{id:"int-co",integre:true,titre:"Course d'orientation",cle:actK
 const QAFL_DEF={AFL1:12,AFL2:4,AFL3:4};
 const qid=()=>"q"+Math.random().toString(36).slice(2,9);
 function qNorm(q){q=q||{};const afl=["AFL1","AFL2","AFL3"].includes(q.afl)?q.afl:"AFL1";
-  return{titre:q.titre||"QCM",afl,carnet:q.carnet||"",sur:+q.sur>0?+q.sur:QAFL_DEF[afl],partiel:!!q.partiel,montrer:q.montrer!==false,melange:!!q.melange,
-    essais:[0,1,2,3].includes(+q.essais)?+q.essais:1,garder:q.garder==="derniere"?"derniere":"meilleure",
+  /* 2026.11.28-2 : mode entraînement (autant d'essais que l'élève veut, publié en continu) ou examen (une seule fois, surveillé) */
+  const mode=q.mode==="examen"||q.mode==="entrainement"?q.mode:(q.essais===undefined||+q.essais===1?"examen":"entrainement");
+  return{titre:q.titre||"QCM",mode,afl,carnet:q.carnet||"",sur:+q.sur>0?+q.sur:QAFL_DEF[afl],partiel:!!q.partiel,montrer:q.montrer!==false,melange:!!q.melange,
+    essais:mode==="examen"?1:0,garder:q.garder==="derniere"?"derniere":"meilleure",
     questions:(q.questions||[]).map(x=>({id:x.id||qid(),type:["une","plusieurs","vf"].includes(x.type)?x.type:"une",texte:String(x.texte||""),
       reponses:(x.type==="vf"?["Vrai","Faux"]:(x.reponses||["",""])).slice(0,8).map(String),points:+x.points>0?+x.points:1}))}}
 // Réponse correcte d'une question (indices)
@@ -3627,21 +3678,25 @@ function qHash(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);
 function qShuffle(arr,seed){const a=arr.map((x,i)=>[x,i]);let h=qHash(seed);for(let i=a.length-1;i>0;i--){h=Math.imul(h^(h>>>15),2246822519)>>>0;const j=h%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 function qcmOrdre(Q,uid){const qs=Q.melange?qShuffle(Q.questions,uid+Q.titre).map(x=>x[0]):Q.questions;
   return qs.map(q=>({q,ord:Q.melange&&q.type!=="vf"?qShuffle(q.reponses,uid+q.id).map(x=>x[1]):q.reponses.map((_,i)=>i)}))}
-const qOuvertPour=(cl,id)=>!!(cl&&cl.seanceJour&&cl.seanceJour.date===today()&&(cl.seanceJour.qcms||[]).includes(id));
+const qPubPour=(cl,id)=>!!(cl&&(cl.qcmsPub||[]).includes(id));
+const qOuvertPour=(cl,id)=>!!(cl&&((cl.seanceJour&&cl.seanceJour.date===today()&&(cl.seanceJour.qcms||[]).includes(id))||qPubPour(cl,id)));
 const qEssaisRest=(Q,rep)=>Q.essais===0?Infinity:Q.essais-((rep&&rep.essais)||0);
 
 /* ---------- Prof : éditeur ---------- */
 let QE=null;
-async function openQcmEd(id){RETRY=()=>openQcmEd(id);go("loading",{msg:"Ouverture du QCM…"});
+async function openQcmEd(id,opt){opt=opt||{};RETRY=()=>openQcmEd(id);go("loading",{msg:opt.files?"Préparation du QCM…":"Ouverture du QCM…"});
   try{if(!dossier)throw{code:"not-found"};await loadClasses();let q=null,c=null;
     if(id){[q,c]=await Promise.all([fb.getQcm(id),fb.getQcmCle(id).catch(()=>null)]);if(!q)throw{code:"not-found"}}
-    const Q=qNorm(q||{titre:"QCM · "+dossier.titre,carnet:((dossier.items||[]).find(x=>x.t==="carnet")||{}).id||""});
-    QE={id:id||null,Q,cle:clone((c&&c.cle)||{}),dirty:!id,tab:"q",res:{},ia:{busy:false,err:""},cls:classes.filter(cl=>(cl.dossiers||[]).includes(dossier.id))};
-    go("qcmEd")}catch(e){console.error(e);go("error",{msg:authMsg(e)})}}
+    const Q=qNorm(q||{titre:"QCM · "+dossier.titre,mode:"entrainement",carnet:((dossier.items||[]).find(x=>x.t==="carnet")||{}).id||""});
+    QE={id:id||null,Q,cle:clone((c&&c.cle)||{}),expl:clone((c&&c.expl)||{}),dirty:!id,tab:"q",res:{},ia:{busy:false,err:""},cls:classes.filter(cl=>(cl.dossiers||[]).includes(dossier.id))};
+    go("qcmEd");
+    // QCM créé directement depuis un PDF (bouton de la page de l'activité) : l'IA part tout de suite
+    if(opt.files&&opt.files.length){QE.ia.files=opt.files;QE.ia.garder=true;if(opt.files[0].name)QE.Q.titre="QCM · "+opt.files[0].name.replace(/\.[a-z0-9]+$/i,"").slice(0,60);qeIa()}}
+  catch(e){console.error(e);go("error",{msg:authMsg(e)})}}
 function qeAflInfo(){const Q=QE.Q,it=dossierItems.find(x=>x.id===Q.carnet);let p=Q.afl==="AFL1"?12:4;
   if(Q.afl==="AFL1"&&it){try{const M=it.M||normModele(it.doc.modele||it.doc.brouillon);const b=M.bareme&&M.bareme.afl1;if(b&&b.max)p=b.max}catch(e){}}
   const qp=Math.min(Q.sur,p);return`L'${Q.afl} vaut ${p} points${Q.afl!=="AFL1"?" (selon la répartition choisie par l'élève, 4 par défaut)":""} : le QCM en apporte ${fmtN(qp)}${p>qp?`, les ${fmtN(p-qp)} autres viennent du carnet`:""}.`}
-function vQcmEd(){const Q=QE.Q,cars=dossierItems.filter(x=>x.t==="carnet"),fis=dossierItems.filter(x=>x.t==="fiche");
+function vQcmEd(){const Q=QE.Q,cars=dossierItems.filter(x=>x.t==="carnet"),fis=dossierItems.filter(x=>x.t==="fiche"),EX=Q.mode==="examen";
   const qh=Q.questions.map((q,i)=>{const bon=QE.cle[q.id]||[];return`<section class="card stack qe-q" style="gap:8px">
     <div class="row" style="gap:6px"><b>Question ${i+1}</b><span class="spacer"></span><select data-qe="type" data-i="${i}" aria-label="Type"><option value="une" ${q.type==="une"?"selected":""}>Une bonne réponse</option><option value="plusieurs" ${q.type==="plusieurs"?"selected":""}>Plusieurs bonnes réponses</option><option value="vf" ${q.type==="vf"?"selected":""}>Vrai / faux</option></select>
       <label class="hint" style="display:flex;gap:4px;align-items:center">Points <input data-qe="points" data-i="${i}" value="${q.points}" inputmode="decimal" style="width:50px"></label>
@@ -3650,75 +3705,104 @@ function vQcmEd(){const Q=QE.Q,cars=dossierItems.filter(x=>x.t==="carnet"),fis=d
     <div class="stack" style="gap:4px">${q.reponses.map((r,k)=>`<div class="row" style="gap:6px;flex-wrap:nowrap"><label class="qe-ok" title="Bonne réponse"><input type="${q.type==="plusieurs"?"checkbox":"radio"}" name="qe-ok-${i}" data-qe="ok" data-i="${i}" data-k="${k}" ${bon.includes(k)?"checked":""}> ✓</label>
       ${q.type==="vf"?`<span style="flex:1">${esc(r)}</span>`:`<input data-qe="rep" data-i="${i}" data-k="${k}" value="${esc(r)}" placeholder="Réponse ${k+1}" style="flex:1">${q.reponses.length>2?`<button class="btn ghost small" data-act="qeDelR" data-i="${i}" data-k="${k}" aria-label="Retirer la réponse">✕</button>`:""}`}</div>`).join("")}</div>
     ${q.type!=="vf"&&q.reponses.length<8?`<button class="btn ghost small" data-act="qeAddR" data-i="${i}" style="align-self:flex-start">+ Réponse</button>`:""}
+    <textarea data-qe="expl" data-i="${i}" rows="2" class="qe-expl" placeholder="💡 Explication de la bonne réponse (montrée dans la correction, facultatif)">${esc(QE.expl[q.id]||"")}</textarea>
     ${bon.length?"":`<p class="err" style="margin:0">Cochez la ou les bonnes réponses (✓).</p>`}</section>`}).join("");
   const sel=(k,opts,v)=>`<select data-qe="${k}">${opts.map(([a,l])=>`<option value="${a}" ${String(v)===String(a)?"selected":""}>${l}</option>`).join("")}</select>`;
+  const modeC=`<section class="card stack" style="gap:10px"><h3>Comment les élèves font ce QCM ?</h3>
+    <div class="qe-modes"><label class="qe-mode${EX?"":" on"}"><input type="radio" name="qe-mode" data-qe="mode" value="entrainement" ${EX?"":"checked"}><b>🏋️ Entraînement</b><span>L'élève le refait autant de fois qu'il veut, tant que le QCM est publié pour sa classe. Correction après chaque essai.</span></label>
+      <label class="qe-mode${EX?" on":""}"><input type="radio" name="qe-mode" data-qe="mode" value="examen" ${EX?"checked":""}><b>📝 Examen</b><span>Une seule fois. S'il quitte la page avant d'avoir validé, vous recevez une alerte et son QCM est bloqué jusqu'à ce que vous le laissiez reprendre.</span></label></div>
+    ${EX?`<p class="hint" style="margin:0">🔔 Gardez l'appli ouverte sur votre téléphone pendant l'examen (n'importe quelle page) : l'alerte s'affiche, avec vibration et son.${"Notification" in window&&Notification.permission==="default"?` <button class="btn ghost small" data-act="qeNotif">Activer aussi les notifications</button>`:""}</p>`:""}</section>`;
   const reg=`<section class="card stack" style="gap:10px"><h3>Réglages</h3>
     <label class="f">Titre<input data-qe="titre" value="${esc(Q.titre)}" maxlength="80"></label>
     <div class="grid2"><label class="f">Compte pour${sel("afl",[["AFL1","AFL1"],["AFL2","AFL2"],["AFL3","AFL3"]],Q.afl)}</label>
       <label class="f">Noté sur (points)<input data-qe="sur" value="${fmtN(Q.sur)}" inputmode="decimal"></label></div>
     <label class="f">Carnet où la note est reportée<select data-qe="carnet"><option value="">— Aucun (note seule)</option>${cars.map(c=>`<option value="${c.id}" ${Q.carnet===c.id?"selected":""}>${esc(c.titre)}</option>`).join("")}</select></label>
     ${Q.carnet?`<p class="hint" style="margin:0">${qeAflInfo()}</p>`:""}
-    <div class="grid2"><label class="f">Essais${sel("essais",[[1,"Une seule chance"],[2,"2 essais"],[3,"3 essais"],[0,"Illimité tant qu'il est ouvert"]],Q.essais)}</label>
-      ${Q.essais!==1?`<label class="f">Note gardée${sel("garder",[["meilleure","La meilleure"],["derniere","La dernière"]],Q.garder)}</label>`:"<span></span>"}</div>
+    ${EX?"":`<label class="f">Note gardée${sel("garder",[["meilleure","Le meilleur essai"],["derniere","Le dernier essai"]],Q.garder)}</label>`}
     <label class="chk"><input type="checkbox" data-qe="partiel" ${Q.partiel?"checked":""}> Plusieurs bonnes réponses : points partiels (bonnes − fausses), sinon tout ou rien</label>
-    <label class="chk"><input type="checkbox" data-qe="montrer" ${Q.montrer?"checked":""}> Montrer la correction à l'élève à la fin</label>
+    <label class="chk"><input type="checkbox" data-qe="montrer" ${Q.montrer?"checked":""}> Montrer la correction et les explications à l'élève ${EX?"une fois le QCM validé":"après chaque essai"}</label>
     <label class="chk"><input type="checkbox" data-qe="melange" ${Q.melange?"checked":""}> Mélanger les questions et les réponses (ordre différent pour chaque élève)</label></section>`;
-  const iaC=`<section class="card stack" style="gap:8px"><h3>✨ Créer les questions à partir d'une fiche</h3>
-    <label class="f">Fiche de l'activité<select id="qe-fi"><option value="">—</option>${fis.map(f=>`<option value="${f.id}">${esc(f.titre)}</option>`).join("")}</select></label>
-    <label class="f">ou un fichier (PDF, photo)<input type="file" id="qe-file" accept="application/pdf,image/*" multiple></label>
+  const nf=(QE.ia.files||[]).length;
+  const iaC=`<section class="card stack qe-ia" style="gap:8px"><h3>✨ Créer les questions avec l'IA</h3><p class="hint" style="margin:0">L'IA lit le document et écrit les questions, les bonnes réponses et les explications. Vous les vérifiez et les modifiez ensuite, avant de publier.</p>
+    <label class="qe-pdf"><input type="file" id="qe-file" accept="application/pdf,image/*" multiple hidden><span class="btn">📄 Choisir un PDF ou une photo sur l'appareil</span><span class="hint">${nf?esc(QE.ia.files.map(f=>f.name).join(", ")):"Aucun fichier choisi"}</span></label>
+    ${nf?`<label class="chk"><input type="checkbox" id="qe-keep" ${QE.ia.garder!==false?"checked":""}> Ranger aussi ce document dans les fiches de l'activité (les élèves pourront le relire)</label>`:""}
+    <label class="f">ou une fiche déjà dans l'activité<select id="qe-fi"><option value="">—</option>${fis.map(f=>`<option value="${f.id}">${esc(f.titre)}</option>`).join("")}</select></label>
     <label class="f">ou du texte<textarea id="qe-txt" rows="3" placeholder="Collez un cours, des règles…"></textarea></label>
-    <div class="grid2"><label class="f">Nombre de questions<input id="qe-nb" value="10" inputmode="numeric"></label><label class="f">Consignes (facultatif)<input id="qe-cons" placeholder="niveau 2nde, règles de sécurité…"></label></div>
-    <button class="btn primary" data-act="qeIa" ${QE.ia.busy?"disabled":""}>${QE.ia.busy?"L'IA écrit les questions…":"✨ Créer les questions"}</button>${QE.ia.busy?`<button type="button" class="btn ghost small" data-act="iaStop">✕ Annuler</button>`:""}<p class="err" id="qe-err" style="margin:0">${esc(QE.ia.err||"")}</p></section>`;
-  const dispo=`<section class="card stack" style="gap:8px"><h3>Disponibilité et résultats</h3>
-    ${QE.id?(QE.cls.length?QE.cls.map(cl=>{const o=qOuvertPour(cl,QE.id),r=QE.res[cl.id];return`<div class="qe-cl"><div class="row"><b>${esc(cl.nom)}</b><span class="hint">${o?"Ouvert aujourd'hui":"Fermé"}</span><span class="spacer"></span>
-      <button class="btn small ${o?"":"primary"}" data-act="${o?"qeFermer":"qeOuvrir"}" data-c="${cl.id}">${o?"Fermer":"Rendre disponible aujourd'hui"}</button><button class="btn small" data-act="qeRes" data-c="${cl.id}">${r?"Masquer":"Résultats"}</button></div>${r?vQeRes(cl,r):""}</div>`}).join("")
-      :`<p class="hint" style="margin:0">Activez d'abord cette activité dans une classe.</p>`):`<p class="hint" style="margin:0">Enregistrez le QCM pour pouvoir l'ouvrir aux élèves.</p>`}</section>`;
+    <div class="grid2"><label class="f">Nombre de questions<input id="qe-nb" value="${QE.ia.nb||10}" inputmode="numeric"></label><label class="f">Consignes (facultatif)<input id="qe-cons" placeholder="niveau 2nde, règles de sécurité…"></label></div>
+    <button class="btn primary" data-act="qeIa" ${QE.ia.busy?"disabled":""}>${QE.ia.busy?esc(QE.ia.etape||"L'IA écrit les questions…"):"✨ Créer les questions"}</button>${QE.ia.busy?`<button type="button" class="btn ghost small" data-act="iaStop">✕ Annuler</button>`:""}<p class="err" id="qe-err" style="margin:0">${esc(QE.ia.err||"")}</p></section>`;
+  const dispo=`<section class="card stack" style="gap:8px"><h3>Publier pour les classes</h3>
+    <p class="hint" style="margin:0">${EX?"Examen : le QCM est ouvert seulement aujourd'hui, pour la classe choisie.":"Entraînement : le QCM reste disponible pour la classe jusqu'à ce que vous le retiriez."} Tant qu'il n'est pas publié, les élèves ne le voient pas.</p>
+    ${QE.id?(QE.cls.length?QE.cls.map(cl=>{const o=EX?qOuvertPour(cl,QE.id):qPubPour(cl,QE.id),r=QE.res[cl.id];return`<div class="qe-cl"><div class="row"><b>${esc(cl.nom)}</b><span class="hint">${o?(EX?"🟢 Examen ouvert aujourd'hui":"🟢 Publié"):"Non publié"}</span><span class="spacer"></span>
+      <button class="btn small ${o?"":"primary"}" data-act="${o?"qeFermer":"qeOuvrir"}" data-c="${cl.id}">${o?(EX?"Fermer":"Retirer"):(EX?"📢 Ouvrir l'examen aujourd'hui":"📢 Publier")}</button><button class="btn small" data-act="qeRes" data-c="${cl.id}">${r?"Masquer":"Résultats"}</button></div>${r?vQeRes(cl,r):""}</div>`}).join("")
+      :`<p class="hint" style="margin:0">Activez d'abord cette activité dans une classe.</p>`):`<p class="hint" style="margin:0">Enregistrez le QCM pour pouvoir le publier.</p>`}</section>`;
+  const vide=!Q.questions.length;
   return`<div class="stack"><div class="row"><button class="btn ghost small" data-act="qeBack">← ${esc(dossier.titre)}</button><span class="spacer"></span>${QE.id?`<button class="btn danger small" data-act="qeDel">Supprimer</button>`:""}<button class="btn small" data-act="qeTry">▶ Essayer</button><button class="btn primary small" data-act="qeSave" ${QE.dirty?"":"disabled"}>${QE.dirty?"Enregistrer":"Enregistré ✓"}</button></div>
-  <section class="class-hero"><span class="eyebrow">📝 QCM · ${esc(dossier.titre)}</span><h2>${esc(Q.titre)}</h2></section>
-  ${reg}${dispo}${iaC}
+  <section class="class-hero"><span class="eyebrow">📝 QCM · ${esc(dossier.titre)} · ${EX?"Examen":"Entraînement"}</span><h2>${esc(Q.titre)}</h2></section>
+  ${vide?iaC+modeC:modeC}${reg}${dispo}${vide?"":iaC}
   <div class="sec-h"><h3>Questions (${Q.questions.length})</h3><span class="spacer"></span><span class="hint">Total : ${fmtN(Q.questions.reduce((a,q)=>a+q.points,0))} pts → ramené sur ${fmtN(Q.sur)}</span></div>
   ${qh||`<p class="hint">Aucune question : ajoutez-en ou créez-les avec l'IA.</p>`}
   <button class="btn" data-act="qeAddQ">+ Question</button></div>`}
+const QX_ETAT={"en cours":"✍️ en cours",bloque:"🔒 bloqué",autorise:"✅ autorisé à reprendre",termine:"terminé"};
 function vQeRes(cl,r){if(r.load)return`<p class="hint">Chargement…</p>`;if(r.err)return`<p class="err">${esc(r.err)}</p>`;
-  const Q=QE.Q,rows=r.eleves.map(e=>{const rep=r.reps.find(x=>x.eleveUid===e.id),n=rep?qcmRetenue(Q,QE.cle,rep):null;
-    return`<tr><td><strong>N°${e.numero}</strong>${getReperes(cl.id)[e.id]?` ${esc(getReperes(cl.id)[e.id])}`:""} <code>${esc(e.login)}</code></td><td class="n">${n?`<strong>${fmtN(n.note)}</strong><span class="hint"> / ${fmtN(Q.sur)}</span>`:"–"}</td><td class="n">${rep?rep.essais||1:"–"}</td>
-    <td class="hint">${rep&&(rep.prec||[]).length?[...rep.prec.map(p=>qcmNote(Q,QE.cle,p.r).note),qcmNote(Q,QE.cle,rep.reponses).note].map(fmtN).join(" → "):""}</td>
-    <td>${rep?`<button class="btn ghost small" data-act="qeZero" data-c="${cl.id}" data-id="${rep.id}">Remettre à zéro</button>`:""}</td></tr>`}).join("");
-  return`<div class="scroll"><table class="suivi"><thead><tr><th>Élève</th><th class="n">Note</th><th class="n">Essais</th><th>Historique</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="hint">Aucun élève.</td></tr>'}</tbody></table></div>
-    <p class="hint" style="margin:4px 0 0">${r.reps.length} réponse${r.reps.length>1?"s":""} · note ${Q.garder==="derniere"?"du dernier essai":"du meilleur essai"}. « Remettre à zéro » efface tous les essais de l'élève (absence, problème technique).</p>`}
-async function qeLoadRes(cid){QE.res[cid]={load:true};rerenderKeep();
-  try{const[el,reps]=await Promise.all([fb.listEleves(cid),fb.listQcmReps(QE.id,me.uid,cid)]);QE.res[cid]={eleves:el.sort((a,b)=>(a.numero||0)-(b.numero||0)),reps}}
+  const Q=QE.Q,EX=Q.mode==="examen"||(r.exams||[]).length,rows=r.eleves.map(e=>{const rep=r.reps.find(x=>x.eleveUid===e.id),n=rep?qcmRetenue(Q,QE.cle,rep):null,x=(r.exams||[]).find(z=>z.eleveUid===e.id),ns=x?(x.sorties||[]).length:0;
+    return`<tr><td><strong>N°${e.numero}</strong>${getReperes(cl.id)[e.id]?` ${esc(getReperes(cl.id)[e.id])}`:""} <code>${esc(e.login)}</code></td><td class="n">${n?`<strong>${fmtN(n.note)}</strong><span class="hint"> / ${fmtN(Q.sur)}</span>`:"–"}</td>
+    ${EX?`<td>${x?`<span class="${x.etat==="bloque"?"err":""}">${rep?"terminé":QX_ETAT[x.etat]||""}</span>${ns?`<br><span class="hint">⚠️ ${ns} sortie${ns>1?"s":""}</span>`:""}${x.etat==="bloque"?` <button class="btn small primary" data-act="qxOk" data-id="${x.id}" data-c="${cl.id}">Laisser reprendre</button>`:""}`:"–"}</td>`:`<td class="n">${rep?rep.essais||1:"–"}</td>
+    <td class="hint">${rep&&(rep.prec||[]).length?[...rep.prec.slice(-6).map(p=>qcmNote(Q,QE.cle,p.r).note),qcmNote(Q,QE.cle,rep.reponses).note].map(fmtN).join(" → "):""}</td>`}
+    <td>${rep||x?`<button class="btn ghost small" data-act="qeZero" data-c="${cl.id}" data-id="${QE.id}__${e.id}">Remettre à zéro</button>`:""}</td></tr>`}).join("");
+  return`<div class="scroll"><table class="suivi"><thead><tr><th>Élève</th><th class="n">Note</th>${EX?"<th>Surveillance</th>":`<th class="n">Essais</th><th>Historique</th>`}<th></th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="hint">Aucun élève.</td></tr>'}</tbody></table></div>
+    <p class="hint" style="margin:4px 0 0">${r.reps.length} réponse${r.reps.length>1?"s":""}${EX?" · « sortie » = l'élève a quitté la page du QCM avant de valider":` · note ${Q.garder==="derniere"?"du dernier essai":"du meilleur essai"}`}. « Remettre à zéro » efface les réponses de l'élève (absence, problème technique) : il pourra refaire le QCM s'il est ouvert.</p>`}
+async function qeLoadRes(cid){if(!QE.res[cid]||QE.res[cid].err)QE.res[cid]={load:true};rerenderKeep();
+  try{const[el,reps,exams]=await Promise.all([fb.listEleves(cid),fb.listQcmReps(QE.id,me.uid,cid),fb.listQcmExams(QE.id,me.uid,cid).catch(()=>[])]);QE.res[cid]={eleves:el.sort((a,b)=>(a.numero||0)-(b.numero||0)),reps,exams}}
   catch(e){QE.res[cid]={err:authMsg(e)}}if(route.name==="qcmEd")rerenderKeep()}
 async function qeSave(){const Q=QE.Q,bad=Q.questions.findIndex(q=>!q.texte.trim()||!(QE.cle[q.id]||[]).length);
   if(!Q.questions.length){toast("Ajoutez au moins une question");return false}
   if(bad>=0){toast(`Question ${bad+1} : énoncé ou bonne réponse manquant`);return false}
-  const id=QE.id||"qcm_"+Math.random().toString(36).slice(2,10),cle={};Q.questions.forEach(q=>cle[q.id]=(QE.cle[q.id]||[]).filter(k=>k<q.reponses.length));
-  try{await fb.setQcm(id,{profId:me.uid,dossierId:dossier.id,...clone(Q)});await fb.setQcmCle(id,{profId:me.uid,cle});
+  const id=QE.id||"qcm_"+Math.random().toString(36).slice(2,10),cle={},expl={};Q.questions.forEach(q=>{cle[q.id]=(QE.cle[q.id]||[]).filter(k=>k<q.reponses.length);const e=String(QE.expl[q.id]||"").trim();if(e)expl[q.id]=e.slice(0,1500)});
+  try{await fb.setQcm(id,{profId:me.uid,dossierId:dossier.id,...clone(Q)});await fb.setQcmCle(id,{profId:me.uid,cle,expl});
     if(!QE.id){QE.id=id;await dosItems([...(dossier.items||[]),{t:"qcm",id}]);dossierItems.push({t:"qcm",id,titre:Q.titre,q:Q,pub:true})}
     else{const it=dossierItems.find(x=>x.id===id);if(it){it.titre=Q.titre;it.q=Q}}
+    // Passé en examen : il n'est plus publié en continu (il s'ouvre jour par jour)
+    if(Q.mode==="examen")for(const cl of QE.cls)if(qPubPour(cl,id)){const pub=(cl.qcmsPub||[]).filter(x=>x!==id);await fb.updateClasse(cl.id,{qcmsPub:pub});cl.qcmsPub=pub}
     QE.dirty=false;toast("QCM enregistré");rerenderKeep();return true}catch(e){toast(authMsg(e));return false}}
-// Ouvre / ferme le QCM pour aujourd'hui dans une classe (séance d'aujourd'hui)
+// Publie / retire le QCM pour une classe : entraînement = en continu (classes.qcmsPub) ; examen = aujourd'hui (séance d'aujourd'hui)
 async function qeOuvrir(cid,ouvrir){const cl=QE.cls.find(c=>c.id===cid);if(!cl)return;if(QE.dirty&&!(await qeSave()))return;
-  let sj=cl.seanceJour&&cl.seanceJour.date===today()?clone(cl.seanceJour):{date:today(),dossierId:dossier.id,titre:dossier.titre,items:[],qcms:[]};
-  sj.items=(sj.items||[]).filter(x=>x.id!==QE.id);sj.qcms=(sj.qcms||[]).filter(x=>x!==QE.id);
-  if(ouvrir){sj.items.push({id:QE.id,t:"qcm",titre:QE.Q.titre,...(sj.dossierId!==dossier.id?{d:dossier.id}:{})});sj.qcms.push(QE.id)}
-  try{await fb.updateClasse(cid,{seanceJour:sj});cl.seanceJour=sj;const c2=classes.find(c=>c.id===cid);if(c2)c2.seanceJour=sj;toast(ouvrir?`QCM disponible aujourd'hui pour ${cl.nom}`:"QCM fermé");rerenderKeep()}catch(e){toast(authMsg(e))}}
-async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;if(route.name==="qcmEd")rerenderKeep()};
-  const fid=$("#qe-fi").value,files=[...($("#qe-file").files||[])],texte=$("#qe-txt").value.trim(),nb=Math.max(1,Math.min(30,parseInt($("#qe-nb").value)||10)),consignes=$("#qe-cons").value.trim();
-  if(!fid&&!files.length&&!texte){err("Choisissez une fiche, un fichier ou collez un texte.");return}
-  QE.ia={busy:true,err:""};rerenderKeep();
+  const EX=QE.Q.mode==="examen",patch={};
+  if(!EX||!ouvrir){const pub=(cl.qcmsPub||[]).filter(x=>x!==QE.id);if(ouvrir)pub.push(QE.id);if(pub.length!==(cl.qcmsPub||[]).length)patch.qcmsPub=pub}
+  if(EX||!ouvrir){let sj=cl.seanceJour&&cl.seanceJour.date===today()?clone(cl.seanceJour):{date:today(),dossierId:dossier.id,titre:dossier.titre,items:[],qcms:[]};
+    const avant=(sj.qcms||[]).includes(QE.id);sj.items=(sj.items||[]).filter(x=>x.id!==QE.id);sj.qcms=(sj.qcms||[]).filter(x=>x!==QE.id);
+    if(ouvrir){sj.items.push({id:QE.id,t:"qcm",titre:QE.Q.titre,...(sj.dossierId!==dossier.id?{d:dossier.id}:{})});sj.qcms.push(QE.id)}
+    if(ouvrir||avant)patch.seanceJour=sj}
+  if(!Object.keys(patch).length){rerenderKeep();return}
+  try{await fb.updateClasse(cid,patch);Object.assign(cl,patch);const c2=classes.find(c=>c.id===cid);if(c2)Object.assign(c2,patch);toast(ouvrir?(EX?`Examen ouvert aujourd'hui pour ${cl.nom}`:`QCM publié pour ${cl.nom}`):"QCM retiré");rerenderKeep()}catch(e){toast(authMsg(e))}}
+async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";if(route.name==="qcmEd")rerenderKeep()};
+  const el=id=>document.getElementById(id),fid=(el("qe-fi")||{}).value||"",files=QE.ia.files||[],texte=((el("qe-txt")||{}).value||"").trim(),nb=Math.max(1,Math.min(30,parseInt((el("qe-nb")||{}).value)||QE.ia.nb||10)),consignes=((el("qe-cons")||{}).value||"").trim();
+  if(el("qe-keep"))QE.ia.garder=el("qe-keep").checked;
+  if(!fid&&!files.length&&!texte){err("Choisissez un PDF, une fiche ou collez un texte.");return}
+  QE.ia={...QE.ia,busy:true,err:"",nb,etape:"Lecture du document…"};rerenderKeep();
   try{const fichiers=[];let txt=texte;
     if(fid){const f=dossierItems.find(x=>x.id===fid).f;if(f.type==="texte")txt=(txt?txt+"\n\n":"")+(f.texte||"");
       else{const parts=await fb.getFicheParts(fid);if(f.type==="pdf")fichiers.push({mime:"application/pdf",base64:parts.map(p=>p.data).join("")});else parts.forEach(p=>fichiers.push({mime:p.mime||"image/jpeg",base64:p.data}))}}
-    for(const f of files)fichiers.push({mime:f.type||"application/pdf",base64:await fileToB64(f)});
-    const ia=await import("./ia.js?v=2026.11.28-1");const r=await ia.genererQcm({fichiers,texte:txt,nb,consignes,cle:IAKEY});
-    const add=qNorm({questions:(r.questions||[])}).questions;(r.questions||[]).forEach((x,k)=>{const q=add[k];if(!q)return;QE.cle[q.id]=(x.bonnes||[]).map(Number).filter(n=>n>=0&&n<q.reponses.length)});
-    if(!add.length)throw new Error("Réponse de l'IA illisible.");QE.Q.questions.push(...add);QE.dirty=true;QE.ia={busy:false,err:""};toast(`${add.length} question${add.length>1?"s":""} ajoutée${add.length>1?"s":""} : vérifiez-les`);if(route.name==="qcmEd")rerenderKeep()}
-  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.28-1");m=ia.iaMessage(e)}catch(x){}err(m)}}
+    for(const f of files){if(f.size>15e6)throw new Error(`« ${f.name} » est trop lourd (15 Mo au plus).`);fichiers.push({mime:f.type||"application/pdf",base64:await fileToB64(f)})}
+    QE.ia.etape="L'IA écrit les questions…";if(route.name==="qcmEd")rerenderKeep();
+    const ia=await import("./ia.js?v=2026.11.28-3");const r=await ia.genererQcm({fichiers,texte:txt,nb,consignes,cle:IAKEY});
+    const add=qNorm({questions:(r.questions||[])}).questions;(r.questions||[]).forEach((x,k)=>{const q=add[k];if(!q)return;QE.cle[q.id]=(x.bonnes||[]).map(Number).filter(n=>n>=0&&n<q.reponses.length);if(x.explication)QE.expl[q.id]=String(x.explication).slice(0,1500)});
+    if(!add.length)throw new Error("Réponse de l'IA illisible.");QE.Q.questions.push(...add);QE.dirty=true;
+    // Le document importé est rangé dans les fiches de l'activité (si la case est cochée)
+    const garder=files.length&&QE.ia.garder!==false;QE.ia={busy:false,err:"",nb,files:garder?[]:files,garder:QE.ia.garder};
+    toast(`${add.length} question${add.length>1?"s":""} ajoutée${add.length>1?"s":""} : vérifiez-les puis enregistrez`);if(route.name==="qcmEd")rerenderKeep();
+    if(garder)qeRangerFiches(files)}
+  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.28-3");m=ia.iaMessage(e)}catch(x){}err(m)}}
+async function qeRangerFiches(files){const added=[];let ordre=dossierItems.filter(x=>x.t==="fiche").reduce((m,x)=>Math.max(m,(x.f&&x.f.ordre)||0),0);
+  try{for(const f of files){const t=f.name.replace(/\.[a-z0-9]+$/i,"").slice(0,80)||"Document";
+      const r=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)?await pdfParts(f,()=>{}):{type:"images",parts:await imageParts(f)};
+      const meta={profId:me.uid,activite:dossier.id,titre:t,type:r.type,ordre:++ordre},id=await fb.addFiche(meta,r.parts);added.push(id);dossierItems.push({t:"fiche",id,titre:t,f:{id,...meta,nb:r.parts.length}})}
+    await dosItems([...(dossier.items||[]),...added.map(id=>({t:"fiche",id}))]);toast(`Document rangé dans les fiches de « ${dossier.titre} »`);if(route.name==="qcmEd")rerenderKeep()}
+  catch(e){console.warn(e);toast("Le document n'a pas pu être rangé dans les fiches : "+(e&&e.code?authMsg(e):String(e&&e.message||e)))}}
 function qeField(t){const k=t.dataset.qe,i=+t.dataset.i,Q=QE.Q,q=Q.questions[i];let re=false;
   if(k==="titre")Q.titre=t.value;else if(k==="sur"){const v=parseFloat(String(t.value).replace(",","."));if(v>0)Q.sur=v;re=true}
   else if(["afl","carnet","garder"].includes(k)){Q[k]=t.value;if(k==="afl")Q.sur=QAFL_DEF[t.value];re=true}
-  else if(k==="essais"){Q.essais=+t.value;re=true}else if(["partiel","montrer","melange"].includes(k))Q[k]=t.checked;
+  else if(k==="mode"){Q.mode=t.value==="examen"?"examen":"entrainement";Q.essais=Q.mode==="examen"?1:0;re=true}else if(["partiel","montrer","melange"].includes(k))Q[k]=t.checked;
+  else if(k==="expl")QE.expl[q.id]=t.value;
   else if(k==="texte")q.texte=t.value;else if(k==="rep")q.reponses[+t.dataset.k]=t.value;
   else if(k==="points"){const v=parseFloat(String(t.value).replace(",","."));if(v>0)q.points=v}
   else if(k==="type"){q.type=t.value;if(q.type==="vf")q.reponses=["Vrai","Faux"];else if(q.reponses.join()==="Vrai,Faux")q.reponses=["",""];if(q.type!=="plusieurs")QE.cle[q.id]=(QE.cle[q.id]||[]).slice(0,1);re=true}
@@ -3735,7 +3819,9 @@ function qeClick(a,b){if(!QE)return false;const i=+b.dataset.i,Q=QE.Q;
   if(a==="qeIa"){if(!QE.ia.busy)qeIa();return true}
   if(a==="qeOuvrir"||a==="qeFermer"){qeOuvrir(b.dataset.c,a==="qeOuvrir");return true}
   if(a==="qeRes"){const c=b.dataset.c;if(QE.res[c]){delete QE.res[c];rerenderKeep()}else qeLoadRes(c);return true}
-  if(a==="qeZero"){confirmBox("Remettre à zéro ?","Tous les essais de cet élève seront effacés : il pourra refaire le QCM s'il est ouvert.","Remettre à zéro",async()=>{try{await fb.deleteQcmRep(b.dataset.id);closeModal();qeLoadRes(b.dataset.c)}catch(x){closeModal();toast(authMsg(x))}},true);return true}
+  if(a==="qeZero"){confirmBox("Remettre à zéro ?","Les réponses de cet élève (et son suivi d'examen) seront effacées : il pourra refaire le QCM s'il est ouvert.","Remettre à zéro",async()=>{try{await fb.deleteQcmRep(b.dataset.id).catch(x=>{if(x&&x.code!=="not-found")throw x});await fb.deleteQcmExam(b.dataset.id).catch(()=>{});closeModal();qeLoadRes(b.dataset.c)}catch(x){closeModal();toast(authMsg(x))}},true);return true}
+  if(a==="qxOk"){qaAutoriser(b.dataset.id).then(()=>qeLoadRes(b.dataset.c));return true}
+  if(a==="qeNotif"){try{Notification.requestPermission().then(()=>rerenderKeep())}catch(e){}return true}
   if(a==="qeTry"){QV={Q:clone(Q),cle:clone(QE.cle),rep:null,sel:{},prof:true,back:"qcmEd",ord:qcmOrdre(Q,"essai"),fini:false};go("qcm");return true}
   if(a==="qeDel"){confirmBox("Supprimer ce QCM ?","Les questions, le corrigé et sa place dans la séance d'aujourd'hui sont supprimés. Les réponses déjà données restent en base.","Supprimer",async()=>{
       try{for(const cl of QE.cls)if(qOuvertPour(cl,QE.id)||(cl.seanceJour&&(cl.seanceJour.items||[]).some(x=>x.id===QE.id))){const sj=clone(cl.seanceJour);sj.items=(sj.items||[]).filter(x=>x.id!==QE.id);sj.qcms=(sj.qcms||[]).filter(x=>x!==QE.id);await fb.updateClasse(cl.id,{seanceJour:sj});cl.seanceJour=sj}
@@ -3746,47 +3832,127 @@ function qeClick(a,b){if(!QE)return false;const i=+b.dataset.i,Q=QE.Q;
 let QV=null;
 async function openQcmEleve(id,back){RETRY=()=>openQcmEleve(id,back);go("loading",{msg:"Ouverture du QCM…"});
   try{const Q0=await fb.getQcm(id);if(!Q0)throw{code:"not-found"};const Q=qNorm(Q0);
-    if(VUE){let cle={};try{cle=((await fb.getQcmCle(id))||{}).cle||{}}catch(e){}QV={id,Q,cle,rep:null,sel:{},prof:true,back:back||"dossier",ord:qcmOrdre(Q,me.uid),fini:false};go("qcm");return}
-    const[rep,cl]=await Promise.all([fb.getQcmRep(id+"__"+me.uid).catch(()=>null),fb.getClasse(me.classeId).catch(()=>eleveClasse)]);if(cl)eleveClasse=cl;
-    let cle=null;if(rep){try{cle=((await fb.getQcmCle(id))||{}).cle||null}catch(e){}}
-    QV={id,Q,cle,rep,sel:{},prof:false,back:back||"dossier",ord:qcmOrdre(Q,me.uid),fini:!!rep};go("qcm")}
+    if(VUE){let c={};try{c=(await fb.getQcmCle(id))||{}}catch(e){}QV={id,Q,cle:c.cle||{},expl:c.expl||{},rep:null,sel:{},prof:true,back:back||"dossier",ord:qcmOrdre(Q,me.uid),fini:false};go("qcm");return}
+    const rid=id+"__"+me.uid,EX=Q.mode==="examen";
+    const[rep,cl,xs]=await Promise.all([fb.getQcmRep(rid).catch(()=>null),fb.getClasse(me.classeId).catch(()=>eleveClasse),EX?fb.getQcmExam(rid).catch(()=>null):null]);if(cl)eleveClasse=cl;
+    let cle=null,expl={};if(rep){try{const c=(await fb.getQcmCle(id))||{};cle=c.cle||null;expl=c.expl||{}}catch(e){}}
+    QV={id,Q,cle,expl,rep,sel:{},prof:false,back:back||"dossier",ord:qcmOrdre(Q,me.uid),fini:!!rep};
+    // Examen déjà commencé : on reprend là où il en était (s'il était « en cours », il a quitté la page : bloqué)
+    if(EX&&!rep&&xs&&xs.etat!=="termine"){QV.sel=clone(xs.sel||{});QV.xs=xs;
+      if(xs.etat==="autorise")await qxReprendre();
+      else if(xs.etat==="en cours"&&!(QX&&QX.rid===rid&&QX.actif)){qxEcoute(rid);await qxSortie("a fermé puis rouvert le QCM",true)}
+      else qxEcoute(rid)}
+    go("qcm")}
   catch(e){console.error(e);go("error",{msg:authMsg(e)})}}
-function vQcm(){const{Q,rep}=QV,ouvert=QV.prof||qOuvertPour(eleveClasse,QV.id),rest=QV.prof?Infinity:qEssaisRest(Q,rep);
+function vQcm(){const{Q,rep}=QV,EX=Q.mode==="examen",ouvert=QV.prof||qOuvertPour(eleveClasse,QV.id),rest=QV.prof?Infinity:qEssaisRest(Q,rep);
   const fini=QV.fini,der=fini?(QV.prof?QV.sel:rep.reponses):QV.sel,can=fini&&!QV.prof&&ouvert&&rest>0,dernier=fini&&!can;
-  const corr=fini&&QV.cle&&(dernier?Q.montrer||QV.prof:false),marks=fini&&QV.cle;
+  const corr=fini&&QV.cle&&(QV.prof||(Q.montrer&&(dernier||!EX))),marks=fini&&QV.cle;
   const n=fini&&QV.cle?(QV.prof?qcmNote(Q,QV.cle,QV.sel):qcmRetenue(Q,QV.cle,rep)):null,nDer=fini&&QV.cle?qcmNote(Q,QV.cle,der):null;
-  const qs=QV.ord.map(({q,ord},i)=>{const s=(der[q.id]||[]).map(Number),bon=(QV.cle&&QV.cle[q.id])||[],pts=marks?qScore(Q,QV.cle,q,s):0,ok=marks&&pts>=q.points;
+  const qs=QV.ord.map(({q,ord},i)=>{const s=(der[q.id]||[]).map(Number),bon=(QV.cle&&QV.cle[q.id])||[],pts=marks?qScore(Q,QV.cle,q,s):0,ok=marks&&pts>=q.points,ex=corr&&QV.expl&&QV.expl[q.id];
     return`<section class="card stack qv-q${marks?(ok?" ok":pts>0?" mid":" ko"):""}" style="gap:8px"><div class="row" style="gap:6px;flex-wrap:nowrap"><b style="flex:1">${i+1}. ${esc(q.texte)}</b>${marks?`<span class="qv-m">${ok?"✓":pts>0?"½":"✗"}</span>`:""}<span class="hint">${fmtN(q.points)} pt${q.points>1?"s":""}</span></div>
       ${q.type==="plusieurs"&&!fini?`<span class="hint">Plusieurs réponses possibles</span>`:""}
-      <div class="qv-reps">${ord.map(k=>{const on=s.includes(k),good=corr&&bon.includes(k);return`<label class="qv-r${on?" on":""}${good?" good":""}${corr&&on&&!bon.includes(k)?" bad":""}"><input type="${q.type==="plusieurs"?"checkbox":"radio"}" name="qv-${q.id}" data-qv="${q.id}" data-k="${k}" ${on?"checked":""} ${fini?"disabled":""}><span>${esc(q.reponses[k])}</span>${good?"<em>✓</em>":""}</label>`}).join("")}</div></section>`}).join("");
+      <div class="qv-reps">${ord.map(k=>{const on=s.includes(k),good=corr&&bon.includes(k);return`<label class="qv-r${on?" on":""}${good?" good":""}${corr&&on&&!bon.includes(k)?" bad":""}"><input type="${q.type==="plusieurs"?"checkbox":"radio"}" name="qv-${q.id}" data-qv="${q.id}" data-k="${k}" ${on?"checked":""} ${fini?"disabled":""}><span>${esc(q.reponses[k])}</span>${good?"<em>✓</em>":""}</label>`}).join("")}</div>
+      ${ex?`<p class="qv-ex">💡 ${esc(ex)}</p>`:""}</section>`}).join("");
   const nb=Object.keys(QV.sel).filter(k=>(QV.sel[k]||[]).length).length;
-  const head=fini?`<section class="card qv-res"><div class="qv-note">${n?`<b>${fmtN(n.note)}</b><span> / ${fmtN(Q.sur)}</span>`:"✓"}</div><div>${QV.prof?"Essai du professeur (rien n'est enregistré)":n?`Note ${Q.essais===1?"":Q.garder==="derniere"?"retenue (dernier essai)":"retenue (meilleur essai)"}${rep&&rep.essais>1&&nDer?` · dernier essai : ${fmtN(nDer.note)}`:""}`:"Réponses envoyées"}
-      ${!QV.prof?`<div class="hint">${rep.essais||1} essai${(rep.essais||1)>1?"s":""}${Q.essais===0?"":` sur ${Q.essais}`}${can?` · tu peux encore le refaire${Q.essais===0?"":` (${rest})`}`:""}</div>`:""}
-      ${marks&&!corr?`<div class="hint">${can?"Les ✓ / ✗ montrent tes réussites ; les bonnes réponses ne sont pas affichées tant que tu peux refaire le QCM.":"Les bonnes réponses ne sont pas affichées."}</div>`:""}</div>
+  const top=`<div class="row"><button class="btn ghost small" data-act="qvBack">← Retour</button><span class="spacer"></span><span class="hint">📝 ${Q.questions.length} question${Q.questions.length>1?"s":""} · noté sur ${fmtN(Q.sur)}</span></div>
+    <section class="class-hero"><span class="eyebrow">QCM ${EX?"· examen":"· entraînement"}${dossier?" · "+esc(dossier.titre):""}</span><h2>${esc(Q.titre)}</h2></section>`;
+  // Examen surveillé (élève) : écran d'accueil, puis questions ; bloqué s'il a quitté la page
+  const X=EX&&!QV.prof&&!fini&&ouvert;
+  if(X&&QV.xs&&QV.xs.etat==="bloque")return`<div class="stack qv">${top}<section class="card qv-bloc"><div class="qv-bloc-ic">🔒</div><h3>QCM bloqué</h3><p>Tu as quitté la page du QCM avant de l'avoir validé. <b>Ton enseignant a reçu une alerte.</b></p><p>Attends qu'il te laisse reprendre sur son téléphone : cette page se débloquera toute seule. Tes réponses sont gardées.</p><p class="hint">${(QV.xs.sorties||[]).length} sortie${(QV.xs.sorties||[]).length>1?"s":""} enregistrée${(QV.xs.sorties||[]).length>1?"s":""}</p></section></div>`;
+  if(X&&!QV.xs)return`<div class="stack qv">${top}<section class="card qv-exam"><h3>📝 Mode examen</h3><p>Tu ne peux faire ce QCM <b>qu'une seule fois</b>.</p><p><b>Ne quitte pas cette page</b> avant d'avoir validé tes réponses : pas d'autre application, pas d'autre onglet, pas de retour en arrière, ne verrouille pas ton téléphone. Sinon <b>ton enseignant reçoit une alerte</b> et ton QCM est <b>bloqué</b> jusqu'à ce qu'il te laisse reprendre.</p></section>
+    <button class="btn primary big" data-act="qxStart">Commencer le QCM</button></div>`;
+  const head=fini?`<section class="card qv-res"><div class="qv-note">${n?`<b>${fmtN(n.note)}</b><span> / ${fmtN(Q.sur)}</span>`:"✓"}</div><div>${QV.prof?"Essai du professeur (rien n'est enregistré)":n?`Note ${EX?"":Q.garder==="derniere"?"retenue (dernier essai)":"retenue (meilleur essai)"}${rep&&rep.essais>1&&nDer?` · dernier essai : ${fmtN(nDer.note)}`:""}`:"Réponses envoyées"}
+      ${!QV.prof?`<div class="hint">${EX?"Examen terminé":`${rep.essais||1} essai${(rep.essais||1)>1?"s":""}${can?" · tu peux le refaire autant de fois que tu veux":""}`}</div>`:""}
+      ${marks&&!corr?`<div class="hint">${Q.montrer?"Les ✓ / ✗ montrent tes réussites.":"Les bonnes réponses ne sont pas affichées."}</div>`:""}</div>
       ${can||QV.prof?`<button class="btn primary" data-act="qvRedo">↺ Refaire le QCM</button>`:""}</section>`
-    :`<section class="card"><p style="margin:0">${QV.prof?"Essai : vos réponses ne sont pas enregistrées.":!ouvert?"<b>Ce QCM n'est pas ouvert.</b> Ton enseignant l'ouvre pendant la séance.":Q.essais===1?"<b>Une seule chance :</b> vérifie bien tes réponses avant de valider.":`Tu as ${Q.essais===0?"autant d'essais que tu veux":`${rest} essai${rest>1?"s":""}`} tant que le QCM est ouvert.`}</p></section>`;
-  return`<div class="stack qv"><div class="row"><button class="btn ghost small" data-act="qvBack">← Retour</button><span class="spacer"></span><span class="hint">📝 ${Q.questions.length} question${Q.questions.length>1?"s":""} · noté sur ${fmtN(Q.sur)}</span></div>
-    <section class="class-hero"><span class="eyebrow">QCM${dossier?" · "+esc(dossier.titre):""}</span><h2>${esc(Q.titre)}</h2></section>
-    ${VUE&&!QV.prof?"":""}${head}${fini||ouvert?qs:""}
+    :`<section class="card${X?" qv-live":""}"><p style="margin:0">${QV.prof?(EX?"Essai : vos réponses ne sont pas enregistrées. En mode examen, l'élève qui quitte la page est bloqué et vous recevez une alerte.":"Essai : vos réponses ne sont pas enregistrées."):!ouvert?"<b>Ce QCM n'est pas ouvert.</b> Ton enseignant le publie pour ta classe.":X?"🔴 <b>Examen en cours</b> : reste sur cette page jusqu'à « Valider ».":`🏋️ Entraînement : tu peux le refaire autant de fois que tu veux.`}</p></section>`;
+  return`<div class="stack qv">${top}
+    ${head}${fini||ouvert?qs:""}
     ${!fini&&ouvert?`<button class="btn primary big" data-act="qvValider">Valider mes réponses (${nb} / ${Q.questions.length})</button>`:""}</div>`}
-async function qvValider(){const{Q}=QV,manq=Q.questions.length-Object.keys(QV.sel).filter(k=>(QV.sel[k]||[]).length).length;
-  confirmBox("Valider le QCM ?",`${manq?`<b>${manq} question${manq>1?"s":""} sans réponse.</b><br>`:""}${QV.prof?"Essai : rien n'est enregistré.":Q.essais===1?"Tu ne pourras plus modifier tes réponses.":"Cet essai sera compté."}`,"Valider",async()=>{closeModal();
-    if(QV.prof){if(!Object.keys(QV.cle||{}).length){try{QV.cle=((await fb.getQcmCle(QV.id))||{}).cle||{}}catch(e){}}QV.fini=true;rerenderKeep();window.scrollTo(0,0);return}
-    const rep0=QV.rep,reps=clone(QV.sel),d={qcmId:QV.id,profId:me.profId,classeId:me.classeId,eleveUid:me.uid,login:me.login,numero:me.numero||null,reponses:reps,date:new Date().toISOString()};
-    try{if(!rep0){d.essais=1;d.prec=[];await fb.createQcmRep(QV.id+"__"+me.uid,d)}
-      else{const prec=[...(rep0.prec||[]),{r:rep0.reponses,date:rep0.date}].slice(-20);d.essais=(rep0.essais||1)+1;d.prec=prec;await fb.updateQcmRep(QV.id+"__"+me.uid,d)}
-      QV.rep=d;try{QV.cle=((await fb.getQcmCle(QV.id))||{}).cle||null}catch(e){QV.cle=null}QV.fini=true;QV.sel={};toast("Réponses envoyées");rerenderKeep();window.scrollTo(0,0)}
-    catch(e){toast(e&&e.code==="permission-denied"?"Le QCM n'est plus ouvert ou tu n'as plus d'essai.":authMsg(e))}})}
+async function qvValider(){const{Q}=QV,EX=Q.mode==="examen",manq=Q.questions.length-Object.keys(QV.sel).filter(k=>(QV.sel[k]||[]).length).length;
+  confirmBox("Valider le QCM ?",`${manq?`<b>${manq} question${manq>1?"s":""} sans réponse.</b><br>`:""}${QV.prof?"Essai : rien n'est enregistré.":EX?"Tu ne pourras plus modifier tes réponses.":"Cet essai sera compté ; tu pourras le refaire."}`,"Valider",async()=>{closeModal();
+    if(QV.prof){if(!Object.keys(QV.cle||{}).length){try{const c=(await fb.getQcmCle(QV.id))||{};QV.cle=c.cle||{};QV.expl=c.expl||{}}catch(e){}}QV.fini=true;rerenderKeep();window.scrollTo(0,0);return}
+    const rid=QV.id+"__"+me.uid,rep0=QV.rep,reps=clone(QV.sel),d={qcmId:QV.id,profId:me.profId,classeId:me.classeId,eleveUid:me.uid,login:me.login,numero:me.numero||null,reponses:reps,date:new Date().toISOString()};
+    if(EX&&QX)QX.envoi=true;
+    try{if(!rep0){d.essais=1;d.prec=[];await fb.createQcmRep(rid,d)}
+      else{const prec=[...(rep0.prec||[]),{r:rep0.reponses,date:rep0.date}].slice(-100);d.essais=(rep0.essais||1)+1;d.prec=prec;await fb.updateQcmRep(rid,d)}
+      if(EX){qxStop();fb.updateQcmExam(rid,{etat:"termine",sel:reps,fin:new Date().toISOString()}).catch(e=>console.warn(e));if(QV.xs)QV.xs.etat="termine"}
+      QV.rep=d;try{const c=(await fb.getQcmCle(QV.id))||{};QV.cle=c.cle||null;QV.expl=c.expl||{}}catch(e){QV.cle=null}QV.fini=true;QV.sel={};qRepsDos[QV.id]=d;toast("Réponses envoyées");rerenderKeep();window.scrollTo(0,0)}
+    catch(e){if(QX)QX.envoi=false;toast(e&&e.code==="permission-denied"?(EX?"Ton QCM est bloqué ou n'est plus ouvert : demande à ton enseignant.":"Le QCM n'est plus ouvert."):authMsg(e))}})}
 function qvClick(a,b){if(!QV)return false;
-  if(a==="qvBack"){const bk=QV.back;QV=null;if(bk==="qcmEd"&&QE){go("qcmEd")}else if(bk==="enclasse")go("enclasse");else if(dossier)openDossier(dossier.id);else go("home");return true}
+  if(a==="qvBack"){const bk=QV.back,sortir=()=>{if(QX&&QX.actif)qxSortie("a quitté la page du QCM");QV=null;if(bk==="qcmEd"&&QE){go("qcmEd")}else if(bk==="enclasse")go("enclasse");else if(dossier)openDossier(dossier.id);else go("home")};
+    if(QX&&QX.actif&&QX.rid===QV.id+"__"+me.uid){confirmBox("Quitter le QCM ?","Tu n'as pas encore validé. <b>Si tu quittes, ton QCM sera bloqué et ton enseignant recevra une alerte.</b>","Quitter quand même",()=>{closeModal();sortir()},true);return true}
+    sortir();return true}
   if(a==="qvValider"){qvValider();return true}
   if(a==="qvRedo"){QV.fini=false;QV.sel={};rerenderKeep();window.scrollTo(0,0);return true}
+  if(a==="qxStart"){qxDemarrer();return true}
   return false}
 function qvField(t){if(!QV||QV.fini)return;const q=QV.Q.questions.find(x=>x.id===t.dataset.qv),k=+t.dataset.k;if(!q)return;
   if(q.type==="plusieurs"){const s=new Set(QV.sel[q.id]||[]);t.checked?s.add(k):s.delete(k);QV.sel[q.id]=[...s]}else QV.sel[q.id]=[k];
   t.closest(".qv-reps").querySelectorAll(".qv-r").forEach(l=>l.classList.toggle("on",l.querySelector("input").checked));
-  const bt=document.querySelector('[data-act="qvValider"]');if(bt)bt.textContent=`Valider mes réponses (${Object.keys(QV.sel).filter(x=>(QV.sel[x]||[]).length).length} / ${QV.Q.questions.length})`}
-document.addEventListener("change",e=>{const t=e.target;if(t.dataset&&t.dataset.qe&&QE&&route.name==="qcmEd")qeField(t);else if(t.dataset&&t.dataset.qv&&route.name==="qcm")qvField(t)});
+  const bt=document.querySelector('[data-act="qvValider"]');if(bt)bt.textContent=`Valider mes réponses (${Object.keys(QV.sel).filter(x=>(QV.sel[x]||[]).length).length} / ${QV.Q.questions.length})`;
+  if(QX&&QX.actif){clearTimeout(QX.t);QX.t=setTimeout(()=>{if(QX&&QX.actif)fb.updateQcmExam(QX.rid,{sel:clone(QV.sel)}).catch(e=>console.warn(e))},1200)}}
+
+/* ---------- Examen surveillé (2026.11.28-2) ----------
+   qcmexam/{qcmId__uid} : {qcmId, profId, classeId, eleveUid, login, numero, titre, etat, sel (réponses en cours), sorties[{date, raison}], debut}
+   etat : "en cours" → "bloque" (l'élève a quitté la page) → "autorise" (le prof le laisse reprendre) → "en cours" … → "termine".
+   L'élève ne peut pas se débloquer lui-même (règles Firestore) ; il ne peut valider que si l'état est « en cours ». */
+let QX=null;
+const vibrer=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+function bip(n){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ac=bip.ac||(bip.ac=new C());ac.resume&&ac.resume();
+  for(let i=0;i<(n||2);i++){const o=ac.createOscillator(),g=ac.createGain(),t0=ac.currentTime+i*.32;o.type="square";o.frequency.value=880;g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.25,t0+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+.25);o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+.27)}}catch(e){}}
+function qxEcoute(rid){if(QX&&QX.rid===rid&&QX.unsub)return;qxStop();QX={rid,qcmId:rid.split("__")[0],actif:false,unsub:null};
+  if(QV&&QV.xs)QX.doc=QV.xs;
+  try{QX.unsub=fb.watchQcmExam(rid,d=>{if(!d||!QX||QX.rid!==rid)return;const avant=QX.doc&&QX.doc.etat;QX.doc=d;
+    if(QV&&QV.id===QX.qcmId)QV.xs={...(QV.xs||{}),...d};
+    if(d.etat==="autorise"&&avant!=="autorise"){vibrer([200,100,200]);
+      if(route.name==="qcm"&&QV&&QV.id===QX.qcmId&&document.visibilityState==="visible")qxReprendre().then(()=>{toast("Ton enseignant t'a laissé reprendre");rerenderKeep()});
+      else openModal(`<h3>✅ Tu peux reprendre ton QCM</h3><p style="margin:0">Ton enseignant t'a laissé reprendre « ${esc(d.titre||"QCM")} ».</p><div class="grid2"><button class="btn" data-mact="close">Plus tard</button><button class="btn primary" data-act="qxGo" data-id="${esc(QX.qcmId)}">Reprendre</button></div>`)}
+    else if(route.name==="qcm"&&!QX.actif)rerenderKeep()})}catch(e){console.warn(e)}}
+function qxStop(){if(QX){clearTimeout(QX.t);try{QX.unsub&&QX.unsub()}catch(e){}}QX=null}
+async function qxDemarrer(){const rid=QV.id+"__"+me.uid,d={qcmId:QV.id,profId:me.profId,classeId:me.classeId,eleveUid:me.uid,login:me.login,numero:me.numero||null,titre:QV.Q.titre,etat:"en cours",sel:{},sorties:[],debut:new Date().toISOString()};
+  try{await fb.setQcmExam(rid,d);QV.xs=d;qxEcoute(rid);QX.doc=d;QX.actif=true;rerenderKeep();window.scrollTo(0,0)}
+  catch(e){toast(e&&e.code==="permission-denied"?"Ce QCM n'est plus ouvert ou tu l'as déjà fait.":authMsg(e))}}
+async function qxReprendre(){const rid=QV.id+"__"+me.uid;qxEcoute(rid);
+  try{await fb.updateQcmExam(rid,{etat:"en cours",repris:new Date().toISOString()});QV.xs={...(QV.xs||{}),etat:"en cours"};QX.doc={...(QX.doc||QV.xs),etat:"en cours"};QX.actif=true}catch(e){console.warn(e);toast(authMsg(e))}}
+// L'élève quitte la page du QCM d'examen : bloqué tout de suite sur l'appareil, alerte chez le prof
+async function qxSortie(raison,silencieux){if(!QX||(!QX.actif&&!silencieux)||QX.envoi)return;QX.actif=false;clearTimeout(QX.t);
+  const s={date:new Date().toISOString(),raison},sorties=[...((QX.doc&&QX.doc.sorties)||(QV&&QV.xs&&QV.xs.sorties)||[]),s].slice(-30);
+  QX.doc={...(QX.doc||{}),etat:"bloque",sorties};if(QV&&QV.id===QX.qcmId)QV.xs={...(QV.xs||{}),etat:"bloque",sorties};
+  QX.alerte=!silencieux;vibrer([400,150,400]);
+  try{await fb.updateQcmExam(QX.rid,{etat:"bloque",sorties,derniereSortie:s.date,raison,...(QV&&QV.id===QX.qcmId?{sel:clone(QV.sel)}:{})})}catch(e){console.warn(e)}
+  if(route.name==="qcm")rerenderKeep();
+  if(document.visibilityState==="visible")qxAlerteEleve()}
+function qxAlerteEleve(){if(!QX||!QX.alerte)return;QX.alerte=false;vibrer([400,150,400]);
+  openModal(`<h3>⚠️ Tu as quitté le QCM</h3><p style="margin:0">Ton QCM d'examen est <b>bloqué</b> et <b>ton enseignant a reçu une alerte</b>. Attends qu'il te laisse reprendre : tes réponses sont gardées.</p><div class="grid2"><button class="btn primary" data-act="qxGo" data-id="${esc(QX.qcmId)}">Voir mon QCM</button><button class="btn" data-mact="close">OK</button></div>`)}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){if(QX&&QX.actif&&route.name==="qcm")qxSortie("a quitté l'application ou changé d'onglet")}else if(QX&&QX.alerte)qxAlerteEleve()});
+window.addEventListener("pagehide",()=>{if(QX&&QX.actif&&route.name==="qcm")qxSortie("a fermé la page")});
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest('[data-act="qxGo"]');if(!b)return;e.stopPropagation();closeModal();openQcmEleve(b.dataset.id,route.name==="enclasse"?"enclasse":"dossier")},true);
+
+/* ---------- Alertes chez le prof : élèves bloqués pendant un examen ---------- */
+let QA=null;
+function qaStart(){qaStop();QA={list:[],vus:new Set(),cache:false,unsub:null};
+  try{QA.unsub=fb.watchQcmExamsBloques(me.uid,list=>{if(!QA)return;const neufs=list.filter(x=>!QA.vus.has(x.id+"|"+(x.derniereSortie||"")));QA.list=list.sort((a,b)=>String(b.derniereSortie||"").localeCompare(String(a.derniereSortie||"")));
+    list.forEach(x=>QA.vus.add(x.id+"|"+(x.derniereSortie||"")));
+    if(neufs.length){QA.cache=false;vibrer([500,200,500,200,500]);bip(3);
+      try{if("Notification" in window&&Notification.permission==="granted"&&document.visibilityState!=="visible")neufs.forEach(x=>new Notification("⚠️ Alerte QCM",{body:`${qaNom(x)} a quitté le QCM « ${x.titre||""} »`,tag:x.id,requireInteraction:true}))}catch(e){}}
+    qaRender()})}catch(e){console.warn(e)}}
+function qaStop(){if(QA){try{QA.unsub&&QA.unsub()}catch(e){}}QA=null;qaRender()}
+function qaNom(x){const n=getReperes(x.classeId)[x.eleveUid],cl=(classes||[]).find(c=>c.id===x.classeId);return`N°${x.numero||"?"}${n?" "+n:""}${cl?" ("+cl.nom+")":""}`}
+function qaRender(){let el=document.getElementById("qalerte");const L=QA?QA.list:[];
+  if(!L.length){if(el)el.remove();return}
+  if(!el){el=document.createElement("div");el.id="qalerte";document.body.appendChild(el)}
+  const h=d=>{try{return new Date(d).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}catch(e){return""}};
+  el.className=QA.cache?"mini":"";
+  el.innerHTML=QA.cache?`<button data-qa="voir">⚠️ ${L.length} élève${L.length>1?"s":""} bloqué${L.length>1?"s":""} (QCM)</button>`
+    :`<div class="qa-h"><b>⚠️ Alerte QCM</b><span class="spacer"></span><button class="qa-x" data-qa="cacher" aria-label="Réduire">–</button></div>${L.map(x=>`<div class="qa-it"><div><b>${esc(qaNom(x))}</b> a quitté le QCM « ${esc(x.titre||"")} »<br><small>${esc(x.raison||"")} · ${h(x.derniereSortie)} · ${(x.sorties||[]).length} sortie${(x.sorties||[]).length>1?"s":""}</small></div><button class="btn small primary" data-qa="ok" data-id="${esc(x.id)}">✅ Laisser reprendre</button></div>`).join("")}`}
+async function qaAutoriser(id){try{await fb.updateQcmExam(id,{etat:"autorise",autoriseLe:new Date().toISOString()});toast("L'élève peut reprendre son QCM")}catch(e){toast(authMsg(e))}}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-qa]");if(!b||!QA)return;const a=b.dataset.qa;
+  if(a==="cacher"){QA.cache=true;qaRender()}else if(a==="voir"){QA.cache=false;qaRender()}else if(a==="ok"){b.disabled=true;qaAutoriser(b.dataset.id)}});
+document.addEventListener("change",e=>{const t=e.target;
+  if(t.id==="qe-file"&&QE){QE.ia.files=[...(t.files||[])];QE.ia.garder=true;rerenderKeep();return}
+  if(t.id==="dos-qcm-pdf"){const fs=[...(t.files||[])];t.value="";if(fs.length)openQcmEd(null,{files:fs});return}
+  if(t.dataset&&t.dataset.qe&&QE&&route.name==="qcmEd")qeField(t);else if(t.dataset&&t.dataset.qv&&route.name==="qcm")qvField(t)});
 document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.qe&&QE&&route.name==="qcmEd"&&(t.tagName==="TEXTAREA"||t.type==="text"||!t.type)&&t.tagName!=="SELECT")qeField(t)});
 
 /* ---------- Report dans le tableau des carnets ---------- */
