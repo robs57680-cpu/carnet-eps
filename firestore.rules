@@ -326,21 +326,23 @@ service cloud.firestore {
       allow create: if isProf() && request.resource.data.profId == request.auth.uid;
       allow update: if isProf() && resource.data.profId == request.auth.uid && request.resource.data.profId == request.auth.uid;
     }
+    // 2026.11.28-2 : ouvert = dans la séance d'aujourd'hui (examen) ou publié en continu pour la classe (entraînement, classes.qcmsPub)
+    function qcmOuvert(qid) {
+      let cl = get(/databases/$(database)/documents/classes/$(me().classeId)).data;
+      return qid in cl.get('seanceJour', {}).get('qcms', []) || qid in cl.get('qcmsPub', []);
+    }
     // Corrigé : le prof ; l'élève seulement après avoir validé une première fois.
+    // 2026.11.28-7 : QCM d'entraînement ouvert pour sa classe : dès le début (correction après chaque question).
     match /qcmcles/{id} {
       allow read: if signedIn() && (resource.data.profId == request.auth.uid
-        || (isEleve() && exists(/databases/$(database)/documents/qcmrep/$(id + '__' + request.auth.uid))));
+        || (isEleve() && exists(/databases/$(database)/documents/qcmrep/$(id + '__' + request.auth.uid)))
+        || (isEleve() && get(/databases/$(database)/documents/qcms/$(id)).data.get('mode', '') != 'examen' && qcmOuvert(id)));
       allow create: if isProf() && request.resource.data.profId == request.auth.uid;
       allow update: if isProf() && resource.data.profId == request.auth.uid && request.resource.data.profId == request.auth.uid;
       allow delete: if isProf() && resource.data.profId == request.auth.uid;
     }
     // Réponses : id = qcmId__uid. Créées puis mises à jour (nouvel essai) par l'élève, seulement si le QCM est ouvert
     // dans la séance d'aujourd'hui de sa classe et qu'il lui reste des essais.
-    // 2026.11.28-2 : ouvert = dans la séance d'aujourd'hui (examen) ou publié en continu pour la classe (entraînement, classes.qcmsPub)
-    function qcmOuvert(qid) {
-      let cl = get(/databases/$(database)/documents/classes/$(me().classeId)).data;
-      return qid in cl.get('seanceJour', {}).get('qcms', []) || qid in cl.get('qcmsPub', []);
-    }
     // Mode examen : la réponse n'est acceptée que si l'examen surveillé de l'élève est « en cours » (pas bloqué)
     function qcmExamOk(qid, rid) {
       return get(/databases/$(database)/documents/qcms/$(qid)).data.get('mode', '') != 'examen'
