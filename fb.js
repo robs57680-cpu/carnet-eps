@@ -175,6 +175,9 @@ export const deleteLogin = login => deleteDoc(doc(db, "logins", login));
 export const setCoaching = (id, data) => setDoc(doc(db, "coachings", id), { ...clean(data), createdAt: serverTimestamp() });
 export const deleteCoaching = id => deleteDoc(doc(db, "coachings", id));
 export const listCoachings = async uid => list(await getDocs(query(collection(db, "coachings"), where("coachUid", "==", uid))));
+// 2026.11.29-2 : chrono d'observation en cours (id = carnetId__sid), suivi en direct par le prof dans Correction
+export const setChrono = (id, data) => setDoc(doc(db, "chronos", id), clean(data));
+export const watchChronos = (profId, classeId, cb) => onSnapshot(query(collection(db, "chronos"), where("profId", "==", profId), where("classeId", "==", classeId)), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => console.warn("chronos", e));
 
 /* ---------- Modèles de carnets (créés avec l'IA) ---------- */
 export const listModeles = async profId => list(await getDocs(query(collection(db, "modeles"), where("profId", "==", profId))));

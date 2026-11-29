@@ -266,6 +266,22 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.eleveUid == request.auth.uid;
     }
 
+    // ---------- 2026.11.29-2 : chronos d'observation en cours (id = carnetId__sid) ----------
+    // Écrits par l'élève propriétaire du carnet (ou un membre du groupe) ou par son coach ; lus en direct par le prof de la classe.
+    match /chronos/{id} {
+      function cnt() { return get(/databases/$(database)/documents/carnets/$(request.resource.data.carnetId)).data; }
+      function sea() { return get(/databases/$(database)/documents/carnets/$(request.resource.data.carnetId)/seances/$(request.resource.data.sid)).data; }
+      allow read: if signedIn() && (resource.data.profId == request.auth.uid || isDev());
+      allow create, update: if signedIn()
+        && id == request.resource.data.carnetId + '__' + request.resource.data.sid
+        && request.resource.data.profId == cnt().profId
+        && request.resource.data.classeId == cnt().get('classeId', '')
+        && (cnt().get('eleveUid', '') == request.auth.uid
+          || request.auth.uid in cnt().get('membres', [])
+          || sea().get('coachUid', '') == request.auth.uid);
+      allow delete: if signedIn() && resource.data.profId == request.auth.uid;
+    }
+
     // ---------- Dossiers d'activité (carnets + fiches), lus par les élèves ----------
     match /dossiers/{id} {
       allow read: if signedIn();

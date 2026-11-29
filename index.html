@@ -165,6 +165,17 @@ fieldset.lock:disabled .cnt button,.tours.ro .cnt button{opacity:.25}
 .chrono .stop{background:var(--d1);color:#fff;min-width:84px;padding:10px}
 .chrono .rz{padding:10px 8px;background:transparent;color:var(--paper);border:1px solid rgba(255,255,255,.3)}
 .chrono .rz:disabled{opacity:.35}
+/* 2026.11.29-2 : chrono en direct (prof) */
+.live-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 0 rgba(229,72,77,.6);animation:livep 1.6s infinite;vertical-align:middle}
+@keyframes livep{0%{box-shadow:0 0 0 0 rgba(229,72,77,.55)}70%{box-shadow:0 0 0 8px rgba(229,72,77,0)}100%{box-shadow:0 0 0 0 rgba(229,72,77,0)}}
+.live-b{border-left:4px solid #e5484d}
+.chrono.live .live-st{font-weight:700;font-size:.85rem;padding:0 6px;white-space:nowrap}
+.cx-live{border-left:4px solid #e5484d}
+.cxl-it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid var(--line,#ddd);border-radius:10px;padding:10px 12px;cursor:pointer;font:inherit;color:inherit}
+.cxl-it:hover{border-color:#e5484d}
+.cxl-t{flex:1;min-width:0;display:flex;flex-direction:column}.cxl-t small{color:var(--muted)}
+.cxl-c{font:800 1.35rem var(--font-display);font-variant-numeric:tabular-nums}
+.cxl-go{font-weight:700;color:#e5484d;white-space:nowrap}
 /* 2026.11.29-1 : chrono de l'observateur (±1 s) et bouton « Passage » des cases de temps */
 .chrono.obs{gap:5px;padding:6px 6px 6px 10px}
 .chrono.obs .v{font-size:1.65rem;min-width:0}
@@ -1222,6 +1233,6 @@ tr.cxq-0 td{opacity:.55}
 <div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
 <div id="toast" class="toast" hidden></div>
 <div id="print"></div>
-<script type="module" src="app.js?v=2026.11.29-1"></script>
+<script type="module" src="app.js?v=2026.11.29-2"></script>
 </body>
 </html>

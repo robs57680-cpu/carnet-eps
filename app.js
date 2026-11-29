@@ -1,8 +1,8 @@
 // Carnet d'entraînement EPS : application (élève, prof, développeur)
-import * as fb from "./fb.js?v=2026.11.29-1";
-import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.29-1";
-import { qrSvg } from "./qr.js?v=2026.11.29-1";
-const APP_VERSION="2026.11.29-1";
+import * as fb from "./fb.js?v=2026.11.29-2";
+import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.29-2";
+import { qrSvg } from "./qr.js?v=2026.11.29-2";
+const APP_VERSION="2026.11.29-2";
 
 /* ---------- Référentiel (paramètres par défaut, modifiables dans l'onglet Prof) ---------- */
 const DEF_SETTINGS={tol:5,themes:{
@@ -67,15 +67,39 @@ function blankSeance(theme){return{id:uid(),ordre:Date.now(),date:today(),theme:
 function blankProfil(){return{projet:"",repartition:"4-4",rms:[{nom:"",kg:""}]}}
 
 /* ---------- Chrono ---------- */
-const chrono={run:false,start:0,acc:0};
+const chrono={run:false,start:0,acc:0,t:0,key:null,real:false,cid:null,sid:null};
 const elapsed=()=>(chrono.acc+(chrono.run?Date.now()-chrono.start:0))/1000;
 function fmtC(s){const t=Math.floor(s*10)/10,m=Math.floor(t/60),r=t-m*60;return String(m).padStart(2,"0")+":"+(r<10?"0":"")+r.toFixed(1).replace(".",",")}
-setInterval(()=>{const t=fmtC(elapsed());document.querySelectorAll("#chrono-v,.chrono-v").forEach(el=>{if(el.textContent!==t)el.textContent=t})},100);
-/* 2026.11.29-1 : chrono de l'observateur (feuille d'observation) : ±1 s pour se caler sur le chrono général, gardé si la page se recharge */
-const chKey=()=>COACH&&coachCtx?"obsChrono:"+coachCtx.id:null;
-function chPersist(){const k=chKey();if(!k)return;try{localStorage.setItem(k,JSON.stringify({run:chrono.run,start:chrono.start,acc:chrono.acc}))}catch(e){}}
-function chRestore(){chrono.run=false;chrono.acc=0;chrono.start=0;const k=chKey();if(!k)return;try{const o=JSON.parse(localStorage.getItem(k)||"null");if(o&&Date.now()-(o.start||0)<6*3600e3){chrono.run=!!o.run;chrono.start=+o.start||0;chrono.acc=+o.acc||0}}catch(e){}}
+// Chrono « en direct » vu par le prof (.chrono-lv : data-run / data-start / data-acc)
+const lvSec=o=>o?((+o.acc||0)+(o.run?Date.now()-(+o.start||0):0))/1000:0;
+setInterval(()=>{const t=fmtC(elapsed());document.querySelectorAll("#chrono-v,.chrono-v").forEach(el=>{if(el.textContent!==t)el.textContent=t});
+  document.querySelectorAll(".chrono-lv").forEach(el=>{const x=fmtC(lvSec({run:el.dataset.run==="1",start:el.dataset.start,acc:el.dataset.acc}));if(el.textContent!==x)el.textContent=x})},100);
+/* 2026.11.29-1 : chrono de l'observateur (feuille d'observation) : ±1 s pour se caler sur le chrono général
+   2026.11.29-2 : le chrono appartient à la page (carnetId__sid) : rangé dans valeurs.obsChrono {run,start,acc,t} (Firestore + appareil),
+   il continue de tourner si l'observateur quitte la page ou l'appli (temps calculé à partir de l'heure de départ) et se retrouve
+   au retour, même sur un autre téléphone ; publié aussi dans chronos/{carnetId__sid} pour que le prof voie les fiches en cours. */
+function chBind(key,s,real,cid,sid){const r=s&&s.valeurs&&s.valeurs.obsChrono;chrono.real=!!real;chrono.cid=cid||null;chrono.sid=sid||null;
+  if(chrono.key!==key){chrono.key=key;chrono.run=false;chrono.start=0;chrono.acc=0;chrono.t=0;let o=null;
+    if(real){try{o=JSON.parse(localStorage.getItem("obsChrono:"+key)||"null")}catch(e){}}
+    if(r&&(!o||(+r.t||0)>(+o.t||0)))o=r;
+    if(o&&Date.now()-(+o.t||+o.start||0)<6*3600e3){chrono.run=!!o.run;chrono.start=+o.start||0;chrono.acc=+o.acc||0;chrono.t=+o.t||0}return}
+  // Mise à jour venue d'un autre appareil (même page) : la plus récente l'emporte
+  if(r&&(+r.t||0)>chrono.t){chrono.run=!!r.run;chrono.start=+r.start||0;chrono.acc=+r.acc||0;chrono.t=+r.t||0}}
+let chPubT=null;
+function chPersist(){chrono.t=Date.now();const st={run:chrono.run,start:chrono.start,acc:chrono.acc,t:chrono.t};if(!chrono.real||!chrono.key)return;
+  try{localStorage.setItem("obsChrono:"+chrono.key,JSON.stringify(st))}catch(e){}
+  const s=data&&data.seances?data.seances.find(x=>x.id===chrono.sid):null;
+  if(s&&MOD&&s.valeurs&&!s.valide&&carnetId===chrono.cid){s.valeurs.obsChrono=st;save()}
+  clearTimeout(chPubT);chPubT=setTimeout(()=>chPub(st),300)}
+async function chPub(st){const cid=chrono.cid,sid=chrono.sid;if(!cid||!sid||!me||!fb.setChrono)return;let d;
+  if(COACH&&coachCtx)d={eleveUids:[coachCtx.eleveUid].filter(Boolean),eleveLogin:coachCtx.eleveLogin||"",classeId:coachCtx.classeId||me.classeId||"",activite:coachCtx.activite||"",coachUid:me.uid,coachLogin:me.login||""};
+  else if(carnetDoc&&carnetDoc.id===cid)d={eleveUids:(carnetDoc.membres||[carnetDoc.eleveUid]).filter(Boolean),eleveLogin:(carnetDoc.logins||[]).join(", ")||me.login||"",classeId:carnetDoc.classeId||me.classeId||"",activite:carnetDoc.activite||activite||"",coachUid:"",coachLogin:""};
+  else return;
+  const s=data&&data.seances?data.seances.find(x=>x.id===sid):null,i=s?data.seances.indexOf(s):-1;
+  try{await fb.setChrono(cid+"__"+sid,{...d,carnetId:cid,sid,profId:me.profId||(carnetDoc&&carnetDoc.profId)||"",titre:(MOD&&MOD.titre)||"",date:(s&&s.date)||"",page:COACH?0:i+1,run:!!st.run,start:+st.start||0,acc:+st.acc||0,t:+st.t||Date.now()})}catch(e){console.warn("chrono",e)}}
 function chAdj(d){const e=elapsed();if(e+d<0)d=-e;chrono.acc+=d*1000;chPersist()}
+// Chrono en lecture seule (vue « en direct » du prof)
+function chronoLive(o){o=o||{};return`<div class="chrono obs live" aria-label="Chronomètre de l'observateur"><span class="v chrono-lv" data-run="${o.run?1:0}" data-start="${+o.start||0}" data-acc="${+o.acc||0}">${fmtC(lvSec(o))}</span><span class="live-st">${o.run?"● En cours":lvSec(o)>0?"⏸ Arrêté":"Pas lancé"}</span></div>`}
 let OBSBAR=false;
 // Champs « temps » remplis par l'observateur (cases temps, colonnes temps d'un tableau)
 const obsTimeField=f=>f.coach&&(f.type==="temps"||(f.type==="tableau"&&(f.colonnes||[]).some(c=>c.type==="temps")));
@@ -414,7 +438,7 @@ let me=null,route={name:"loading"},RO=false,LOCK=false,carnetId=null,carnetDoc=n
 let data=null,settings=clone(DEF_SETTINGS),view="seances",cur=null,modalCtx=null;
 let classeActs=[],classes=[],classe=null,eleves=[],classeTab="activites",suivi=null,demandes=[],profs=[];
 let dirty=new Set(),dirtyProfil=false,savedValide=new Set(),saveTimer=null,syncState="ok";
-let COACH=false,coachCtx=null,coachings=[],watchKey=null,watchUnsub=null;
+let COACH=false,coachCtx=null,coachings=[],watchKey=null,watchUnsub=null,LIVEP=null;
 let CORR=null,CVIEW=null,CORRS={},DIFF=null,SBX=null,CX=null;
 
 const SAFE_ALPHA="abcdefghjkmnpqrstuvwxyz23456789";
@@ -472,7 +496,7 @@ async function printQr(ids,dejaVu){const L=ids?eleves.filter(e=>ids.includes(e.i
 /* 2026.11.27-3 : PDF généré dans l'appli (window.print() est ignoré sur beaucoup de téléphones, surtout appli sur l'écran d'accueil) */
 let qrPdfUrl=null;
 async function qrPrintNow(L){const rep=getReperes(classe.id);let blob;
-  try{const m=await import("./qrpdf.js?v=2026.11.29-1");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
+  try{const m=await import("./qrpdf.js?v=2026.11.29-2");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
   catch(x){console.error(x);toast("Impossible de créer le PDF : "+((x&&x.message)||x));return}
   const n=L.length,nom=`fiches-connexion-${slug(classe.nom)||"classe"}${n===1?"-"+L[0].numero:""}.pdf`,file=new File([blob],nom,{type:"application/pdf"});
   if(qrPdfUrl)URL.revokeObjectURL(qrPdfUrl);qrPdfUrl=URL.createObjectURL(blob);
@@ -493,12 +517,12 @@ const getReperes=cid=>load(reperesKey(cid))||{};
 function save(){if(CORR){clearTimeout(saveTimer);setSync("pending");saveTimer=setTimeout(corrFlush,700);return}if(COACH){const s=curS();if(!s||s.valide)return;clearTimeout(saveTimer);setSync("pending");saveTimer=setTimeout(flushCoach,500);return}
   if(RO||!carnetId)return;dirtyProfil=true;if(cur)dirty.add(cur);clearTimeout(saveTimer);setSync("pending");saveTimer=setTimeout(flush,700)}
 async function flushCoach(){clearTimeout(saveTimer);saveTimer=null;const s=curS();if(!COACH||!s)return;setSync(navigator.onLine===false?"offline":"saving");
-  try{if(MOD){const up={};coachPaths(MOD).forEach(p=>{up["valeurs."+p]=gVal(s,p)??null});if(MOD.versions&&s.valeurs._version)up["valeurs._version"]=s.valeurs._version;await fb.updateSeance(carnetId,s.id,up)}else await fb.coachSaveTours(carnetId,s.id,s.real.tours);setSync("ok")}catch(e){console.error(e);setSync("error");toast(e&&e.code==="permission-denied"?"Tu n'es plus le coach de cette séance.":authMsg(e))}}
+  try{if(MOD){const up={};coachPaths(MOD).forEach(p=>{up["valeurs."+p]=gVal(s,p)??null});if(MOD.versions&&s.valeurs._version)up["valeurs._version"]=s.valeurs._version;if(s.valeurs.obsChrono)up["valeurs.obsChrono"]=s.valeurs.obsChrono;await fb.updateSeance(carnetId,s.id,up)}else await fb.coachSaveTours(carnetId,s.id,s.real.tours);setSync("ok")}catch(e){console.error(e);setSync("error");toast(e&&e.code==="permission-denied"?"Tu n'es plus le coach de cette séance.":authMsg(e))}}
 async function flush(){if(CORR)return corrFlush();clearTimeout(saveTimer);saveTimer=null;if(VUE){dirty.clear();dirtyProfil=false;return}if(COACH)return flushCoach();if(RO||!carnetId)return;const jobs=[];
   if(dirtyProfil){dirtyProfil=false;jobs.push(fb.updateCarnet(carnetId,{profil:data.profil}))}
   for(const id of [...dirty]){dirty.delete(id);const s=data.seances.find(x=>x.id===id);if(!s||savedValide.has(id))continue;const v=!!s.valide;
     if(isGroupe()&&SYNCED[id]){const p=groupPatch(s);if(p&&Object.keys(p).length){const snap=flatVals(s);jobs.push(fb.updateSeance(carnetId,id,p).then(()=>{SYNCED[id]=snap;if(v)savedValide.add(id)}))}continue}
-    let docData=s,merge=false;if(s.coachUid){docData=clone(s);if(MOD){coachPaths(MOD).forEach(p=>{const[a,b]=p.split(".");if(docData.valeurs&&docData.valeurs[a])delete docData.valeurs[a][b]})}else delete docData.real.tours;merge=true}
+    let docData=s,merge=false;if(s.coachUid){docData=clone(s);if(MOD){coachPaths(MOD).forEach(p=>{const[a,b]=p.split(".");if(docData.valeurs&&docData.valeurs[a])delete docData.valeurs[a][b]});if(docData.valeurs)delete docData.valeurs.obsChrono}else delete docData.real.tours;merge=true}
     jobs.push(fb.saveSeance(carnetId,id,docData,merge).then(()=>{if(v)savedValide.add(id);if(isGroupe())markSynced(s)}))}
   if(!jobs.length){setSync("ok");return}
   setSync(navigator.onLine===false?"offline":"saving");
@@ -506,6 +530,7 @@ async function flush(){if(CORR)return corrFlush();clearTimeout(saveTimer);saveTi
 function setSync(st){syncState=st;const el=$("#sync");if(el){el.textContent={ok:"✓ Enregistré",pending:"…",saving:"Enregistrement…",offline:"Hors ligne · gardé sur l'appareil",error:"⚠ Non enregistré"}[st]||"";el.className="sync "+st}}
 window.addEventListener("online",()=>{if(syncState==="offline")setSync("saving")});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush()});
+window.addEventListener("pagehide",()=>{if(saveTimer)flush()});
 
 /* ---------- Navigation ---------- */
 let RETRY=null,LOADT=null,SILENT=false,SILENTY=0;
@@ -580,11 +605,13 @@ function render(){DIFF=null;document.body.classList.toggle("vue",!!VUE);document
   }}catch(e){console.error(e);h=(isShell()&&["dossier","enclasse","progres"].includes(route.name)?vVueBanner():"")+`<div class="card center-card"><h2>Erreur d'affichage</h2><p>${esc(e.message)}</p>${isShell()?`<button class="btn primary" data-act="shTab" data-t="home">← Retour à l'accueil</button>`:""}</div>`+(isShell()?vBottomNav():"")}
   m.innerHTML=(isShell()&&["dossier","enclasse","progres"].includes(route.name)?"":vVueBanner())+h;syncWatch();tutoInject()}
 function syncWatch(){const s=curS&&data?curS():null;
-  const want=s&&((route.name==="coach"&&COACH)||(route.name==="carnet"&&!RO&&!COACH&&!CORR&&(s.coachUid||isGroupe())&&!s.valide))?`${carnetId}/${s.id}`:null;
+  const lv=!!(s&&route.name==="carnet"&&RO&&!CORR&&LIVEP&&LIVEP===carnetId+"__"+s.id);
+  const want=s&&(lv||(route.name==="coach"&&COACH)||(route.name==="carnet"&&!RO&&!COACH&&!CORR&&(s.coachUid||isGroupe())&&!s.valide))?`${carnetId}/${s.id}`:null;
   if(want===watchKey)return;if(watchUnsub){watchUnsub();watchUnsub=null}watchKey=want;if(!want)return;
   const sid=s.id;watchUnsub=fb.watchSeance(carnetId,sid,(d,err)=>{if(err){if(COACH){toast("Tu n'es plus le coach de cette séance.");}return}
     const loc=data&&data.seances.find(x=>x.id===sid);if(!d||!loc)return;
     const busy=!$("#modal").hidden||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+    if(lv){if(!RO||CORR)return;const before=JSON.stringify(loc);Object.keys(d).forEach(k=>{if(k!=="id")loc[k]=d[k]});if(MOD)gEnsure(MOD,loc);if(JSON.stringify(loc)!==before&&!busy)rerenderKeep();return}
     if(COACH){if(saveTimer)return;const before=JSON.stringify(loc);Object.keys(d).forEach(k=>{if(k!=="id")loc[k]=d[k]});if(MOD)gEnsure(MOD,loc);else syncTours(loc);if(JSON.stringify(loc)!==before&&!busy)rerenderKeep()}
     else if(MOD&&isGroupe()){if(mergeRemote(loc,d)){gEnsure(MOD,loc);if(!busy)rerenderKeep()}}
     else if(MOD){let ch=false;if(MOD.versions&&d.valeurs&&d.valeurs._version&&JSON.stringify(d.valeurs._version)!==JSON.stringify(loc.valeurs._version)&&(+d.valeurs._version.t||0)>=(+(loc.valeurs._version||{}).t||0)){loc.valeurs._version=d.valeurs._version;ch=true}coachPaths(MOD).forEach(p=>{const[a,b]=p.split("."),nt=gVal(d,p);if(nt===undefined)return;if(JSON.stringify(nt)!==JSON.stringify(gVal(loc,p))){loc.valeurs[a]=loc.valeurs[a]||{};loc.valeurs[a][b]=nt;ch=true}});if(ch){gEnsure(MOD,loc);if(!busy)rerenderKeep();else toast("Ton coach a mis à jour ta page")}}
@@ -624,7 +651,7 @@ let actsDossiers=null;
 async function openCoach(id){RETRY=()=>openCoach(id);const c=coachings.find(x=>x.id===id);if(!c)return;go("loading",{msg:"Ouverture de la séance…"});
   try{const sd=await fb.getSeance(c.carnetId,c.sid);if(!sd)throw{code:"not-found"};
     if(c.activite===CA5_ID){MOD=(await ca5Modele(me.profId)).M;ca5Convert(sd)}else{const d=await fb.getModele(c.activite);if(!d)throw{code:"not-found"};MOD=normModele(d.modele||d.brouillon)}gEnsure(MOD,sd);
-    COACH=true;RO=false;coachCtx=c;carnetId=c.carnetId;data={profil:blankProfil(),seances:[sd]};cur=sd.id;syncState="ok";chRestore();go("coach")}
+    COACH=true;RO=false;coachCtx=c;carnetId=c.carnetId;data={profil:blankProfil(),seances:[sd]};cur=sd.id;syncState="ok";chrono.key=null;go("coach")}
   catch(e){console.error(e);toast(e&&e.code==="permission-denied"||e.code==="not-found"?"Cette séance n'est plus disponible : l'élève t'a retiré ou l'a supprimée.":authMsg(e));
     openActs()}}
 async function openCarnetEleve(act){RETRY=()=>openCarnetEleve(act);return openCarnetModele(act);go("loading",{msg:"Ouverture du carnet…"});
@@ -923,7 +950,7 @@ main.addEventListener("submit",async e=>{e.preventDefault();const f=e.target;
   if(f.id==="gen-form"){if(!iaBusy)iaGenerer();return}
   if(f.id==="ia-key"){const v=$("#ik-val").value.trim(),err=$("#ik-err"),btn=f.querySelector("button[type=submit]");err.textContent="";if(!v){err.textContent="Collez votre clé.";return}
     btn.disabled=true;btn.textContent="Vérification…";
-    try{const ia=await import("./ia.js?v=2026.11.29-1");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
+    try{const ia=await import("./ia.js?v=2026.11.29-2");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
     catch(x){btn.disabled=false;btn.textContent="Vérifier et enregistrer";err.textContent=/40[013]|API key|API_KEY/i.test(String(x&&x.message))?"Cette clé est refusée par Google. Vérifiez qu'elle est complète.":/429|quota/i.test(String(x&&x.message))?"Clé valide mais quota déjà atteint aujourd'hui.":authMsg(x)}return}
   if(f.id==="new-prof"){createProf($("#np-email").value);return}
   if(f.id==="chg-pwd"){const a=$("#cp-1").value,b=$("#cp-2").value,err=$("#cp-err");if(a!==b){err.textContent="Les deux mots de passe sont différents.";return}
@@ -935,7 +962,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   const b=e.target.closest("[data-act]");if(!b)return;if(b.dataset.act==="openEleve"&&e.target.closest(".noclk"))return;
   const a=b.dataset.act,i=+b.dataset.i;
   if(a==="retryNow"){retryNow();return}
-  if(a==="iaStop"){import("./ia.js?v=2026.11.29-1").then(ia=>ia.annulerIA()).catch(()=>{});return}
+  if(a==="iaStop"){import("./ia.js?v=2026.11.29-2").then(ia=>ia.annulerIA()).catch(()=>{});return}
   if(/^(cr|mAddBloc|mPaste)/.test(a)&&crClick(a,b))return;
   if(/^(co|cc)[A-Z]/.test(a)&&coClick(a,b))return;
   if(/^cp[A-Z]/.test(a)&&cpClick(a,b))return;
@@ -1235,7 +1262,9 @@ function gDatalist(M,s){if(!M.rm)return"";const names=new Set();(data.profil.rms
 const blankExo=t=>({nom:"",type:t||"gym",reps:"",charge:"",niveau:""});
 const coachPaths=M=>M.sections.flatMap(S=>S.champs.filter(f=>f.coach).map(f=>S.id+"."+f.id));
 function gCoachField(M,s){return coachPaths(M)[0]||C_TOURS}
-function gCoach(s,prev){const M=MOD,ob=!s.valide&&obsHasTime(M);OBSBAR=ob;try{const h=gCoach0(s,prev);return ob?h.replace("<!--OBSBAR-->",chronoBar(true)):h}finally{OBSBAR=false}}
+function gCoach(s,prev){const M=MOD,ob=!s.valide&&obsHasTime(M);OBSBAR=ob;
+  if(ob){if(COACH&&!SBXOBS&&carnetId)chBind(carnetId+"__"+s.id,s,true,carnetId,s.id);else chBind("sbx:"+s.id,s,false)}
+  try{const h=gCoach0(s,prev);return ob?h.replace("<!--OBSBAR-->",chronoBar(true)+(chrono.run||elapsed()>0?"":`<p class="hint obs-tip" style="margin:-4px 0 0">⏱️ Lance ton chrono en même temps que le chrono général (−1 / +1 pour te recaler), puis touche « Passage » dans chaque case de temps. Si tu quittes la page, il continue de tourner.</p>`)):h}finally{OBSBAR=false}}
 function gCoach0(s,prev){const M=MOD;gEnsure(M,s);if(!prev)gAutoPseudo(M,s);const base="seances.0.valeurs",th=M.themes.find(t=>t.id===s.theme),V=!!s.valide;
   const res=M.sections.flatMap(S2=>S2.champs.filter(x=>x.type==="resume").map(x=>`<section class="card resume">${gFieldHTML(M,s,S2,x,base,true,false)}</section>`)).join("");
   const mine=verSections(M,s).filter(S=>S.champs.some(f=>f.coach)),other=verSections(M,s).filter(S=>!S.champs.some(f=>f.coach)&&!S.champs.every(f=>f.type==="resume"));
@@ -1243,9 +1272,9 @@ function gCoach0(s,prev){const M=MOD;gEnsure(M,s);if(!prev)gAutoPseudo(M,s);cons
   return`<div class="stack seance" style="--th:var(--accent)">
   ${prev?"":`<div class="row"><button class="btn ghost small" data-act="coachBack">← Mes activités</button><span class="spacer"></span><span id="sync" class="sync dark"></span></div>`}
   <section class="hero"><div class="hero-top"><span class="eyebrow">📣 Je coache</span><span class="spacer"></span><span class="lock-chip">${V?"🔒 Validée":"En direct"}</span></div>
-    <div class="hero-main"><div><h2 class="hero-t" style="font-size:2rem">${esc(nomL(coachCtx.eleveLogin))}</h2><div class="hero-sub">${esc(M.titre)} · ${PW(M).one} du ${fmtDate(s.date)}${th?" · "+esc(th.label):""}</div></div></div></section><!--OBSBAR-->${OBSBAR&&!(chrono.run||elapsed()>0)?`<p class="hint obs-tip" style="margin:-4px 0 0">⏱️ Lance ton chrono en même temps que le chrono général (−1 / +1 pour te recaler), puis touche « Passage » dans chaque case de temps.</p>`:""}
+    <div class="hero-main"><div><h2 class="hero-t" style="font-size:2rem">${esc(nomL(coachCtx.eleveLogin))}</h2><div class="hero-sub">${esc(M.titre)} · ${PW(M).one} du ${fmtDate(s.date)}${th?" · "+esc(th.label):""}</div></div></div></section>
   ${V?`<div class="card"><p style="margin:0">Cette page a été validée par l'élève : elle n'est plus modifiable.</p></div>`:""}${res}${M.versions?verBar(M,s,!V):""}
-  ${M.gabarit?`<p class="hint" style="margin:0">Remplis la fiche : tes cases (📣) s'affichent en direct dans le carnet de ton camarade.</p>${ffHTML(M,s,base,f=>V||!f.coach,false,null)}`:mine.length?`<p class="hint" style="margin:0">Remplis les cases ci-dessous : elles s'affichent en direct dans le carnet de ton camarade.</p><div class="coach-sec stack">${mine.map(S=>sec(S,true)).join("")}</div>`:'<div class="card"><p style="margin:0">Aucune case n\'est à remplir par le coach.</p></div>'}
+  ${M.gabarit?`<p class="hint" style="margin:0">Remplis la fiche : tes cases (📣) s'affichent en direct dans le carnet de ton camarade.</p><!--OBSBAR-->${ffHTML(M,s,base,f=>V||!f.coach,false,null)}`:mine.length?`<p class="hint" style="margin:0">Remplis les cases ci-dessous : elles s'affichent en direct dans le carnet de ton camarade.</p><!--OBSBAR--><div class="coach-sec stack">${mine.map(S=>sec(S,true)).join("")}</div>`:'<div class="card"><p style="margin:0">Aucune case n\'est à remplir par le coach.</p></div>'}
   ${other.length&&!M.gabarit?`<details class="card"><summary><strong>Voir toute la page de ${esc(nomL(coachCtx.eleveLogin))}</strong></summary><fieldset class="lock" disabled style="border:0;padding:0;margin:10px 0 0"><div class="stack">${other.map(S=>sec(S,false)).join("")}</div></fieldset></details>`:""}</div>`}
 function gModalAdapt(sec,fid,i){const t=curS().valeurs[sec][fid][i],a=t.adapt||{params:[],texte:""};
   openModal(`<h3>Tour ${i+1} · adaptation</h3><p class="hint" style="margin:0">Quel paramètre as-tu modifié pendant ce tour ?</p>
@@ -1598,7 +1627,12 @@ function gPassStamps(M,path){const o={};if(!GRES)return o;GRES.R.forEach(x=>{con
   o[k]=o[k]?Math.min(o[k],x.deg||0)||null:x.deg;if(c.source.cible!==undefined&&!o.cible)o.cible=c.source});return o}
 // Pas de coach choisi : l'observateur remplit sur le téléphone de l'élève → même chrono (2026.11.29-1)
 function gSeance(s){const M=MOD,ob=!!(s&&M&&!s.valide&&!RO&&!CORR&&!PREVIEW&&!COACH&&CVIEW!==s.id&&M.partage==="coach"&&!s.coachUid&&route.name==="carnet"&&obsHasTime(M));OBSBAR=ob;
-  try{const h=gSeance0(s);return ob?h.replace('<section class="hero">',chronoBar(true)+(chrono.run||elapsed()>0?"":`<p class="hint" style="margin:-4px 0 0">⏱️ Observateur : lance le chrono en même temps que le chrono général (−1 / +1 pour te recaler), puis touche « Passage » dans chaque case de temps.</p>`)+'<section class="hero">'):h}finally{OBSBAR=false}}
+  const live=!!(s&&M&&RO&&!CORR&&!PREVIEW&&route.name==="carnet"&&LIVEP&&LIVEP===carnetId+"__"+s.id);
+  if(ob&&carnetId)chBind(carnetId+"__"+s.id,s,!VUE,carnetId,s.id);
+  try{const h=gSeance0(s);
+    if(live){const c=(s.valeurs&&s.valeurs.obsChrono)||(CXF&&CXF.chronos||[]).find(x=>x.id===LIVEP)||null;
+      return h.replace('<section class="hero">',`<section class="card live-b"><div class="row" style="gap:8px"><span class="live-dot" aria-hidden="true"></span><strong>En direct</strong><span class="hint" style="flex:1;min-width:160px">Ce que l'observateur saisit s'affiche ici au fur et à mesure.</span><button class="btn small" data-act="cxLiveBack">← Correction</button></div></section><section class="hero">`).replace("<!--OBSBAR-->",obsHasTime(M)?chronoLive(c):"")}
+    return ob?h.replace("<!--OBSBAR-->",chronoBar(true)+(chrono.run||elapsed()>0?"":`<p class="hint" style="margin:-4px 0 0">⏱️ Observateur : lance le chrono en même temps que le chrono général (−1 / +1 pour te recaler), puis touche « Passage » dans chaque case de temps. Si tu quittes la page, il continue de tourner.</p>`)):h}finally{OBSBAR=false}}
 function gSeance0(s){if(!s){cur=null;return gListe()}const M=MOD,w=PW(M);gEnsure(M,s);gAutoPseudo(M,s);gAutoVersion(M,s);const i0=data.seances.indexOf(s),base=`seances.${i0}.valeurs`;
   const cdoc=!PREVIEW&&!VUE&&carnetId&&CORRS[carnetId+"__"+s.id]||null,eleveC=(!RO||LOCK)&&!COACH&&!CORR&&cdoc;
   let raw=null;if(eleveC&&CVIEW===s.id){raw=s;s=corrApply(s,cdoc);gEnsure(M,s);s.valide=true}
@@ -1619,7 +1653,7 @@ function gSeance0(s){if(!s){cur=null;return gListe()}const M=MOD,w=PW(M);gEnsure
     <div class="hero-main"><div><h2 class="hero-t" style="font-size:2.1rem">${esc(M.titre)}</h2><div class="hero-sub">${th?`<strong>${esc(th.label)}</strong> · ${esc(th.desc||"")}${th.reps?`<br>${th.reps[0]}–${th.reps[1]} répétitions`:""}${th.pct?` · haltéro ${th.pct[0]}–${th.pct[1]} % du 1RM`:""}`:esc(M.description||"")}</div></div>${V?gRing(res):""}</div>
     ${M.themes.length&&!L&&!CORR?`<div class="pills" style="grid-template-columns:repeat(${Math.min(3,M.themes.length)},minmax(0,1fr))">${M.themes.map(t=>`<label title="${esc(t.desc)}"><input type="radio" name="gth" data-k="seances.${i0}.theme" data-rerender value="${t.id}" ${s.theme===t.id?"checked":""}>${esc(t.label)}</label>`).join("")}</div>`:""}
     ${L||CORR||M.pages!=="seance"?"":`<label class="hero-ep"><input type="checkbox" id="g-ep" data-k="seances.${i0}.epreuve" data-t="bool" data-rerender ${s.epreuve?"checked":""}> Séance d'épreuve</label>`}${isGroupe()?`<div class="hint" style="color:#cfd6dc;margin-top:6px">👥 Page partagée avec ${esc((carnetDoc.logins||[]).filter(l=>l!==me.login).join(", "))}</div>`:""}</section>
-  ${M.versions?verBar(M,s,PREVIEW&&!L):""}<fieldset class="lock" ${L?"disabled":""}><legend class="sr">Séance</legend><div class="stack">${M.gabarit?ffHTML(M,s,base,()=>L,V,sm):secs}${ae}</div></fieldset>${gDatalist(M,s)}
+  ${M.versions?verBar(M,s,PREVIEW&&!L):""}<!--OBSBAR--><fieldset class="lock" ${L?"disabled":""}><legend class="sr">Séance</legend><div class="stack">${M.gabarit?ffHTML(M,s,base,()=>L,V,sm):secs}${ae}</div></fieldset>${gDatalist(M,s)}
   ${V?gCorrHTML(M,res):""}
   ${CORR?corrBar(M,s):raw?"":PREVIEW?`<div class="valid-bar"><button class="btn big" data-act="gTest">${V?"Revenir en saisie":"🧪 Tester la correction"}</button></div>`:V?(RO&&!LOCK?`<div class="valid-bar"><button class="btn big" data-act="unlock">🔓 Déverrouiller la ${w.one} pour l'élève</button></div>`:""):LOCK?vLockMsg():RO?`<p class="hint" style="text-align:center">${w.One} pas encore validée par l'élève.</p>`:`<div class="valid-bar"><button class="btn big go-valid" data-act="gValidate"><span>🏁 ${w.val}</span><small>La ${w.one} ne pourra plus être modifiée${isGroupe()?" (pour tout le groupe)":""}</small></button></div>`}</div>`;DIFF=null;return html}
 function gRing(res){const ok=res.complete,v=ok?res.tot:res.n1,max=ok?20:res.max1,f=Math.max(0,Math.min(1,v/max)),R=34,Lg=2*Math.PI*R;
@@ -1793,10 +1827,12 @@ async function openCorrTab(){RETRY=()=>openCorrTab();go("loading",{msg:"Chargeme
   catch(e){console.error(e);go("error",{msg:authMsg(e)})}}
 /* --- 2026.11.27-5 : feuilles de match de la classe dans l'onglet Correction, classements en direct --- */
 let CXF=null;
-function cxfStop(){if(!CXF)return;Object.values(CXF.w).forEach(u=>{try{u()}catch(e){}});CXF.w={};if(CXF.wa){try{CXF.wa()}catch(e){}CXF.wa=null}}
+function cxfStop(){if(!CXF)return;Object.values(CXF.w).forEach(u=>{try{u()}catch(e){}});CXF.w={};if(CXF.wa){try{CXF.wa()}catch(e){}CXF.wa=null}if(CXF.wc){try{CXF.wc()}catch(e){}CXF.wc=null}}
 const cxfIci=()=>CXF&&classe&&classe.id===CXF.cid&&(route.name==="loading"||(route.name==="classe"&&classeTab==="correction"));
 const cxfRe=()=>{if(route.name==="classe")rerenderKeep()};
-async function cxfLoad(){cxfStop();const cid=classe.id;CXF={cid,list:[],M:{},w:{},err:""};
+async function cxfLoad(){cxfStop();const cid=classe.id;CXF={cid,list:[],M:{},w:{},err:"",chronos:[]};
+  // 2026.11.29-2 : fiches d'observation dont le chrono tourne (en direct)
+  try{CXF.wc=fb.watchChronos(me.uid,cid,list=>{if(!CXF||CXF.cid!==cid)return;if(!cxfIci()){cxfStop();return}CXF.chronos=list;cxfRe()})}catch(e){console.warn(e)}
   try{const L=await fb.listSessionsClasse(me.uid,cid);CXF.list=L.filter(s=>s.kind==="feuille"&&!s.prep).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.active?1:0)-(a.active?1:0)).slice(0,20)}catch(e){console.warn(e);CXF.err=authMsg(e)}
   await Promise.all(CXF.list.map(s=>chargerPseudos(s.noms).catch(()=>{})));
   CXF.list.slice(0,8).forEach(cxfWatch);
@@ -1807,6 +1843,18 @@ function cxfWatch(s){if(!CXF||CXF.w[s.id])return;const cid=CXF.cid;
   CXF.w[s.id]=fb.watchMatchs(s.id,async list=>{if(!CXF||CXF.cid!==cid)return;if(!cxfIci()){cxfStop();return}CXF.M[s.id]=Object.fromEntries(list.map(x=>[x.id,x]));
     const S=cxfS(s);await chargerPseudos(S.noms).catch(()=>{});cxfRe()})}
 function cxfS(s){const M=CXF.M[s.id]||{},S={...s,poules:(s.poules||[]).map(p=>({...p,joueurs:[...(p.joueurs||[])]}))};if(S.groupesLibres)fmInsc(S,M);else fmArbApply(S,M);return S}
+// Chronos d'observation en cours : lancé il y a moins de 4 h, ou arrêté depuis moins de 30 min (remis à zéro = disparaît)
+const cxLiveOn=c=>{const age=Date.now()-(+c.t||0);return c.run?age<4*3600e3:(+c.acc||0)>0&&age<30*60e3};
+function vCxLive(){if(!CXF||CXF.cid!==classe.id)return"";const L=(CXF.chronos||[]).filter(cxLiveOn).sort((a,b)=>(b.run?1:0)-(a.run?1:0)||(+b.t||0)-(+a.t||0));if(!L.length)return"";const rep=getReperes(classe.id);
+  const who=c=>(c.eleveUids||[]).map(u=>{const e=eleves.find(x=>x.id===u);return(e?"N°"+e.numero:"")+(rep[u]?" "+rep[u]:"")}).filter(x=>x.trim()).join(", ")||c.eleveLogin||"Élève";
+  return`<section class="card stack cx-live" style="gap:8px"><div class="sec-h"><h3><span class="live-dot" aria-hidden="true"></span> Fiches d'observation en cours</h3><span class="spacer"></span><span class="hint">en direct</span></div>
+    ${L.map(c=>`<button class="cxl-it" data-act="cxLive" data-id="${esc(c.id)}"><span class="cxl-t"><b>${esc(who(c))}</b><small>${esc(c.titre||"Carnet")}${c.coachLogin?` · observateur ${esc(nomL(c.coachLogin))}`:" · sur son téléphone"}</small></span><span class="chrono-lv cxl-c" data-run="${c.run?1:0}" data-start="${+c.start||0}" data-acc="${+c.acc||0}">${fmtC(lvSec(c))}</span><span class="cxl-go">${c.run?"●":"⏸"} Voir →</span></button>`).join("")}</section>`}
+async function cxLive(id){const c=CXF&&(CXF.chronos||[]).find(x=>x.id===id);if(!c)return;const cid=classe.id;await openSuivi(c.activite);if(route.name!=="suivi")return;
+  const i=suivi.rows.findIndex(r=>r.c&&r.c.id===c.carnetId);if(i<0){toast("Carnet introuvable");return}openEleve(i);
+  if(!data.seances.some(s=>s.id===c.sid)){try{const sd=await fb.getSeance(c.carnetId,c.sid);if(sd){if(MOD)gEnsure(MOD,sd);data.seances.push(sd)}}catch(e){}}
+  if(!data.seances.some(s=>s.id===c.sid)){toast("La page n'est pas encore enregistrée : réessayez dans un instant");return}
+  LIVEP=id;LIVEP_CID=cid;cur=c.sid;render();window.scrollTo(0,0)}
+let LIVEP_CID=null;
 function vCxFeuilles(){if(!CXF||CXF.cid!==classe.id)return"";const rep=getReperes(classe.id);
   const nm=(u,S)=>esc(nomUnique(rep[u]||nomDe(u,S.noms)));
   const cards=CXF.list.map((s,k)=>{const M=CXF.M[s.id],S=cxfS(s);
@@ -1878,7 +1926,7 @@ function vCorrTab(){if(!CX)return`<div class="card"><p style="margin:0">Chargeme
       ${jl.length?`<div class="sec-h" style="margin-top:14px"><h3 style="font-size:1rem">⚖️ Notes de juge</h3><span class="hint">Calculées automatiquement à partir des écarts avec vos corrections</span></div>
         <div class="row" style="gap:6px">${jl.map(j=>`<span class="chip"><code>${esc(j.login||"")}</code> <b>${fmtN(Math.round(j.s/j.n*10)/10)} / ${fmtN(j.max)}</b> <span class="hint">· ${j.n} page${j.n>1?"s":""}, ${j.ec} écart${j.ec>1?"s":""}</span></span>`).join("")}</div>`:""}`
       :`<p class="hint" style="margin:0">Aucune correction. Ouvrez un carnet d'élève puis « Corriger » sur une page.</p>`}</section>`}).join("");
-  return`${vCxSegs()}${vCxFeuilles()}<p class="hint" style="margin:0">Vos corrections restent privées jusqu'à l'envoi. Une correction envoyée n'est visible par l'élève que si « Élève voit » est coché ; il voit alors ses choix et ceux de son juge face aux vôtres.</p>${cards||'<div class="card"><p style="margin:0">Aucun carnet dans cette classe.</p></div>'}`}
+  return`${vCxSegs()}${vCxLive()}${vCxFeuilles()}<p class="hint" style="margin:0">Vos corrections restent privées jusqu'à l'envoi. Une correction envoyée n'est visible par l'élève que si « Élève voit » est coché ; il voit alors ses choix et ceux de son juge face aux vôtres.</p>${cards||'<div class="card"><p style="margin:0">Aucun carnet dans cette classe.</p></div>'}`}
 /* 2026.11.28-8 : accès des élèves à un carnet (par classe) : classes.carnetsAcces[activite] =
    "libre" (toujours modifiable, par défaut) · "lecon" (seulement le jour où il est dans la leçon du jour) · "verrou" (lecture seule) */
 const CA_ACC=[["libre","🔓 Toujours accessible"],["lecon","📅 Pendant les leçons"],["verrou","🔒 Verrouillé"]];
@@ -1897,6 +1945,8 @@ async function cxPatch(c,patch){const d={...c,...patch};d.visible=!!(d.envoye&&d
 async function cxOpen(id){const c=CX&&CX.list.find(x=>x.id===id);if(!c)return;await openSuivi(c.activite);if(route.name!=="suivi")return;
   const i=suivi.rows.findIndex(r=>r.c&&r.c.id===c.carnetId);if(i<0){toast("Carnet introuvable");return}openEleve(i);if(!data.seances.some(s=>s.id===c.sid)){toast("Page introuvable (supprimée ?)");return}cur=c.sid;corrStart("tab")}
 function corrClick(a,b){
+  if(a==="cxLive"){cxLive(b.dataset.id);return true}
+  if(a==="cxLiveBack"){const cid=LIVEP_CID||(classe&&classe.id);LIVEP=null;if(cid)openClasse(cid,"correction");return true}
   if(a==="cxSeg"){cxSetSeg(b.dataset.k);return true}
   if(a==="cxqOk"){b.disabled=true;qaAutoriser(b.dataset.id).then(()=>cxqLoad());return true}
   if(a==="cxqZero"){confirmBox("Remettre à zéro ?","Tous les passages de cet élève (et son suivi d'examen) seront effacés : il pourra refaire le QCM s'il est ouvert.","Remettre à zéro",async()=>{try{await fb.deleteQcmRep(b.dataset.id).catch(x=>{if(x&&x.code!=="not-found")throw x});await fb.deleteQcmExam(b.dataset.id).catch(()=>{});closeModal();cxqLoad()}catch(x){closeModal();toast(authMsg(x))}},true);return true}
@@ -2123,13 +2173,13 @@ async function iaGenerer(){const fv=id=>{const x=$(id);return x&&x.files?x.files
   if(mode==="phrase"&&consignes.length<8){err.textContent="Décrivez votre carnet en une ou deux phrases.";return}
   if((f1&&f1.size>15e6)||(f2&&f2.size>15e6)){err.textContent="Fichier trop lourd (15 Mo maximum chacun).";return}
   iaBusy=true;render();
-  try{const ia=await import("./ia.js?v=2026.11.29-1");const fichiers=[];
+  try{const ia=await import("./ia.js?v=2026.11.29-2");const fichiers=[];
     if(f1)fichiers.push({role:"referentiel",mime:f1.type||"application/pdf",base64:await fileToB64(f1)});
     if(f2)fichiers.push({role:"fiche",mime:f2.type||"application/pdf",base64:await fileToB64(f2)});
     let m;if(mode==="fidele"){const r=await ia.genererFicheFidele({fichiers,consignes,cle:IAKEY});m=r&&r.modele?r.modele:r;if(!r||!r.gabarit||!r.gabarit.html)throw new Error("Réponse de l'IA illisible.");m.gabarit=r.gabarit;if(r.versions&&!m.versions)m.versions=r.versions;m.partage=m.partage==="groupe"?"groupe":"coach";
       try{const pr=/pdf/i.test(f2.type)||/\.pdf$/i.test(f2.name)?await pdfParts(f2,()=>{}):{type:"images",parts:await imageParts(f2)};m.gabarit.ficheId=await fb.addFiche({profId:me.uid,activite:dossier?dossier.id:"",titre:"Fiche d'origine · "+String(m.titre||f2.name).slice(0,60),type:pr.type,origine:true},pr.parts)}catch(x){console.warn("fiche d'origine",x)}}
     else m=await ia.genererModele({fichiers,texte:texte.slice(0,60000),consignes,cle:IAKEY,mode});iaBusy=false;dosGen=false;startEditor({modele:null,brouillon:iaGrilleAfl(m)});toast("Ébauche prête : modifiez-la en bac à sable, puis publiez")}
-  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.29-1");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
+  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.29-2");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
 /* Après l'IA : un tableau à double entrée que rien ne lit donne la note de l'AFL1 (jamais une autoévaluation) — 2026.11.21-16 */
 function iaInfo(t){openModal(`<h3>✨ Ce que l'IA a fait</h3><p>${esc(t)}</p><p class="hint">Vérifiez dans l'aperçu, puis publiez. « ↶ Annuler » revient à la version d'avant.</p><div class="row"><span class="spacer"></span><button class="btn primary" data-mact="close">OK</button></div>`)}
 function iaGrilleAfl(m){if(!m||!Array.isArray(m.sections)||!Array.isArray(m.criteres))return m;
@@ -2140,8 +2190,8 @@ async function iaModifier(){const ta=$("#ia-req");if(ta)iaDraft=ta.value;const r
   const fl=iaFile||($("#ia-file")&&$("#ia-file").files[0])||null;if(fl&&fl.size>15e6){err.textContent="Fichier trop lourd (15 Mo maximum).";return}
   let fichiers=[];try{if(fl)fichiers=[{mime:fl.type||"application/pdf",base64:await fileToB64(fl)}]}catch(x){}
   iaBusy=true;rerenderKeep();
-  try{const ia=await import("./ia.js?v=2026.11.29-1");const g0=modeleEdit.draft.gabarit;const m=await ia.modifierModele(normModele(modeleEdit.draft),req,IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
-  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.29-1");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
+  try{const ia=await import("./ia.js?v=2026.11.29-2");const g0=modeleEdit.draft.gabarit;const m=await ia.modifierModele(normModele(modeleEdit.draft),req,IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
+  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.29-2");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
 async function saveModele(quiet){const E=modeleEdit,M=normModele(E.draft);E.draft=M;
   try{if(E.id)await fb.updateModele(E.id,{titre:M.titre,ca:M.ca,brouillon:M,statut:E.statut});
     else if(E.fixedId){await fb.setModele(E.fixedId,{profId:me.uid,titre:M.titre,ca:M.ca,brouillon:M,modele:E.pub||null,statut:E.statut});E.id=E.fixedId}
@@ -2381,7 +2431,7 @@ function vDossierEleve(){const d=dossier,its=dossierItems.filter(x=>x.t==="fiche
   <div class="dos-h"><button class="dos-back" data-nav="acts" aria-label="Retour">${IC.chev}</button><div><h1>Carnet d'entraînement</h1><p>EPS${k?" · Bac":""}</p></div><span class="spacer"></span><button class="dos-st" data-act="dosTab" data-t="res" aria-label="Mes résultats">${IC.bars}</button></div>
   ${vVueBanner(true)}
   <div class="dos-seg" role="tablist"><button role="tab" data-act="dosTab" data-t="act" aria-selected="${dosTab==="act"}"><span>${IC.cal}</span>Mes activités</button><button role="tab" data-act="dosTab" data-t="res" aria-selected="${dosTab==="res"}"><span>${IC.trophy}</span>Mes résultats</button></div>
-  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.29-1" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
+  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.29-2" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
   ${dosTab==="res"?qResItems(its)+coResItems(its)+(carnets.length||its.some(x=>x.kind==="co")?carnets.map(x=>`<div class="dl-it carnet"><span class="dl-ic">${IC.trophy}</span><div class="dl-t"><b>${esc(x.titre)}</b><small>Bilan et note de ton carnet</small></div><button class="dl-go" data-act="openBilan" data-a="${x.id}">Voir ${IC.arrow}</button></div>`).join(""):`<section class="ec-empty">Pas encore de carnet dans cette activité.</section>`)
     :(its.length?its.map(item).join(""):`<section class="ec-empty">Ton enseignant n'a encore rien déposé dans cette activité.</section>`)}</div>`}
 /* --- Prof : dossiers --- */
@@ -2905,7 +2955,7 @@ function vEcDocs(){const ds=actsDossiers||[],groups={};ds.forEach(d=>{const k=CA
   const visible=x=>x.t==="fiche"||(x.t==="qcm"?(VUE&&qNorm(x.q).mode!=="examen")||(qNorm(x.q).mode!=="examen"&&qOuvertPour(eleveClasse,x.id))||qRepsDos[x.id]:x.pub);
   if(!ds.length)return`<section class="ec-empty">Ton enseignant n'a pas encore ouvert d'activité pour ta classe.</section>`;
   return Object.keys(CA_FR).concat([""]).filter(k=>groups[k]).map(k=>`<button class="ec-ca" data-act="ecFold" data-k="${k}" aria-expanded="${!ecFold[k]}" style="--c:${CA_COL[k]}"><span class="ec-cab">${k||"+"}</span><span class="ec-cat">${esc(CA_FR[k]||"Autres activités")}</span><span class="ec-cach">${IC.chev}</span></button>
-    ${ecFold[k]?"":groups[k].map(d=>{const its=EC.items[d.id];return`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.29-1" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Mes résultats ›</span></span></button>
+    ${ecFold[k]?"":groups[k].map(d=>{const its=EC.items[d.id];return`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.29-2" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Mes résultats ›</span></span></button>
       <div class="ec-dls">${its?(its.filter(visible).map(x=>ecDocRow(d.id,x)).join("")||`<p class="ec-none">Aucun document pour l'instant.</p>`):`<p class="ec-none">Chargement des documents…</p>`}</div>`}).join("")}`).join("")}
 function ecPassees(){const cl=eleveClasse||{},t=today(),L=(cl.seancesPassees||[]).filter(x=>x&&x.date&&x.date<t).slice();
   const sj=cl.seanceJour;if(sj&&sj.date&&sj.date<t&&!L.some(x=>x.date===sj.date))L.push(sj);return L.sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
@@ -3052,7 +3102,7 @@ const SHELL_R=["home","enclasse","profilEl","conseils","actus","dossier","progre
 function isShell(){return!!(me&&me.role==="eleve"&&SHELL_R.includes(route.name))}
 function vVueBanner(alt){if(!VUE)return"";
   if(!isShell())return`<div class="vue-banner" role="status"><span>👁 Vue élève · ${esc(VUE.nom)}</span><span class="hint" style="color:#cbd5e1">rien n'est enregistré</span><button data-act="vueQuit">Quitter</button></div>`;
-  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.29-1" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
+  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.29-2" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
 
 
 /* --- Accueil élève fidèle à la maquette : icônes SVG maison --- */
@@ -3085,14 +3135,14 @@ Object.assign(IC,{
   trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 01-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 007.5 11M17 6h3v1.5a3.5 3.5 0 01-3.5 3.5M12 14v3M8.5 20.5h7M9.5 17h5v3.5h-5z"/></svg>',
   dumbbellH:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="1.5" y="9" width="2.6" height="6" rx="1"/><rect x="4.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="7.6" y="11" width="8.8" height="2" rx=".6"/><rect x="16.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="19.9" y="9" width="2.6" height="6" rx="1"/></svg>',
   crown:'<svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 30L7 9l8 12 5-16 5 16 9-12-2 20"/><path d="M15 5l1-3M24 4l2-3M33 6l3-2"/></svg>'});
-function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.29-1" alt=""></div>`}
+function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.29-2" alt=""></div>`}
 function vHome(){const P=H.pc,a=H.ac,r=scoreAct(a,P),nv=r?niveauDe(r.score,P):null,col=(v,s)=>P.couleurs[lvl3(+v||0,s)];
   const ring=(v,max,id,c1,c2,R,W)=>{const C=2*Math.PI*R,p=Math.max(0,Math.min(1,v/max)),S=2*R+W+4;return`<svg viewBox="0 0 ${S} ${S}" class="ring-svg" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="#1c2433" stroke-width="${W}"/><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="url(#${id})" stroke-width="${W}" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 ${S/2} ${S/2})"/></svg>`};
   const cur=a&&a.semaine===semaineId(),jours=cur?+a.jours||0:0,DS=defisH();DI=DS.length?((DI%DS.length)+DS.length)%DS.length:0;const dfi=DS[DI],defiOk=dfi&&defiFait(a,dfi);
   const [a0,...aRest]=H.actus,nvC=nv?nv.c:"#22c55e";
   const stat=(ic,v,l,c)=>`<div class="hs"><span class="hs-ic">${IC[ic]}</span><div><b style="${c?`color:${c}`:""}">${v}</b><small>${l}</small></div></div>`;
   return`<div class="shell-home home2">
-  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.29-1" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
+  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.29-2" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
     <div class="h2-txt"><div class="h2-date"><span>${esc(new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}).toUpperCase())}</span><i></i></div>
       <h1>Salut <em>${esc(me.pseudo||"toi")}</em> ! <span class="wave" aria-hidden="true">👋</span></h1><p>Prêt à bouger aujourd'hui ?</p></div></section>
   ${vgHomeCard()}
@@ -3569,7 +3619,7 @@ async function ccImport(f){if(!f)return;CC.busy="Lecture du document…";CC.msg=
     CC.imp={nom:f.name,sheets,si:0,sens:"ligne",h:0,map:{},ia};ccDetect();CC.busy=""}
   catch(e){console.error(e);CC.busy="";CC.imp=null;CC.msg=e.message||String(e);CC.msgErr=true}
   if(route.name==="coCfg")rerenderKeep()}
-async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.29-1");
+async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.29-2");
   try{const mime=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":"image/jpeg"),r=await ia.lireTableau({fichiers:[{mime,base64:await fileToB64(f)}],cle:IAKEY});
     return((r&&r.tableaux)||[]).map((t,i)=>({nom:t.nom||`Tableau ${i+1}`,rows:(t.lignes||[]).map(l=>(Array.isArray(l)?l:[]).map(x=>String(x??"")))}))}
   catch(e){throw new Error(ia.iaMessage(e))}}
@@ -4006,7 +4056,7 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";
     // Word + PDF en même temps : les pages partent comme simples documents (les schémas viennent du Word)
     if(docImgs.length&&pages.length){pages.splice(0).forEach(g=>fichiers.push({mime:"image/jpeg",base64:g.ia.split(",")[1]}))}
     prog("L'IA écrit les questions…");
-    const ia=await import("./ia.js?v=2026.11.29-1");
+    const ia=await import("./ia.js?v=2026.11.29-2");
     const r=await ia.genererQcm({fichiers,texte:txt,nb,consignes,cle:IAKEY,images:docImgs.slice(0,160).map(x=>({n:x.n,mime:"image/jpeg",base64:x.thumb.split(",")[1]})),pages:pages.map((g,k)=>({p:k+1,mime:"image/jpeg",base64:g.ia.split(",")[1]}))});
     prog("Préparation des schémas…");
     const idOf={},ref=async x=>{if(x==null||x===""||x===false)return"";
@@ -4030,7 +4080,7 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";
     const aRanger=QE.ia.garder!==false?files.filter(f=>!isDocx(f)):[];QE.ia={busy:false,err:"",nb,files:aRanger.length||files.every(isDocx)?[]:files,garder:QE.ia.garder};
     toast(auto?`${add.length} questions en ${nParts} parties : une banque de questions est prête (un QCM par partie). Vérifiez puis enregistrez`:`${add.length} question${add.length>1?"s":""} ajoutée${add.length>1?"s":""}${nImg?` (${nImg} schéma${nImg>1?"s":""})`:""} : vérifiez-les puis enregistrez`);if(route.name==="qcmEd")rerenderKeep();
     if(aRanger.length)qeRangerFiches(aRanger)}
-  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.29-1");m=ia.iaMessage(e)}catch(x){}err(m)}}
+  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.29-2");m=ia.iaMessage(e)}catch(x){}err(m)}}
 async function qeRangerFiches(files){const added=[];let ordre=dossierItems.filter(x=>x.t==="fiche").reduce((m,x)=>Math.max(m,(x.f&&x.f.ordre)||0),0);
   try{for(const f of files){const t=f.name.replace(/\.[a-z0-9]+$/i,"").slice(0,80)||"Document";
       const r=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)?await pdfParts(f,()=>{}):{type:"images",parts:await imageParts(f)};
