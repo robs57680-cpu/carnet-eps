@@ -43,6 +43,21 @@ service cloud.firestore {
           || request.resource.data.get('etabId', '') == ''
           || etabProf(request.resource.data.get('etabId', '')));
       allow delete: if isProf() && resource.data.profId == request.auth.uid;
+      // 2026.11.29-1 : séance programmée (seancesProg[date]) : le jour venu, l'appli d'un élève de la classe
+      // la recopie telle quelle dans seanceJour (+ historique, + QCM d'entraînement prévus par le prof).
+      allow update: if isEleve() && me().classeId == cid && promoOk();
+      function promoOk() {
+        let n = request.resource.data;
+        let o = resource.data;
+        let P = o.get('seancesProg', {}).get(n.seanceJour.date, null);
+        return n.diff(o).affectedKeys().hasOnly(['seanceJour', 'seancesPassees', 'qcmsPub'])
+          && P != null && n.seanceJour == P
+          && request.time.toMillis() >= P.get('debut', 0) && request.time.toMillis() < P.get('fin', 0)
+          && (o.get('seanceJour', null) == null || o.seanceJour.get('date', '') != n.seanceJour.date)
+          && n.get('seancesPassees', []).size() <= 40
+          && (n.get('qcmsPub', []) == o.get('qcmsPub', [])
+            || n.get('qcmsPub', []) == o.get('qcmsPub', []).concat(P.get('pubAdd', [])));
+      }
 
       match /eleves/{eid} {
         allow read, write: if isProf()

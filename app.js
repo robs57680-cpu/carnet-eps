@@ -1,8 +1,8 @@
 // Carnet d'entraînement EPS : application (élève, prof, développeur)
-import * as fb from "./fb.js?v=2026.11.28-9";
-import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.28-9";
-import { qrSvg } from "./qr.js?v=2026.11.28-9";
-const APP_VERSION="2026.11.28-9";
+import * as fb from "./fb.js?v=2026.11.29-1";
+import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.29-1";
+import { qrSvg } from "./qr.js?v=2026.11.29-1";
+const APP_VERSION="2026.11.29-1";
 
 /* ---------- Référentiel (paramètres par défaut, modifiables dans l'onglet Prof) ---------- */
 const DEF_SETTINGS={tol:5,themes:{
@@ -70,7 +70,20 @@ function blankProfil(){return{projet:"",repartition:"4-4",rms:[{nom:"",kg:""}]}}
 const chrono={run:false,start:0,acc:0};
 const elapsed=()=>(chrono.acc+(chrono.run?Date.now()-chrono.start:0))/1000;
 function fmtC(s){const t=Math.floor(s*10)/10,m=Math.floor(t/60),r=t-m*60;return String(m).padStart(2,"0")+":"+(r<10?"0":"")+r.toFixed(1).replace(".",",")}
-setInterval(()=>{const el=$("#chrono-v");if(el)el.textContent=fmtC(elapsed())},100);
+setInterval(()=>{const t=fmtC(elapsed());document.querySelectorAll("#chrono-v,.chrono-v").forEach(el=>{if(el.textContent!==t)el.textContent=t})},100);
+/* 2026.11.29-1 : chrono de l'observateur (feuille d'observation) : ±1 s pour se caler sur le chrono général, gardé si la page se recharge */
+const chKey=()=>COACH&&coachCtx?"obsChrono:"+coachCtx.id:null;
+function chPersist(){const k=chKey();if(!k)return;try{localStorage.setItem(k,JSON.stringify({run:chrono.run,start:chrono.start,acc:chrono.acc}))}catch(e){}}
+function chRestore(){chrono.run=false;chrono.acc=0;chrono.start=0;const k=chKey();if(!k)return;try{const o=JSON.parse(localStorage.getItem(k)||"null");if(o&&Date.now()-(o.start||0)<6*3600e3){chrono.run=!!o.run;chrono.start=+o.start||0;chrono.acc=+o.acc||0}}catch(e){}}
+function chAdj(d){const e=elapsed();if(e+d<0)d=-e;chrono.acc+=d*1000;chPersist()}
+let OBSBAR=false;
+// Champs « temps » remplis par l'observateur (cases temps, colonnes temps d'un tableau)
+const obsTimeField=f=>f.coach&&(f.type==="temps"||(f.type==="tableau"&&(f.colonnes||[]).some(c=>c.type==="temps")));
+const obsHasTime=M=>!!(M&&M.sections&&M.sections.some(S=>S.champs.some(obsTimeField)));
+const obsPasOn=(f,L)=>!L&&!!f.coach&&(COACH||SBXOBS||OBSBAR)&&(chrono.run||elapsed()>0);
+const obsFinal=f=>/final|arriv|total|fin\b/i.test((f.id||"")+" "+(f.label||""));
+function chronoBar(obs){const runBtn=chrono.run?`<button class="btn stop" data-act="chStop">Arrêt</button>`:`<button class="btn go" data-act="chGo">${elapsed()>0?"Reprendre":"Départ"}</button>`;
+  return`<div class="chrono${obs?" obs":""}" aria-label="Chronomètre"><span class="v chrono-v">${fmtC(elapsed())}</span>${obs?`<button class="btn adj" data-act="chAdj" data-d="-1" aria-label="Reculer d'une seconde">−1</button><button class="btn adj" data-act="chAdj" data-d="1" aria-label="Avancer d'une seconde">+1</button>`:""}${runBtn}<button class="btn rz" data-act="chReset" ${chrono.run?"disabled":""}>${obs?"↺":"Réinit."}</button></div>`}
 
 /* ---------- Correction automatique ---------- */
 function rmFor(p,name){const r=(p.rms||[]).find(r=>r.nom&&norm(r.nom)===norm(name));return r&&num(r.kg)>0?num(r.kg):NaN}
@@ -459,7 +472,7 @@ async function printQr(ids,dejaVu){const L=ids?eleves.filter(e=>ids.includes(e.i
 /* 2026.11.27-3 : PDF généré dans l'appli (window.print() est ignoré sur beaucoup de téléphones, surtout appli sur l'écran d'accueil) */
 let qrPdfUrl=null;
 async function qrPrintNow(L){const rep=getReperes(classe.id);let blob;
-  try{const m=await import("./qrpdf.js?v=2026.11.28-9");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
+  try{const m=await import("./qrpdf.js?v=2026.11.29-1");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
   catch(x){console.error(x);toast("Impossible de créer le PDF : "+((x&&x.message)||x));return}
   const n=L.length,nom=`fiches-connexion-${slug(classe.nom)||"classe"}${n===1?"-"+L[0].numero:""}.pdf`,file=new File([blob],nom,{type:"application/pdf"});
   if(qrPdfUrl)URL.revokeObjectURL(qrPdfUrl);qrPdfUrl=URL.createObjectURL(blob);
@@ -611,7 +624,7 @@ let actsDossiers=null;
 async function openCoach(id){RETRY=()=>openCoach(id);const c=coachings.find(x=>x.id===id);if(!c)return;go("loading",{msg:"Ouverture de la séance…"});
   try{const sd=await fb.getSeance(c.carnetId,c.sid);if(!sd)throw{code:"not-found"};
     if(c.activite===CA5_ID){MOD=(await ca5Modele(me.profId)).M;ca5Convert(sd)}else{const d=await fb.getModele(c.activite);if(!d)throw{code:"not-found"};MOD=normModele(d.modele||d.brouillon)}gEnsure(MOD,sd);
-    COACH=true;RO=false;coachCtx=c;carnetId=c.carnetId;data={profil:blankProfil(),seances:[sd]};cur=sd.id;syncState="ok";chrono.run=false;chrono.acc=0;go("coach")}
+    COACH=true;RO=false;coachCtx=c;carnetId=c.carnetId;data={profil:blankProfil(),seances:[sd]};cur=sd.id;syncState="ok";chRestore();go("coach")}
   catch(e){console.error(e);toast(e&&e.code==="permission-denied"||e.code==="not-found"?"Cette séance n'est plus disponible : l'élève t'a retiré ou l'a supprimée.":authMsg(e));
     openActs()}}
 async function openCarnetEleve(act){RETRY=()=>openCarnetEleve(act);return openCarnetModele(act);go("loading",{msg:"Ouverture du carnet…"});
@@ -872,6 +885,7 @@ function onField(e){const el=e.target;
   if(el.dataset.dos!==undefined){if(e.type==="change"){const v=el.value.trim();if(el.dataset.dos==="titre"&&!v)return;saveDossier({[el.dataset.dos]:v}).then(()=>{if(el.dataset.dos!=="desc")rerenderKeep()})}return}
   if(el.dataset.pa!==undefined){if(e.type==="change"&&PA){paField(el.dataset.pa,el.type==="color"?el.value:el.value);if(el.type!=="color")rerenderKeep()}return}
   if(el.id==="sj-d"){if(e.type==="change"){SJ.d=el.value;rerenderKeep()}return}
+  if(el.id==="sj-date"){if(e.type==="change"){const v=el.value&&el.value>=today()?el.value:today();SJ.date=v;const P=v!==today()&&(classe.seancesProg||{})[v];if(P)SJ.d=P.dossierId;rerenderKeep()}return}
   if(el.dataset.flj!==undefined){FL.joueurs[+el.dataset.flj]=el.value.slice(0,20);lsSet("feuilleLocale",FL);return}
   if(el.dataset.flt!==undefined){if(e.type==="change"){FL.cfg.terrains=parseInt(el.value)||2;delete FL.M.cfg_0;lsSet("feuilleLocale",FL)}return}
   if(el.dataset.flc!==undefined){if(e.type==="change")flCfg(el.dataset.flc,el.value);return}
@@ -888,7 +902,7 @@ function onField(e){const el=e.target;
   if(crField(el,e))return;
   if(mField(el,e)){liveSoon();return}
   if(el.dataset.actcls!==undefined){if(e.type==="change")toggleActivite(el.dataset.actcls,el.checked);return}
-  if(!el.dataset.k||RO||(route.name!=="carnet"&&route.name!=="modele"))return;
+  if(!el.dataset.k||RO||(route.name!=="carnet"&&route.name!=="modele"&&!(route.name==="coach"&&COACH)))return;
   if(/^seances\.\d+\./.test(el.dataset.k)){const si=+el.dataset.k.split(".")[1];if(data.seances[si]&&data.seances[si].valide)return}
   const v=el.dataset.t==="bool"?el.checked:el.value;setPath(data,el.dataset.k,v);save();
   if(e.type==="change"&&(el.dataset.rerender!==undefined||el.dataset.k.startsWith("profil.repartition")))rerenderKeep()}
@@ -909,7 +923,7 @@ main.addEventListener("submit",async e=>{e.preventDefault();const f=e.target;
   if(f.id==="gen-form"){if(!iaBusy)iaGenerer();return}
   if(f.id==="ia-key"){const v=$("#ik-val").value.trim(),err=$("#ik-err"),btn=f.querySelector("button[type=submit]");err.textContent="";if(!v){err.textContent="Collez votre clé.";return}
     btn.disabled=true;btn.textContent="Vérification…";
-    try{const ia=await import("./ia.js?v=2026.11.28-9");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
+    try{const ia=await import("./ia.js?v=2026.11.29-1");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
     catch(x){btn.disabled=false;btn.textContent="Vérifier et enregistrer";err.textContent=/40[013]|API key|API_KEY/i.test(String(x&&x.message))?"Cette clé est refusée par Google. Vérifiez qu'elle est complète.":/429|quota/i.test(String(x&&x.message))?"Clé valide mais quota déjà atteint aujourd'hui.":authMsg(x)}return}
   if(f.id==="new-prof"){createProf($("#np-email").value);return}
   if(f.id==="chg-pwd"){const a=$("#cp-1").value,b=$("#cp-2").value,err=$("#cp-err");if(a!==b){err.textContent="Les deux mots de passe sont différents.";return}
@@ -921,7 +935,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   const b=e.target.closest("[data-act]");if(!b)return;if(b.dataset.act==="openEleve"&&e.target.closest(".noclk"))return;
   const a=b.dataset.act,i=+b.dataset.i;
   if(a==="retryNow"){retryNow();return}
-  if(a==="iaStop"){import("./ia.js?v=2026.11.28-9").then(ia=>ia.annulerIA()).catch(()=>{});return}
+  if(a==="iaStop"){import("./ia.js?v=2026.11.29-1").then(ia=>ia.annulerIA()).catch(()=>{});return}
   if(/^(cr|mAddBloc|mPaste)/.test(a)&&crClick(a,b))return;
   if(/^(co|cc)[A-Z]/.test(a)&&coClick(a,b))return;
   if(/^cp[A-Z]/.test(a)&&cpClick(a,b))return;
@@ -1021,7 +1035,10 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   // Prof : accueil élèves et séance du jour
   if(a==="paSave"){(async()=>{try{await fb.setProfCfg(me.uid,PA.pc);toast("Barème enregistré");rerenderKeep()}catch(x){toast(authMsg(x))}})();return}
   if(a==="paDelActu"){confirmBox("Supprimer cette actualité ?","Elle ne sera plus affichée aux élèves.","Supprimer",async()=>{try{await fb.deleteActu(b.dataset.id);PA.actus=PA.actus.filter(x=>x.id!==b.dataset.id);closeModal();rerenderKeep()}catch(x){closeModal();toast(authMsg(x))}},true);return}
+  if(a==="sjProgEdit"){const P=(classe.seancesProg||{})[b.dataset.date];SJ.date=b.dataset.date;if(P)SJ.d=P.dossierId;rerenderKeep();const c=$("#sj-card");if(c)c.scrollIntoView({behavior:"smooth",block:"start"});return}
+  if(a==="sjProgDel"){const dt=b.dataset.date;confirmBox("Retirer cette séance programmée ?",`Elle ne s'affichera pas le ${fmtDate(dt)}.`,"Retirer",async()=>{closeModal();const pr=sjProgClean(classe.seancesProg);delete pr[dt];try{await fb.updateClasse(classe.id,{seancesProg:pr});classe.seancesProg=pr;if(SJ.date===dt)SJ.date=today();rerenderKeep()}catch(x){toast(authMsg(x))}},true);return}
   if(a==="sjSave"){(async()=>{const did=$("#sj-d").value,dd=(classeDossiers||[]).find(x=>x.d.id===did);if(!dd)return;const ids=[...document.querySelectorAll(".sj-it:checked")].map(x=>x.value);
+      const DT=SJ.date&&SJ.date>today()?SJ.date:null;if(DT){await sjProgSave(DT,did,dd,ids);return}
       const items=dd.all.filter(x=>ids.includes(x.id)).map(x=>({id:x.id,t:x.t,titre:x.titre,...(x.kind?{kind:x.kind}:{})}));const old=classe.seanceJour&&classe.seanceJour.date===today()?classe.seanceJour:null,autres=old?(old.items||[]).filter(x=>x.d&&x.d!==did&&x.t==="qcm"):[];
       const sj={date:today(),dossierId:did,titre:dd.d.titre,items:[...items,...autres],qcms:[...items,...autres].filter(x=>x.t==="qcm").map(x=>x.id)};
       // 2026.11.28-8 : carnets de la leçon (accès « Pendant les leçons ») jusqu'à la fin de la journée
@@ -1030,7 +1047,8 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
       // 2026.11.28-8 : un QCM d'entraînement mis dans la séance reste disponible tout le cycle (publié en continu)
       const trs=dd.all.filter(x=>x.t==="qcm"&&ids.includes(x.id)&&x.q&&qNorm(x.q).mode!=="examen").map(x=>x.id),pub0=classe.qcmsPub||[],pub=[...pub0,...trs.filter(x=>!pub0.includes(x))];
       const hist=sjHist(classe,sj),patch={seanceJour:sj,seancesPassees:hist};if(pub.length!==pub0.length)patch.qcmsPub=pub;
-      try{await fb.updateClasse(classe.id,patch);classe.seanceJour=sj;classe.seancesPassees=hist;if(patch.qcmsPub)classe.qcmsPub=pub;toast("Séance d'aujourd'hui affichée aux élèves");rerenderKeep()}catch(x){toast(authMsg(x))}})();return}
+      if(classe.seancesProg){const pr=sjProgClean(classe.seancesProg);delete pr[today()];patch.seancesProg=pr}
+      try{await fb.updateClasse(classe.id,patch);classe.seanceJour=sj;classe.seancesPassees=hist;if(patch.qcmsPub)classe.qcmsPub=pub;if(patch.seancesProg)classe.seancesProg=patch.seancesProg;toast("Séance d'aujourd'hui affichée aux élèves");rerenderKeep()}catch(x){toast(authMsg(x))}})();return}
   if(a==="sjClear"){(async()=>{const hist=(classe.seancesPassees||[]).filter(x=>x.date!==today());try{await fb.updateClasse(classe.id,{seanceJour:null,seancesPassees:hist});classe.seanceJour=null;classe.seancesPassees=hist;rerenderKeep()}catch(x){toast(authMsg(x))}})();return}
   // Outils généraux
   if(a==="toolScoreur"){openScoreur({cfg:lsGet("scoreurCfg",CFG_DEF),reglable:true});return}
@@ -1087,7 +1105,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   if(MOD&&a==="gNew"&&!RO){const rep2=newPage();render();window.scrollTo(0,0);if(rep2.length)toast(`Repris de ta ${PW(MOD).one} précédente : ${rep2.map(S=>S.titre.toLowerCase()).join(", ")}`);return}
 
   if(MOD&&gClick(a,b,s))return;
-  const TOUR_ACTS=["pas","nr","adapt","chGo","chStop","chReset"];
+  const TOUR_ACTS=["pas","nr","adapt","chGo","chStop","chReset","chAdj"];
   if(COACH&&(!TOUR_ACTS.includes(a)||!s||s.valide))return;
   if(!COACH&&s&&s.coachUid&&TOUR_ACTS.includes(a))return;
   if(a==="goto"){const t=document.getElementById(b.dataset.to);if(t){const y=t.getBoundingClientRect().top+window.scrollY-58;window.scrollTo({top:y,behavior:"smooth"})}return}
@@ -1107,9 +1125,10 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   if(a==="delCoach"){delCoach(s);return}
   if(a==="addWu"){s.echauffement.exos.push({nom:"",duree:"",cat:"mobilite"});save();rerenderKeep();return}
   if(a==="delWu"){s.echauffement.exos.splice(i,1);save();rerenderKeep();return}
-  if(a==="chGo"){chrono.run=true;chrono.start=Date.now();rerenderKeep();return}
-  if(a==="chStop"){chrono.acc+=Date.now()-chrono.start;chrono.run=false;rerenderKeep();return}
-  if(a==="chReset"){chrono.acc=0;chrono.run=false;rerenderKeep();return}
+  if(a==="chGo"){chrono.run=true;chrono.start=Date.now();chPersist();rerenderKeep();return}
+  if(a==="chStop"){chrono.acc+=Date.now()-chrono.start;chrono.run=false;chPersist();rerenderKeep();return}
+  if(a==="chReset"){const z=()=>{chrono.acc=0;chrono.run=false;chPersist();rerenderKeep()};if(elapsed()>30)confirmBox("Remettre le chrono à zéro ?","Les temps déjà notés restent sur la fiche.","Remettre à zéro",()=>{closeModal();z()},true);else z();return}
+  if(a==="chAdj"){chAdj(+b.dataset.d||0);const t=fmtC(elapsed());document.querySelectorAll("#chrono-v,.chrono-v").forEach(el=>el.textContent=t);return}
   if(a==="pas"){const t=s.real.tours[i];
     if(!(num(t.passage)>0)&&b.classList.contains("next")&&elapsed()>0){t.passage=Math.round(elapsed()*10)/10;save();rerenderKeep();return}
     modalPassage(i);return}
@@ -1216,14 +1235,15 @@ function gDatalist(M,s){if(!M.rm)return"";const names=new Set();(data.profil.rms
 const blankExo=t=>({nom:"",type:t||"gym",reps:"",charge:"",niveau:""});
 const coachPaths=M=>M.sections.flatMap(S=>S.champs.filter(f=>f.coach).map(f=>S.id+"."+f.id));
 function gCoachField(M,s){return coachPaths(M)[0]||C_TOURS}
-function gCoach(s,prev){const M=MOD;gEnsure(M,s);if(!prev)gAutoPseudo(M,s);const base="seances.0.valeurs",th=M.themes.find(t=>t.id===s.theme),V=!!s.valide;
+function gCoach(s,prev){const M=MOD,ob=!s.valide&&obsHasTime(M);OBSBAR=ob;try{const h=gCoach0(s,prev);return ob?h.replace("<!--OBSBAR-->",chronoBar(true)):h}finally{OBSBAR=false}}
+function gCoach0(s,prev){const M=MOD;gEnsure(M,s);if(!prev)gAutoPseudo(M,s);const base="seances.0.valeurs",th=M.themes.find(t=>t.id===s.theme),V=!!s.valide;
   const res=M.sections.flatMap(S2=>S2.champs.filter(x=>x.type==="resume").map(x=>`<section class="card resume">${gFieldHTML(M,s,S2,x,base,true,false)}</section>`)).join("");
   const mine=verSections(M,s).filter(S=>S.champs.some(f=>f.coach)),other=verSections(M,s).filter(S=>!S.champs.some(f=>f.coach)&&!S.champs.every(f=>f.type==="resume"));
   const sec=(S,only)=>`<section class="card sec"><div class="sec-h"><h3>${esc(S.titre)}</h3></div>${S.consigne?`<p class="hint" style="margin:-4px 0 10px">${esc(S.consigne)}</p>`:""}<div class="stack" style="gap:12px">${S.champs.filter(f=>!only||f.coach).map(f=>gFieldHTML(M,s,S,f,base,V||!f.coach,false)).join("")}</div></section>`;
   return`<div class="stack seance" style="--th:var(--accent)">
   ${prev?"":`<div class="row"><button class="btn ghost small" data-act="coachBack">← Mes activités</button><span class="spacer"></span><span id="sync" class="sync dark"></span></div>`}
   <section class="hero"><div class="hero-top"><span class="eyebrow">📣 Je coache</span><span class="spacer"></span><span class="lock-chip">${V?"🔒 Validée":"En direct"}</span></div>
-    <div class="hero-main"><div><h2 class="hero-t" style="font-size:2rem">${esc(nomL(coachCtx.eleveLogin))}</h2><div class="hero-sub">${esc(M.titre)} · ${PW(M).one} du ${fmtDate(s.date)}${th?" · "+esc(th.label):""}</div></div></div></section>
+    <div class="hero-main"><div><h2 class="hero-t" style="font-size:2rem">${esc(nomL(coachCtx.eleveLogin))}</h2><div class="hero-sub">${esc(M.titre)} · ${PW(M).one} du ${fmtDate(s.date)}${th?" · "+esc(th.label):""}</div></div></div></section><!--OBSBAR-->${OBSBAR&&!(chrono.run||elapsed()>0)?`<p class="hint obs-tip" style="margin:-4px 0 0">⏱️ Lance ton chrono en même temps que le chrono général (−1 / +1 pour te recaler), puis touche « Passage » dans chaque case de temps.</p>`:""}
   ${V?`<div class="card"><p style="margin:0">Cette page a été validée par l'élève : elle n'est plus modifiable.</p></div>`:""}${res}${M.versions?verBar(M,s,!V):""}
   ${M.gabarit?`<p class="hint" style="margin:0">Remplis la fiche : tes cases (📣) s'affichent en direct dans le carnet de ton camarade.</p>${ffHTML(M,s,base,f=>V||!f.coach,false,null)}`:mine.length?`<p class="hint" style="margin:0">Remplis les cases ci-dessous : elles s'affichent en direct dans le carnet de ton camarade.</p><div class="coach-sec stack">${mine.map(S=>sec(S,true)).join("")}</div>`:'<div class="card"><p style="margin:0">Aucune case n\'est à remplir par le coach.</p></div>'}
   ${other.length&&!M.gabarit?`<details class="card"><summary><strong>Voir toute la page de ${esc(nomL(coachCtx.eleveLogin))}</strong></summary><fieldset class="lock" disabled style="border:0;padding:0;margin:10px 0 0"><div class="stack">${other.map(S=>sec(S,false)).join("")}</div></fieldset></details>`:""}</div>`}
@@ -1512,14 +1532,14 @@ function gFieldHTML(M,s,S,f,base,L,V,deg){const lockF=!L&&f.type!=="resume"&&(!P
   switch(f.type){
     case"texte_long":inner=`<label class="f">${lab}<textarea id="${id}" data-k="${k}">${esc(v)}</textarea></label>`;break;
     case"nombre":inner=`<label class="f">${lab}<input id="${id}" data-k="${k}" value="${esc(v)}" inputmode="decimal" data-rerender></label>`;break;
-    case"temps":inner=`<label class="f">${lab}<input id="${id}" data-k="${k}" value="${esc(v)}" inputmode="numeric" placeholder="min:s" data-rerender></label>`;break;
+    case"temps":inner=obsPasOn(f,L)&&!String(v??"").trim()?`<div class="f obs-f">${f.label?`<span style="font-size:.85rem;font-weight:600;color:var(--muted)">${lab}</span>`:""}<button class="btn obs-pas${obsFinal(f)?" fin":""}" data-act="gObsPas" data-k="${k}" aria-label="Noter le temps du chrono">${obsFinal(f)?"🏁 Arrivée":"⏱ Passage"}</button></div>`:`<label class="f">${lab}<input id="${id}" data-k="${k}" value="${esc(v)}" inputmode="numeric" placeholder="min:s" data-rerender></label>`;break;
     case"choix":if(f.ffTiles){inner=ffTiles(f,v,id,k,L);break}inner=`<label class="f">${lab}<select id="${id}" data-k="${k}" data-rerender><option value="">—</option>${(f.options||[]).map(o=>`<option ${v===o?"selected":""}>${esc(o)}</option>`).join("")}</select></label>`;break;
     case"echelle":inner=`<label class="f">${lab}<select id="${id}" data-k="${k}" data-rerender><option value="">—</option>${Array.from({length:f.max-f.min+1},(_,i)=>f.min+i).map(n=>`<option ${String(v)===String(n)?"selected":""}>${n}</option>`).join("")}</select></label>`;break;
     case"case":inner=`<label class="row" style="font-weight:600;gap:10px"><input type="checkbox" id="${id}" data-k="${k}" data-t="bool" ${v?"checked":""} style="width:22px;height:22px"> ${lab}</label>`;break;
     case"compteur":inner=`<div class="f"><span style="font-size:.85rem;font-weight:600;color:var(--muted)">${lab}</span><div class="cnt" style="width:150px"><button data-act="gCnt" data-sec="${S.id}" data-f="${f.id}" data-d="-1" ${L?"disabled":""} aria-label="Moins">−</button><span>${num(v)||0}</span><button data-act="gCnt" data-sec="${S.id}" data-f="${f.id}" data-d="1" ${L?"disabled":""} aria-label="Plus">+</button></div></div>`;break;
     case"tableau":{const rows=Array.isArray(v)?v:[];
       inner=`<div class="f"><span style="font-size:.85rem;font-weight:600;color:var(--muted)">${lab}</span><div class="gtab" style="--cols:${f.colonnes.length}">${f.colonnes.map(c=>`<span class="gth">${esc(c.label)}</span>`).join("")}<span></span>
-      ${rows.map((r,ri)=>f.colonnes.map(c=>c.type==="membres"?mbCell(f,c,r,`${k}.${ri}.${c.id}`,`${id}-${ri}-${c.id}`,L):c.type==="nombre"&&Number.isFinite(c.max)&&c.max-(c.min??1)<=12?`<select id="${id}-${ri}-${c.id}" data-k="${k}.${ri}.${c.id}" data-rerender aria-label="${esc(c.label)}"><option value="">—</option>${Array.from({length:c.max-(c.min??1)+1},(_,i)=>(c.min??1)+i).map(n=>`<option ${String(r[c.id])===String(n)?"selected":""}>${n}</option>`).join("")}</select>`:c.type==="choix"?`<select id="${id}-${ri}-${c.id}" data-k="${k}.${ri}.${c.id}" aria-label="${esc(c.label)}"><option value="">—</option>${c.options.map(o=>`<option ${r[c.id]===o?"selected":""}>${esc(o)}</option>`).join("")}</select>`:`<input id="${id}-${ri}-${c.id}" data-k="${k}.${ri}.${c.id}" value="${esc(r[c.id])}" ${c.type!=="texte"?'inputmode="decimal"':""} ${c.type==="temps"?'placeholder="min:s"':""} aria-label="${esc(c.label)}">`).join("")+(L?"<span></span>":`<button class="btn ghost small" data-act="gDelRow" data-sec="${S.id}" data-f="${f.id}" data-i="${ri}" aria-label="Retirer la ligne">✕</button>`)).join("")}</div>
+      ${rows.map((r,ri)=>f.colonnes.map(c=>c.type==="membres"?mbCell(f,c,r,`${k}.${ri}.${c.id}`,`${id}-${ri}-${c.id}`,L):c.type==="nombre"&&Number.isFinite(c.max)&&c.max-(c.min??1)<=12?`<select id="${id}-${ri}-${c.id}" data-k="${k}.${ri}.${c.id}" data-rerender aria-label="${esc(c.label)}"><option value="">—</option>${Array.from({length:c.max-(c.min??1)+1},(_,i)=>(c.min??1)+i).map(n=>`<option ${String(r[c.id])===String(n)?"selected":""}>${n}</option>`).join("")}</select>`:c.type==="choix"?`<select id="${id}-${ri}-${c.id}" data-k="${k}.${ri}.${c.id}" aria-label="${esc(c.label)}"><option value="">—</option>${c.options.map(o=>`<option ${r[c.id]===o?"selected":""}>${esc(o)}</option>`).join("")}</select>`:c.type==="temps"&&obsPasOn(f,L)&&!String(r[c.id]??"").trim()?`<button class="btn obs-pas small" data-act="gObsPas" data-k="${k}.${ri}.${c.id}" aria-label="Noter le temps du chrono">⏱ Passage</button>`:`<input id="${id}-${ri}-${c.id}" data-k="${k}.${ri}.${c.id}" value="${esc(r[c.id])}" ${c.type!=="texte"?'inputmode="decimal"':""} ${c.type==="temps"?'placeholder="min:s"':""} aria-label="${esc(c.label)}">`).join("")+(L?"<span></span>":`<button class="btn ghost small" data-act="gDelRow" data-sec="${S.id}" data-f="${f.id}" data-i="${ri}" aria-label="Retirer la ligne">✕</button>`)).join("")}</div>
       ${L?"":`<button class="btn small" data-act="gAddRow" data-sec="${S.id}" data-f="${f.id}" style="justify-self:start">+ Ligne</button>`}</div>`;break}
     case"passages":{const n=gNb(M,s,f),T=(Array.isArray(v)?v:[]).slice(0,n),D=passDur(T),nextI=T.findIndex(t=>!(num(t&&t.passage)>0));
       const PS=V?gPassStamps(M,S.id+"."+f.id):{},cbv=PS.cible?gRef(M,s,PS.cible.cible):NaN,tolv=PS.cible?num(PS.cible.tolerance)||5:5,inT=D.filter(d=>!isNaN(d)&&!isNaN(cbv)&&Math.abs(d-cbv)<=tolv).length;
@@ -1527,7 +1547,7 @@ function gFieldHTML(M,s,S,f,base,L,V,deg){const lockF=!L&&f.type!=="resume"&&(!P
       const cols=`24px minmax(0,1fr)${f.noRep?" 106px":""}${f.adapt?" 44px":""}`,nrT=T.reduce((a,t)=>a+(num(t&&t.noRep)||0),0),adT=T.reduce((a,t)=>a+adCount(t&&t.adapt),0),doneT=T.filter(t=>num(t&&t.passage)>0).length;
       const runBtn=chrono.run?`<button class="btn stop" data-act="chStop">Arrêt</button>`:`<button class="btn go" data-act="chGo">${elapsed()>0?"Reprendre":"Départ"}</button>`;
       inner=`<div class="f"><span style="font-size:.85rem;font-weight:600;color:var(--muted)">${lab}</span>
-      ${L?"":`<div class="chrono" aria-label="Chronomètre"><span class="v" id="chrono-v">${fmtC(elapsed())}</span>${runBtn}<button class="btn rz" data-act="chReset" ${chrono.run?"disabled":""}>Réinit.</button></div>`}
+      ${L||OBSBAR?"":`<div class="chrono" aria-label="Chronomètre"><span class="v" id="chrono-v">${fmtC(elapsed())}</span>${runBtn}<button class="btn rz" data-act="chReset" ${chrono.run?"disabled":""}>Réinit.</button></div>`}
       <div class="tours${L?" ro":""}">${T.map((t,i)=>{const pv=num(t&&t.passage)>0,d=D[i];let cls="pas",inn;
         if(pv)inn=`<b>${fmtP(num(t.passage))}</b><small>${isNaN(d)?"tour –":`tour ${fmtT(d)}`}${V&&!isNaN(d)&&!isNaN(cbv)?` · ${d-cbv>0?"+":""}${Math.round(d-cbv)} s`:""}</small>`;else if(i===nextI&&!L){cls+=" next";inn="Passage"}else{cls+=" empty";inn="—"}
         const ad=adCount(t&&t.adapt);
@@ -1576,7 +1596,10 @@ function gStampMap(M,res){const m={};res.R.forEach(x=>{const c=x.cr.calcul;if(!x
 function gPassStamps(M,path){const o={};if(!GRES)return o;GRES.R.forEach(x=>{const c=x.cr.calcul;if(!c.source||c.source.champ!==path)return;
   const k=c.type==="rythme"?"rythme":{norep:"norep",adaptations:"adapt",proportion_dans_cible:"temps",nb_hors_cible:"temps",termine:"tours",temps_total:"tours"}[c.source.mesure]||"tours";
   o[k]=o[k]?Math.min(o[k],x.deg||0)||null:x.deg;if(c.source.cible!==undefined&&!o.cible)o.cible=c.source});return o}
-function gSeance(s){if(!s){cur=null;return gListe()}const M=MOD,w=PW(M);gEnsure(M,s);gAutoPseudo(M,s);gAutoVersion(M,s);const i0=data.seances.indexOf(s),base=`seances.${i0}.valeurs`;
+// Pas de coach choisi : l'observateur remplit sur le téléphone de l'élève → même chrono (2026.11.29-1)
+function gSeance(s){const M=MOD,ob=!!(s&&M&&!s.valide&&!RO&&!CORR&&!PREVIEW&&!COACH&&CVIEW!==s.id&&M.partage==="coach"&&!s.coachUid&&route.name==="carnet"&&obsHasTime(M));OBSBAR=ob;
+  try{const h=gSeance0(s);return ob?h.replace('<section class="hero">',chronoBar(true)+(chrono.run||elapsed()>0?"":`<p class="hint" style="margin:-4px 0 0">⏱️ Observateur : lance le chrono en même temps que le chrono général (−1 / +1 pour te recaler), puis touche « Passage » dans chaque case de temps.</p>`)+'<section class="hero">'):h}finally{OBSBAR=false}}
+function gSeance0(s){if(!s){cur=null;return gListe()}const M=MOD,w=PW(M);gEnsure(M,s);gAutoPseudo(M,s);gAutoVersion(M,s);const i0=data.seances.indexOf(s),base=`seances.${i0}.valeurs`;
   const cdoc=!PREVIEW&&!VUE&&carnetId&&CORRS[carnetId+"__"+s.id]||null,eleveC=(!RO||LOCK)&&!COACH&&!CORR&&cdoc;
   let raw=null;if(eleveC&&CVIEW===s.id){raw=s;s=corrApply(s,cdoc);gEnsure(M,s);s.valide=true}
   DIFF=CORR?{orig:CORR.orig,who:"prof"}:raw?{orig:raw,who:"eleve",coachLogin:raw.coachLogin}:null;
@@ -2100,13 +2123,13 @@ async function iaGenerer(){const fv=id=>{const x=$(id);return x&&x.files?x.files
   if(mode==="phrase"&&consignes.length<8){err.textContent="Décrivez votre carnet en une ou deux phrases.";return}
   if((f1&&f1.size>15e6)||(f2&&f2.size>15e6)){err.textContent="Fichier trop lourd (15 Mo maximum chacun).";return}
   iaBusy=true;render();
-  try{const ia=await import("./ia.js?v=2026.11.28-9");const fichiers=[];
+  try{const ia=await import("./ia.js?v=2026.11.29-1");const fichiers=[];
     if(f1)fichiers.push({role:"referentiel",mime:f1.type||"application/pdf",base64:await fileToB64(f1)});
     if(f2)fichiers.push({role:"fiche",mime:f2.type||"application/pdf",base64:await fileToB64(f2)});
     let m;if(mode==="fidele"){const r=await ia.genererFicheFidele({fichiers,consignes,cle:IAKEY});m=r&&r.modele?r.modele:r;if(!r||!r.gabarit||!r.gabarit.html)throw new Error("Réponse de l'IA illisible.");m.gabarit=r.gabarit;if(r.versions&&!m.versions)m.versions=r.versions;m.partage=m.partage==="groupe"?"groupe":"coach";
       try{const pr=/pdf/i.test(f2.type)||/\.pdf$/i.test(f2.name)?await pdfParts(f2,()=>{}):{type:"images",parts:await imageParts(f2)};m.gabarit.ficheId=await fb.addFiche({profId:me.uid,activite:dossier?dossier.id:"",titre:"Fiche d'origine · "+String(m.titre||f2.name).slice(0,60),type:pr.type,origine:true},pr.parts)}catch(x){console.warn("fiche d'origine",x)}}
     else m=await ia.genererModele({fichiers,texte:texte.slice(0,60000),consignes,cle:IAKEY,mode});iaBusy=false;dosGen=false;startEditor({modele:null,brouillon:iaGrilleAfl(m)});toast("Ébauche prête : modifiez-la en bac à sable, puis publiez")}
-  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.28-9");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
+  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.29-1");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
 /* Après l'IA : un tableau à double entrée que rien ne lit donne la note de l'AFL1 (jamais une autoévaluation) — 2026.11.21-16 */
 function iaInfo(t){openModal(`<h3>✨ Ce que l'IA a fait</h3><p>${esc(t)}</p><p class="hint">Vérifiez dans l'aperçu, puis publiez. « ↶ Annuler » revient à la version d'avant.</p><div class="row"><span class="spacer"></span><button class="btn primary" data-mact="close">OK</button></div>`)}
 function iaGrilleAfl(m){if(!m||!Array.isArray(m.sections)||!Array.isArray(m.criteres))return m;
@@ -2117,8 +2140,8 @@ async function iaModifier(){const ta=$("#ia-req");if(ta)iaDraft=ta.value;const r
   const fl=iaFile||($("#ia-file")&&$("#ia-file").files[0])||null;if(fl&&fl.size>15e6){err.textContent="Fichier trop lourd (15 Mo maximum).";return}
   let fichiers=[];try{if(fl)fichiers=[{mime:fl.type||"application/pdf",base64:await fileToB64(fl)}]}catch(x){}
   iaBusy=true;rerenderKeep();
-  try{const ia=await import("./ia.js?v=2026.11.28-9");const g0=modeleEdit.draft.gabarit;const m=await ia.modifierModele(normModele(modeleEdit.draft),req,IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
-  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.28-9");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
+  try{const ia=await import("./ia.js?v=2026.11.29-1");const g0=modeleEdit.draft.gabarit;const m=await ia.modifierModele(normModele(modeleEdit.draft),req,IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
+  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.29-1");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
 async function saveModele(quiet){const E=modeleEdit,M=normModele(E.draft);E.draft=M;
   try{if(E.id)await fb.updateModele(E.id,{titre:M.titre,ca:M.ca,brouillon:M,statut:E.statut});
     else if(E.fixedId){await fb.setModele(E.fixedId,{profId:me.uid,titre:M.titre,ca:M.ca,brouillon:M,modele:E.pub||null,statut:E.statut});E.id=E.fixedId}
@@ -2182,7 +2205,8 @@ async function toggleActivite(cid,on){const c=classes.find(x=>x.id===cid);if(!c|
 function gClick(a,b,s){const sec=b.dataset.sec,fid=b.dataset.f,i=+b.dataset.i;
   if(a==="gLvl"){if(!RO&&s&&!s.valide)gModalLvl(b.dataset.c,+b.dataset.d);return true}
   if(a==="gTest"){if(s){s.valide=!s.valide;rerenderKeep();if(s.valide){const c=$("#corr");if(c)c.scrollIntoView({behavior:"smooth",block:"start"})}}return true}
-  if(RO||!s||s.valide)return["gCnt","gAddRow","gDelRow","gPas","gNr","gAdapt","gValidate"].includes(a);
+  if(RO||!s||s.valide)return["gCnt","gAddRow","gDelRow","gPas","gNr","gAdapt","gValidate","gObsPas"].includes(a);
+  if(a==="gObsPas"){const k=b.dataset.k;if(k&&elapsed()>0){setPath(data,k,fmtT(Math.floor(elapsed())));save();rerenderKeep()}return true}
   if(a==="gCnt"){s.valeurs[sec][fid]=Math.max(0,(num(s.valeurs[sec][fid])||0)+(+b.dataset.d));save();rerenderKeep();return true}
   if(a==="gAddRow"){const f=gField(MOD,sec+"."+fid);s.valeurs[sec][fid].push(f.type==="exercices"?blankExo("gym"):Object.fromEntries(f.colonnes.map(c=>[c.id,""])));save();rerenderKeep();return true}
   if(a==="gAdapt"){gModalAdapt(sec,fid,i);return true}
@@ -2357,7 +2381,7 @@ function vDossierEleve(){const d=dossier,its=dossierItems.filter(x=>x.t==="fiche
   <div class="dos-h"><button class="dos-back" data-nav="acts" aria-label="Retour">${IC.chev}</button><div><h1>Carnet d'entraînement</h1><p>EPS${k?" · Bac":""}</p></div><span class="spacer"></span><button class="dos-st" data-act="dosTab" data-t="res" aria-label="Mes résultats">${IC.bars}</button></div>
   ${vVueBanner(true)}
   <div class="dos-seg" role="tablist"><button role="tab" data-act="dosTab" data-t="act" aria-selected="${dosTab==="act"}"><span>${IC.cal}</span>Mes activités</button><button role="tab" data-act="dosTab" data-t="res" aria-selected="${dosTab==="res"}"><span>${IC.trophy}</span>Mes résultats</button></div>
-  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.28-9" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
+  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.29-1" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
   ${dosTab==="res"?qResItems(its)+coResItems(its)+(carnets.length||its.some(x=>x.kind==="co")?carnets.map(x=>`<div class="dl-it carnet"><span class="dl-ic">${IC.trophy}</span><div class="dl-t"><b>${esc(x.titre)}</b><small>Bilan et note de ton carnet</small></div><button class="dl-go" data-act="openBilan" data-a="${x.id}">Voir ${IC.arrow}</button></div>`).join(""):`<section class="ec-empty">Pas encore de carnet dans cette activité.</section>`)
     :(its.length?its.map(item).join(""):`<section class="ec-empty">Ton enseignant n'a encore rien déposé dans cette activité.</section>`)}</div>`}
 /* --- Prof : dossiers --- */
@@ -2881,7 +2905,7 @@ function vEcDocs(){const ds=actsDossiers||[],groups={};ds.forEach(d=>{const k=CA
   const visible=x=>x.t==="fiche"||(x.t==="qcm"?(VUE&&qNorm(x.q).mode!=="examen")||(qNorm(x.q).mode!=="examen"&&qOuvertPour(eleveClasse,x.id))||qRepsDos[x.id]:x.pub);
   if(!ds.length)return`<section class="ec-empty">Ton enseignant n'a pas encore ouvert d'activité pour ta classe.</section>`;
   return Object.keys(CA_FR).concat([""]).filter(k=>groups[k]).map(k=>`<button class="ec-ca" data-act="ecFold" data-k="${k}" aria-expanded="${!ecFold[k]}" style="--c:${CA_COL[k]}"><span class="ec-cab">${k||"+"}</span><span class="ec-cat">${esc(CA_FR[k]||"Autres activités")}</span><span class="ec-cach">${IC.chev}</span></button>
-    ${ecFold[k]?"":groups[k].map(d=>{const its=EC.items[d.id];return`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.28-9" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Mes résultats ›</span></span></button>
+    ${ecFold[k]?"":groups[k].map(d=>{const its=EC.items[d.id];return`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.29-1" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Mes résultats ›</span></span></button>
       <div class="ec-dls">${its?(its.filter(visible).map(x=>ecDocRow(d.id,x)).join("")||`<p class="ec-none">Aucun document pour l'instant.</p>`):`<p class="ec-none">Chargement des documents…</p>`}</div>`}).join("")}`).join("")}
 function ecPassees(){const cl=eleveClasse||{},t=today(),L=(cl.seancesPassees||[]).filter(x=>x&&x.date&&x.date<t).slice();
   const sj=cl.seanceJour;if(sj&&sj.date&&sj.date<t&&!L.some(x=>x.date===sj.date))L.push(sj);return L.sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
@@ -2976,11 +3000,33 @@ async function paDefi(a,id){const P=PA.pc,sem=semaineId();let L=P.defis.slice();
   const pc={...P,defis:L};try{await fb.setProfCfg(me.uid,pc);PA.pc=normPC(pc);toast(a==="paDefiAdd"?"Défi ajouté — vous pouvez en ajouter un autre":a==="paDefiDel"?"Défi supprimé":"Défi relancé cette semaine");rerenderKeep()}catch(x){toast(authMsg(x))}}
 function paField(k,v){const o=clone(PA.pc);setPath(o,k,v);PA.pc=normPC(o)}
 /* --- Prof : séance du jour d'une classe --- */
-function vSeanceJourProf(){const sj=classe.seanceJour||{},isT=sj.date===today(),ds=classeDossiers||[],dsel=ds.find(x=>x.d.id===(SJ.d||sj.dossierId))||ds[0];
-  return`<section class="card stack" style="gap:8px"><div class="sec-h"><h3>📌 Séance d'aujourd'hui</h3><span class="spacer"></span><span class="hint">${isT?`Affichée aux élèves : ${esc(sj.titre||"")}`:"Rien d'affiché aujourd'hui"}</span></div>
-    ${ds.length?`<label class="f">Activité<select id="sj-d">${ds.map(x=>`<option value="${x.d.id}" ${dsel&&dsel.d.id===x.d.id?"selected":""}>${esc(x.d.titre)}</option>`).join("")}</select></label>
-    <div class="f"><span class="mlab">Documents mis en avant</span><div class="mchecks">${(dsel&&dsel.all||[]).map(x=>`<label><input type="checkbox" class="sj-it" value="${x.id}" ${isT&&sj.dossierId===dsel.d.id&&(sj.items||[]).some(i=>i.id===x.id)?"checked":""}> ${x.t==="carnet"?"📒":x.t==="outil"?OUTILS[x.kind].ic:x.t==="qcm"?"📝":"📄"} ${esc(x.titre)}</label>`).join("")||'<span class="hint">Activité vide.</span>'}</div></div>
-    <div class="row"><button class="btn primary small" data-act="sjSave">Afficher pour aujourd'hui</button>${isT?`<button class="btn ghost small" data-act="sjClear">Retirer</button>`:""}</div>${isT?vVersionsProf(sj):""}`:'<p class="hint" style="margin:0">Activez d\'abord une activité pour cette classe.</p>'}</section>`}
+/* 2026.11.29-1 : séance programmée à une date (classes.seancesProg[date]) : le jour venu, le premier appareil de la classe
+   (élève ou prof) qui lit la classe la recopie dans seanceJour (sjPromote, branché sur fb.getClasse / watchClasse). */
+function sjProgClean(pr){const t=today(),o={};Object.entries(pr||{}).forEach(([d,P])=>{if(P&&d>=t)o[d]=P});return o}
+const sjBornes=d=>({debut:new Date(d+"T00:00:00").getTime(),fin:new Date(d+"T23:59:59").getTime()});
+async function sjProgSave(DT,did,dd,ids){
+  const items=dd.all.filter(x=>ids.includes(x.id)).map(x=>({id:x.id,t:x.t,titre:x.titre,...(x.kind?{kind:x.kind}:{})}));
+  const P={date:DT,dossierId:did,titre:dd.d.titre,items,qcms:items.filter(x=>x.t==="qcm").map(x=>x.id),carnets:items.filter(x=>x.t==="carnet").map(x=>x.id),...sjBornes(DT)};
+  const old=(classe.seancesProg||{})[DT];if(old&&old.versions&&old.dossierId===did)P.versions=old.versions;try{await verRepartir(P,dd)}catch(x){console.warn(x)}
+  const pub0=classe.qcmsPub||[],add=dd.all.filter(x=>x.t==="qcm"&&ids.includes(x.id)&&x.q&&qNorm(x.q).mode!=="examen").map(x=>x.id).filter(x=>!pub0.includes(x));if(add.length)P.pubAdd=add;
+  const pr=sjProgClean(classe.seancesProg);pr[DT]=P;
+  try{await fb.updateClasse(classe.id,{seancesProg:pr});classe.seancesProg=pr;toast(`Séance programmée : les élèves la verront le ${fmtDate(DT)}`);rerenderKeep()}catch(x){toast(authMsg(x))}}
+function sjPromote(cl){if(!cl||!cl.seancesProg)return cl;const t=today(),P=cl.seancesProg[t];if(!P||(cl.seanceJour&&cl.seanceJour.date===t))return cl;
+  const n=Date.now();if(n<(P.debut||0)||n>=(P.fin||0))return cl;
+  const patch={seanceJour:P,seancesPassees:sjHist(cl,P)},pub0=cl.qcmsPub||[],add=P.pubAdd||[];if(add.some(x=>!pub0.includes(x)))patch.qcmsPub=pub0.concat(add);
+  Object.assign(cl,clone(patch));
+  const k=cl.id+"|"+t;if(!VUE&&me&&(me.role==="eleve"?me.classeId===cl.id:cl.profId===me.uid)&&!sjPromote.f[k]){sjPromote.f[k]=1;fb.updateClasse(cl.id,patch).catch(e=>{console.warn("séance programmée",e);delete sjPromote.f[k]})}
+  return cl}
+sjPromote.f={};
+if(fb.setHookClasse)fb.setHookClasse(sjPromote);
+function vSeanceJourProf(){const sj=classe.seanceJour||{},isT=sj.date===today(),T=today(),D=SJ.date&&SJ.date>=T?SJ.date:T,prog=sjProgClean(classe.seancesProg),tgt=D===T?(isT?sj:null):prog[D]||null,ds=classeDossiers||[],dsel=ds.find(x=>x.d.id===(SJ.d||(tgt&&tgt.dossierId)||sj.dossierId))||ds[0];
+  const progL=Object.keys(prog).filter(d=>d>T).sort();
+  return`<section class="card stack" style="gap:8px" id="sj-card"><div class="sec-h"><h3>📌 Leçon du jour</h3><span class="spacer"></span><span class="hint">${isT?`Affichée aux élèves aujourd'hui : ${esc(sj.titre||"")}`:"Rien d'affiché aujourd'hui"}</span></div>
+    ${ds.length?`<div class="grid2"><label class="f">Pour le<input type="date" id="sj-date" value="${D}" min="${T}"></label><label class="f">Activité<select id="sj-d">${ds.map(x=>`<option value="${x.d.id}" ${dsel&&dsel.d.id===x.d.id?"selected":""}>${esc(x.d.titre)}</option>`).join("")}</select></label></div>
+    ${D!==T?`<p class="hint" style="margin:0">📅 Les élèves verront ces documents dans « Leçon du jour » à partir du ${fmtDate(D)} (toute la journée).${tgt?" Séance déjà programmée ce jour-là : vous la modifiez.":""}</p>`:""}
+    <div class="f"><span class="mlab">Documents mis en avant</span><div class="mchecks">${(dsel&&dsel.all||[]).map(x=>`<label><input type="checkbox" class="sj-it" value="${x.id}" ${tgt&&tgt.dossierId===dsel.d.id&&(tgt.items||[]).some(i=>i.id===x.id)?"checked":""}> ${x.t==="carnet"?"📒":x.t==="outil"?OUTILS[x.kind].ic:x.t==="qcm"?"📝":"📄"} ${esc(x.titre)}</label>`).join("")||'<span class="hint">Activité vide.</span>'}</div></div>
+    <div class="row"><button class="btn primary small" data-act="sjSave">${D===T?"Afficher pour aujourd'hui":`📅 Programmer pour le ${fmtDate(D)}`}</button>${D===T&&isT?`<button class="btn ghost small" data-act="sjClear">Retirer</button>`:""}${D!==T?`<button class="btn ghost small" data-act="sjProgEdit" data-date="${T}">Revenir à aujourd'hui</button>`:""}</div>${D===T&&isT?vVersionsProf(sj):""}
+    ${progL.length?`<div class="stack" style="gap:6px;margin-top:4px"><strong style="font-size:.9rem">📅 Séances programmées</strong>${progL.map(d=>{const P=prog[d];return`<div class="row" style="gap:8px;flex-wrap:nowrap;border:1px solid var(--line);border-radius:10px;padding:8px 10px${d===D?";border-color:var(--accent)":""}"><div style="flex:1;min-width:0"><b>${fmtDate(d)}</b> · ${esc(P.titre||"")}<div class="hint">${(P.items||[]).map(i=>esc(i.titre||"")).join(" · ")||"aucun document"}</div></div><button class="btn small" data-act="sjProgEdit" data-date="${d}">Modifier</button><button class="btn ghost small" data-act="sjProgDel" data-date="${d}" aria-label="Retirer">✕</button></div>`}).join("")}</div>`:""}`:'<p class="hint" style="margin:0">Activez d\'abord une activité pour cette classe.</p>'}</section>`}
 let SJ={};
 
 
@@ -3006,7 +3052,7 @@ const SHELL_R=["home","enclasse","profilEl","conseils","actus","dossier","progre
 function isShell(){return!!(me&&me.role==="eleve"&&SHELL_R.includes(route.name))}
 function vVueBanner(alt){if(!VUE)return"";
   if(!isShell())return`<div class="vue-banner" role="status"><span>👁 Vue élève · ${esc(VUE.nom)}</span><span class="hint" style="color:#cbd5e1">rien n'est enregistré</span><button data-act="vueQuit">Quitter</button></div>`;
-  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.28-9" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
+  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.29-1" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
 
 
 /* --- Accueil élève fidèle à la maquette : icônes SVG maison --- */
@@ -3039,14 +3085,14 @@ Object.assign(IC,{
   trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 01-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 007.5 11M17 6h3v1.5a3.5 3.5 0 01-3.5 3.5M12 14v3M8.5 20.5h7M9.5 17h5v3.5h-5z"/></svg>',
   dumbbellH:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="1.5" y="9" width="2.6" height="6" rx="1"/><rect x="4.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="7.6" y="11" width="8.8" height="2" rx=".6"/><rect x="16.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="19.9" y="9" width="2.6" height="6" rx="1"/></svg>',
   crown:'<svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 30L7 9l8 12 5-16 5 16 9-12-2 20"/><path d="M15 5l1-3M24 4l2-3M33 6l3-2"/></svg>'});
-function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.28-9" alt=""></div>`}
+function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.29-1" alt=""></div>`}
 function vHome(){const P=H.pc,a=H.ac,r=scoreAct(a,P),nv=r?niveauDe(r.score,P):null,col=(v,s)=>P.couleurs[lvl3(+v||0,s)];
   const ring=(v,max,id,c1,c2,R,W)=>{const C=2*Math.PI*R,p=Math.max(0,Math.min(1,v/max)),S=2*R+W+4;return`<svg viewBox="0 0 ${S} ${S}" class="ring-svg" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="#1c2433" stroke-width="${W}"/><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="url(#${id})" stroke-width="${W}" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 ${S/2} ${S/2})"/></svg>`};
   const cur=a&&a.semaine===semaineId(),jours=cur?+a.jours||0:0,DS=defisH();DI=DS.length?((DI%DS.length)+DS.length)%DS.length:0;const dfi=DS[DI],defiOk=dfi&&defiFait(a,dfi);
   const [a0,...aRest]=H.actus,nvC=nv?nv.c:"#22c55e";
   const stat=(ic,v,l,c)=>`<div class="hs"><span class="hs-ic">${IC[ic]}</span><div><b style="${c?`color:${c}`:""}">${v}</b><small>${l}</small></div></div>`;
   return`<div class="shell-home home2">
-  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.28-9" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
+  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.29-1" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
     <div class="h2-txt"><div class="h2-date"><span>${esc(new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}).toUpperCase())}</span><i></i></div>
       <h1>Salut <em>${esc(me.pseudo||"toi")}</em> ! <span class="wave" aria-hidden="true">👋</span></h1><p>Prêt à bouger aujourd'hui ?</p></div></section>
   ${vgHomeCard()}
@@ -3523,7 +3569,7 @@ async function ccImport(f){if(!f)return;CC.busy="Lecture du document…";CC.msg=
     CC.imp={nom:f.name,sheets,si:0,sens:"ligne",h:0,map:{},ia};ccDetect();CC.busy=""}
   catch(e){console.error(e);CC.busy="";CC.imp=null;CC.msg=e.message||String(e);CC.msgErr=true}
   if(route.name==="coCfg")rerenderKeep()}
-async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.28-9");
+async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.29-1");
   try{const mime=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":"image/jpeg"),r=await ia.lireTableau({fichiers:[{mime,base64:await fileToB64(f)}],cle:IAKEY});
     return((r&&r.tableaux)||[]).map((t,i)=>({nom:t.nom||`Tableau ${i+1}`,rows:(t.lignes||[]).map(l=>(Array.isArray(l)?l:[]).map(x=>String(x??"")))}))}
   catch(e){throw new Error(ia.iaMessage(e))}}
@@ -3960,7 +4006,7 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";
     // Word + PDF en même temps : les pages partent comme simples documents (les schémas viennent du Word)
     if(docImgs.length&&pages.length){pages.splice(0).forEach(g=>fichiers.push({mime:"image/jpeg",base64:g.ia.split(",")[1]}))}
     prog("L'IA écrit les questions…");
-    const ia=await import("./ia.js?v=2026.11.28-9");
+    const ia=await import("./ia.js?v=2026.11.29-1");
     const r=await ia.genererQcm({fichiers,texte:txt,nb,consignes,cle:IAKEY,images:docImgs.slice(0,160).map(x=>({n:x.n,mime:"image/jpeg",base64:x.thumb.split(",")[1]})),pages:pages.map((g,k)=>({p:k+1,mime:"image/jpeg",base64:g.ia.split(",")[1]}))});
     prog("Préparation des schémas…");
     const idOf={},ref=async x=>{if(x==null||x===""||x===false)return"";
@@ -3984,7 +4030,7 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";
     const aRanger=QE.ia.garder!==false?files.filter(f=>!isDocx(f)):[];QE.ia={busy:false,err:"",nb,files:aRanger.length||files.every(isDocx)?[]:files,garder:QE.ia.garder};
     toast(auto?`${add.length} questions en ${nParts} parties : une banque de questions est prête (un QCM par partie). Vérifiez puis enregistrez`:`${add.length} question${add.length>1?"s":""} ajoutée${add.length>1?"s":""}${nImg?` (${nImg} schéma${nImg>1?"s":""})`:""} : vérifiez-les puis enregistrez`);if(route.name==="qcmEd")rerenderKeep();
     if(aRanger.length)qeRangerFiches(aRanger)}
-  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.28-9");m=ia.iaMessage(e)}catch(x){}err(m)}}
+  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.29-1");m=ia.iaMessage(e)}catch(x){}err(m)}}
 async function qeRangerFiches(files){const added=[];let ordre=dossierItems.filter(x=>x.t==="fiche").reduce((m,x)=>Math.max(m,(x.f&&x.f.ordre)||0),0);
   try{for(const f of files){const t=f.name.replace(/\.[a-z0-9]+$/i,"").slice(0,80)||"Document";
       const r=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)?await pdfParts(f,()=>{}):{type:"images",parts:await imageParts(f)};

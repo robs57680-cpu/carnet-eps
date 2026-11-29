@@ -138,8 +138,12 @@ export const listProfs = async () => list(await getDocs(query(collection(db, "us
 
 /* ---------- Classes ---------- */
 export const listClasses = async profId => list(await getDocs(query(collection(db, "classes"), where("profId", "==", profId))));
-export const getClasse = async id => snap(await getDoc(doc(db, "classes", id)));
-export const watchClasse = (id, cb) => onSnapshot(doc(db, "classes", id), d => cb(snap(d)), e => console.warn(e));
+// 2026.11.29-1 : app.js peut retoucher la classe lue (séance programmée qui devient la leçon du jour)
+let hookClasse = null;
+export const setHookClasse = f => { hookClasse = f; };
+const hc = c => { try { return hookClasse && c ? hookClasse(c) : c; } catch (e) { console.warn(e); return c; } };
+export const getClasse = async id => hc(snap(await getDoc(doc(db, "classes", id))));
+export const watchClasse = (id, cb) => onSnapshot(doc(db, "classes", id), d => cb(hc(snap(d))), e => console.warn(e));
 export const createClasse = async data => (await addDoc(collection(db, "classes"), { ...clean(data), createdAt: serverTimestamp() })).id;
 export const updateClasse = (id, patch) => updateDoc(doc(db, "classes", id), clean(patch));
 export const deleteClasse = id => deleteDoc(doc(db, "classes", id));
