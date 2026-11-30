@@ -414,3 +414,9 @@ export const getQrLogin = async id => snap(await getDoc(doc(db, "qrlogin", id)))
 export const setQrLogin = (id, data) => setDoc(doc(db, "qrlogin", id), clean(data));
 export const deleteQrLogin = id => deleteDoc(doc(db, "qrlogin", id));
 export const updateEleve = (cid, uid, patch) => updateDoc(doc(db, "classes", cid, "eleves", uid), clean(patch));
+/* ---------- Note depuis la feuille de match (2026.11.30-12) ---------- */
+// autoevals/{outilId__uid} : degrés AFL2 / AFL3 choisis par l'élève sous la feuille de match ; lus par l'élève et son prof
+export const getAutoeval = async id => snap(await getDoc(doc(db, "autoevals", id)));
+// merge : l'élève écrit ses degrés, le prof écrit les siens dans « prof » sans écraser ceux de l'élève
+export const setAutoeval = (id, data) => setDoc(doc(db, "autoevals", id), { ...clean(data), maj: serverTimestamp() }, { merge: true });
+export const listAutoevals = async (profId, outilId) => list(await getDocs(query(collection(db, "autoevals"), where("profId", "==", profId), where("outilId", "==", outilId))));

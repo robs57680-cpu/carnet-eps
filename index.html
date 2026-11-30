@@ -1252,6 +1252,18 @@ div.hn2-go{background:none;padding:0}
 tr.cxq-0 td{opacity:.55}
 .cxq-min{color:#b91c1c}.cxq-max{color:#15803d;font-weight:700}
 .chip.cxq-bloc{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}
+/* 2026.11.30-12 : évaluation sous la feuille de match */
+.fn-afl{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.fn-degs{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.fn-deg{display:flex;flex-direction:column;gap:4px;text-align:left;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:#fff;color:inherit;font:inherit;cursor:pointer}
+.fn-deg b{font-size:.9rem}.fn-deg span{font-size:.85rem;color:var(--muted);white-space:normal}
+.fn-deg.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,#fff)}
+.fn-note{display:flex;flex-direction:column;gap:8px;border:2px solid var(--accent);border-radius:14px;padding:12px}
+.fn-l{display:flex;justify-content:space-between;gap:8px;align-items:baseline;border-bottom:1px dashed var(--line);padding:4px 0}.fn-l small{color:var(--muted)}
+.fn-tot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px;font-size:1.2rem}.fn-tot b{font-size:1.6rem}.fn-tot small{width:100%;text-align:right;color:var(--muted);font-size:.85rem}
+.fn-cell{width:56px;text-align:center;padding:4px}
+.fn-prof summary{cursor:pointer}.fn-t select{height:30px;font-size:.8rem;padding:0 4px}.fn-t td small{color:var(--muted)}
+table.grille td.hit{background:var(--accent);color:#fff;font-weight:800}
 </style>
 </head>
 <body>
@@ -1274,6 +1286,6 @@ tr.cxq-0 td{opacity:.55}
 <div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
 <div id="toast" class="toast" hidden></div>
 <div id="print"></div>
-<script type="module" src="app.js?v=2026.11.30-11"></script>
+<script type="module" src="app.js?v=2026.11.30-12"></script>
 </body>
 </html>

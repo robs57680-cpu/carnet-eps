@@ -309,3 +309,20 @@ ${consignes ? "PRÉCISIONS DU PROFESSEUR : " + consignes : ""}` }];
   for (const f of fichiers || []) { parts.push({ text: "FICHE DU PROFESSEUR À REPRODUIRE :" }); parts.push({ inlineData: { mimeType: f.mime, data: f.base64 } }); }
   return call(parts, cle);
 }
+
+/** 2026.11.30-12 : barème d'une feuille de match (badminton, sports de raquette…) lu dans le référentiel du prof.
+ *  AFL1 = tableau à double entrée : lignes = points (points marqués + points bonus), colonnes = degrés de maîtrise 1 à 4.
+ *  AFL2 / AFL3 = 4 degrés. */
+export async function lireBaremeMatch({ fichiers, texte, consignes, cle }) {
+  const parts = [{ text: `Tu es professeur d'EPS (lycée, France). Le document est le référentiel d'évaluation d'une activité d'opposition (badminton, tennis de table…). La note d'AFL1 se lit dans un TABLEAU À DOUBLE ENTRÉE : d'un côté les POINTS obtenus sur la feuille de match (points marqués + points bonus), de l'autre le DEGRÉ DE MAÎTRISE (degrés 1 à 4, décrits par des comportements types).
+Recopie FIDÈLEMENT le tableau de l'AFL1, sans rien inventer :
+- "lignes" = l'axe des points (si le référentiel met les points en colonnes, inverse pour que les lignes soient TOUJOURS les points) ; "seuils" = valeur MINIMALE de chaque palier de points, dans l'ordre croissant (« < a » ou « ≤ a » → 0 ; « a à b » → a ; « ≥ a » → a ; « > a » → a+1) ; "labels" = intitulés exacts des paliers.
+- "notes" = une ligne par palier de points (ordre croissant), chaque ligne contient 4 notes : degré 1, degré 2, degré 3, degré 4 (nombres, demi-points avec un point décimal). Si le référentiel donne une fourchette dans une case, prends la valeur la plus haute.
+- "mode" = "moyenne" si les points du référentiel sont comptés PAR MATCH, "total" s'ils sont cumulés sur tous les matchs de la poule. En cas de doute : "total".
+- "degres" de l'AFL1 = pour chaque degré de maîtrise (1 le plus faible → 4), les comportements types du référentiel en une ou deux phrases courtes, au « je ».
+Pour l'AFL2 et l'AFL3, résume de même chacun des 4 degrés en une phrase courte au « je ». "sur" = points de l'AFL si le référentiel les fixe, sinon 4.
+${consignes ? "Consignes du professeur : " + consignes + "\n" : ""}${texte ? "Texte du référentiel :\n" + texte + "\n" : ""}
+Réponds uniquement en JSON : {"afl1":{"lignes":{"titre":"Points","seuils":[0,20],"labels":["< 20","≥ 20"]},"notes":[[2,4,6,8],[4,6,9,12]],"mode":"total","degres":["…","…","…","…"]},"afl2":{"sur":4,"degres":["…","…","…","…"]},"afl3":{"sur":4,"degres":["…","…","…","…"]}}` }];
+  for (const f of fichiers || []) parts.push({ inlineData: { mimeType: f.mime, data: f.base64 } });
+  return call(parts, cle);
+}

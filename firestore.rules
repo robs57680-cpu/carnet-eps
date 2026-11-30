@@ -459,6 +459,31 @@ service cloud.firestore {
       allow update: if isProf() && resource.data.profId == request.auth.uid && request.resource.data.profId == request.auth.uid;
     }
 
+    // Évaluation sous la feuille de match (2026.11.30-12) : id = outilId__uid.
+    // L'élève écrit ses degrés (afl1, afl2, afl3) sans toucher à « prof » ; le prof écrit ses degrés dans « prof ».
+    match /autoevals/{rid} {
+      allow read: if signedIn() && (rid.matches('.*__' + request.auth.uid)
+        || resource.data.profId == request.auth.uid);
+      allow create: if (isEleve()
+          && rid == request.resource.data.outilId + '__' + request.auth.uid
+          && request.resource.data.eleveUid == request.auth.uid
+          && request.resource.data.profId == me().profId
+          && request.resource.data.classeId == me().classeId
+          && !('prof' in request.resource.data))
+        || (isProf() && request.resource.data.profId == request.auth.uid
+          && rid == request.resource.data.outilId + '__' + request.resource.data.eleveUid);
+      allow update: if (isEleve()
+          && resource.data.eleveUid == request.auth.uid
+          && request.resource.data.eleveUid == request.auth.uid
+          && request.resource.data.profId == resource.data.profId
+          && request.resource.data.outilId == resource.data.outilId
+          && request.resource.data.get('prof', null) == resource.data.get('prof', null))
+        || (isProf() && resource.data.profId == request.auth.uid
+          && request.resource.data.profId == request.auth.uid
+          && request.resource.data.eleveUid == resource.data.eleveUid);
+      allow delete: if isProf() && resource.data.profId == request.auth.uid;
+    }
+
     // ---------- Établissements (2026.11.21-2) ----------
     // Créé par un prof qui en devient administrateur ; les admins acceptent les demandes, nomment d'autres admins,
     // choisissent la phrase secrète (sel + vérificateur chiffré, jamais la phrase). Un membre peut seulement partir.
