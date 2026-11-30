@@ -213,6 +213,8 @@ export const deleteCoaching = id => deleteDoc(doc(db, "coachings", id));
 export const listCoachings = async uid => list(await getDocs(query(collection(db, "coachings"), where("coachUid", "==", uid))));
 // 2026.11.29-2 : chrono d'observation en cours (id = carnetId__sid), suivi en direct par le prof dans Correction
 export const setChrono = (id, data) => setDoc(doc(db, "chronos", id), clean(data));
+// 2026.11.30-2 : fiche remplie sur le téléphone de l'élève (sans observateur) : signalée au prof sans toucher au chrono
+export const majChrono = (id, data) => setDoc(doc(db, "chronos", id), clean(data), { merge: true });
 export const watchChronos = (profId, classeId, cb) => onSnapshot(query(collection(db, "chronos"), where("profId", "==", profId), where("classeId", "==", classeId)), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => console.warn("chronos", e));
 
 /* ---------- Modèles de carnets (créés avec l'IA) ---------- */

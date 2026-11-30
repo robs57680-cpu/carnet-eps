@@ -97,6 +97,12 @@ async function chPub(st){const cid=chrono.cid,sid=chrono.sid;if(!cid||!sid||!me|
   else return;
   const s=data&&data.seances?data.seances.find(x=>x.id===sid):null,i=s?data.seances.indexOf(s):-1;
   try{await fb.setChrono(cid+"__"+sid,{...d,carnetId:cid,sid,profId:me.profId||(carnetDoc&&carnetDoc.profId)||"",titre:(MOD&&MOD.titre)||"",date:(s&&s.date)||"",page:COACH?0:i+1,run:!!st.run,start:+st.start||0,acc:+st.acc||0,t:+st.t||Date.now()})}catch(e){console.warn("chrono",e)}}
+/* 2026.11.30-2 : toute page enregistrée par l'élève (même sans observateur ni chrono) apparaît dans « Fiches en cours » du prof. */
+const FLT={};
+function ficheLive(ids){if(!fb.majChrono||!me||me.role!=="eleve"||!MOD||!carnetDoc||carnetDoc.id!==carnetId||!data||!data.seances)return;
+  (ids||[]).forEach(sid=>{const s=data.seances.find(x=>x.id===sid);if(!s)return;const k=carnetId+"__"+sid;if(Date.now()-(FLT[k]||0)<20000)return;FLT[k]=Date.now();
+    fb.majChrono(k,{carnetId,sid,profId:carnetDoc.profId||me.profId||"",classeId:carnetDoc.classeId||me.classeId||"",eleveUids:(carnetDoc.membres||[carnetDoc.eleveUid]).filter(Boolean),
+      eleveLogin:(carnetDoc.logins||[]).join(", ")||me.login||"",activite:carnetDoc.activite||activite||"",titre:MOD.titre||"",date:s.date||"",page:data.seances.indexOf(s)+1,fiche:true,valide:!!s.valide,maj:Date.now()}).catch(e=>console.warn("fiche en cours",e))})}
 function chAdj(d){const e=elapsed();if(e+d<0)d=-e;chrono.acc+=d*1000;chPersist()}
 // Chrono en lecture seule (vue « en direct » du prof)
 function chronoLive(o){o=o||{};return`<div class="chrono obs live" aria-label="Chronomètre de l'observateur"><span class="v chrono-lv" data-run="${o.run?1:0}" data-start="${+o.start||0}" data-acc="${+o.acc||0}">${fmtC(lvSec(o))}</span><span class="live-st">${o.run?"● En cours":lvSec(o)>0?"⏸ Arrêté":"Pas lancé"}</span></div>`}
@@ -523,13 +529,13 @@ async function flushCoach(){clearTimeout(saveTimer);saveTimer=null;const s=curS(
   try{if(MOD){const up={};coachPaths(MOD).forEach(p=>{up["valeurs."+p]=gVal(s,p)??null});if(MOD.versions&&s.valeurs._version)up["valeurs._version"]=s.valeurs._version;if(s.valeurs.obsChrono)up["valeurs.obsChrono"]=s.valeurs.obsChrono;await fb.updateSeance(carnetId,s.id,up)}else await fb.coachSaveTours(carnetId,s.id,s.real.tours);setSync("ok")}catch(e){console.error(e);setSync("error");toast(e&&e.code==="permission-denied"?"Tu n'es plus le coach de cette séance.":authMsg(e))}}
 async function flush(){if(CORR)return corrFlush();clearTimeout(saveTimer);saveTimer=null;if(VUE){dirty.clear();dirtyProfil=false;return}if(COACH)return flushCoach();if(RO||!carnetId)return;const jobs=[];
   if(dirtyProfil){dirtyProfil=false;jobs.push(fb.updateCarnet(carnetId,{profil:data.profil}))}
-  for(const id of [...dirty]){dirty.delete(id);const s=data.seances.find(x=>x.id===id);if(!s||savedValide.has(id))continue;const v=!!s.valide;
+  const pubIds=[...dirty];for(const id of [...dirty]){dirty.delete(id);const s=data.seances.find(x=>x.id===id);if(!s||savedValide.has(id))continue;const v=!!s.valide;
     if(isGroupe()&&SYNCED[id]){const p=groupPatch(s);if(p&&Object.keys(p).length){const snap=flatVals(s);jobs.push(fb.updateSeance(carnetId,id,p).then(()=>{SYNCED[id]=snap;if(v)savedValide.add(id)}))}continue}
     let docData=s,merge=false;if(s.coachUid){docData=clone(s);if(MOD){coachPaths(MOD).forEach(p=>{const[a,b]=p.split(".");if(docData.valeurs&&docData.valeurs[a])delete docData.valeurs[a][b]});if(docData.valeurs)delete docData.valeurs.obsChrono}else delete docData.real.tours;merge=true}
     jobs.push(fb.saveSeance(carnetId,id,docData,merge).then(()=>{if(v)savedValide.add(id);if(isGroupe())markSynced(s)}))}
   if(!jobs.length){setSync("ok");return}
   setSync(navigator.onLine===false?"offline":"saving");
-  try{await Promise.all(jobs);setSync("ok")}catch(e){console.error(e);setSync("error");toast(e&&e.code==="permission-denied"?"Enregistrement refusé : ton prof a fermé ce carnet pour l'instant, ou la page est déjà validée.":authMsg(e))}}
+  try{await Promise.all(jobs);setSync("ok");ficheLive(pubIds)}catch(e){console.error(e);setSync("error");toast(e&&e.code==="permission-denied"?"Enregistrement refusé : ton prof a fermé ce carnet pour l'instant, ou la page est déjà validée.":authMsg(e))}}
 function setSync(st){syncState=st;const el=$("#sync");if(el){el.textContent={ok:"✓ Enregistré",pending:"…",saving:"Enregistrement…",offline:"Hors ligne · gardé sur l'appareil",error:"⚠ Non enregistré"}[st]||"";el.className="sync "+st}}
 window.addEventListener("online",()=>{if(syncState==="offline")setSync("saving")});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush()});
@@ -1895,11 +1901,12 @@ function cxfWatch(s){if(!CXF||CXF.w[s.id])return;const cid=CXF.cid;
     const S=cxfS(s);await chargerPseudos(S.noms).catch(()=>{});cxfRe()})}
 function cxfS(s){const M=CXF.M[s.id]||{},S={...s,poules:(s.poules||[]).map(p=>({...p,joueurs:[...(p.joueurs||[])]}))};if(S.groupesLibres)fmInsc(S,M);else fmArbApply(S,M);return S}
 // Chronos d'observation en cours : lancé il y a moins de 4 h, ou arrêté depuis moins de 30 min (remis à zéro = disparaît)
-const cxLiveOn=c=>{const age=Date.now()-(+c.t||0);return c.run?age<4*3600e3:(+c.acc||0)>0&&age<30*60e3};
-function vCxLive(){if(!CXF||CXF.cid!==classe.id)return"";const L=(CXF.chronos||[]).filter(cxLiveOn).sort((a,b)=>(b.run?1:0)-(a.run?1:0)||(+b.t||0)-(+a.t||0));if(!L.length)return"";const rep=getReperes(classe.id);
+const cxLiveOn=c=>{const age=Date.now()-(+c.t||0);return c.run?age<4*3600e3:((+c.acc||0)>0&&age<30*60e3)||(!!c.fiche&&Date.now()-(+c.maj||0)<45*60e3)};
+const cxT=c=>Math.max(+c.t||0,+c.maj||0);
+function vCxLive(){if(!CXF||CXF.cid!==classe.id)return"";const L=(CXF.chronos||[]).filter(cxLiveOn).sort((a,b)=>(b.run?1:0)-(a.run?1:0)||cxT(b)-cxT(a));if(!L.length)return"";const rep=getReperes(classe.id);
   const who=c=>(c.eleveUids||[]).map(u=>{const e=eleves.find(x=>x.id===u);return(e?"N°"+e.numero:"")+(rep[u]?" "+rep[u]:"")}).filter(x=>x.trim()).join(", ")||c.eleveLogin||"Élève";
-  return`<section class="card stack cx-live" style="gap:8px"><div class="sec-h"><h3><span class="live-dot" aria-hidden="true"></span> Fiches d'observation en cours</h3><span class="spacer"></span><span class="hint">en direct</span></div>
-    ${L.map(c=>`<button class="cxl-it" data-act="cxLive" data-id="${esc(c.id)}"><span class="cxl-t"><b>${esc(who(c))}</b><small>${esc(c.titre||"Carnet")}${c.coachLogin?` · observateur ${esc(nomL(c.coachLogin))}`:" · sur son téléphone"}</small></span><span class="chrono-lv cxl-c" data-run="${c.run?1:0}" data-start="${+c.start||0}" data-acc="${+c.acc||0}">${fmtC(lvSec(c))}</span><span class="cxl-go">${c.run?"●":"⏸"} Voir →</span></button>`).join("")}</section>`}
+  return`<section class="card stack cx-live" style="gap:8px"><div class="sec-h"><h3><span class="live-dot" aria-hidden="true"></span> Fiches en cours</h3><span class="spacer"></span><span class="hint">en direct</span></div>
+    ${L.map(c=>`<button class="cxl-it" data-act="cxLive" data-id="${esc(c.id)}"><span class="cxl-t"><b>${esc(who(c))}</b><small>${esc(c.titre||"Carnet")}${c.coachLogin?` · observateur ${esc(nomL(c.coachLogin))}`:" · sur son téléphone"}${c.page?` · page ${c.page}`:""}</small></span>${c.run||(+c.acc||0)>0?`<span class="chrono-lv cxl-c" data-run="${c.run?1:0}" data-start="${+c.start||0}" data-acc="${+c.acc||0}">${fmtC(lvSec(c))}</span><span class="cxl-go">${c.run?"●":"⏸"} Voir →</span>`:`<span class="cxl-c">${c.valide?"✅":"✍️"}</span><span class="cxl-go">Voir →</span>`}</button>`).join("")}</section>`}
 async function cxLive(id){const c=CXF&&(CXF.chronos||[]).find(x=>x.id===id);if(!c)return;const cid=classe.id;await openSuivi(c.activite);if(route.name!=="suivi")return;
   const i=suivi.rows.findIndex(r=>r.c&&r.c.id===c.carnetId);if(i<0){toast("Carnet introuvable");return}openEleve(i);
   if(!data.seances.some(s=>s.id===c.sid)){try{const sd=await fb.getSeance(c.carnetId,c.sid);if(sd){if(MOD)gEnsure(MOD,sd);data.seances.push(sd)}}catch(e){}}
