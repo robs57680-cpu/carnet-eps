@@ -69,6 +69,7 @@ service cloud.firestore {
 
     // ---------- Carnets d'entraînement ----------
     match /carnets/{carnetId} {
+      // 2026.11.30-1 : resource == null → lire un carnet pas encore créé renvoie « absent » (1re ouverture) au lieu d'un refus
       allow read: if signedIn() && (resource == null || resource.data.eleveUid == request.auth.uid
         || request.auth.uid in resource.data.get('membres', [])
         || resource.data.profId == request.auth.uid || isDev());
