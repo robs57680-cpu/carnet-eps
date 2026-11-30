@@ -1,8 +1,8 @@
 // Carnet d'entraînement EPS : application (élève, prof, développeur)
-import * as fb from "./fb.js?v=2026.11.30-5";
-import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.30-5";
-import { qrSvg } from "./qr.js?v=2026.11.30-5";
-const APP_VERSION="2026.11.30-5";
+import * as fb from "./fb.js?v=2026.11.30-6";
+import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.30-6";
+import { qrSvg } from "./qr.js?v=2026.11.30-6";
+const APP_VERSION="2026.11.30-6";
 
 /* ---------- Référentiel (paramètres par défaut, modifiables dans l'onglet Prof) ---------- */
 const DEF_SETTINGS={tol:5,themes:{
@@ -502,7 +502,7 @@ async function printQr(ids,dejaVu){const L=ids?eleves.filter(e=>ids.includes(e.i
 /* 2026.11.27-3 : PDF généré dans l'appli (window.print() est ignoré sur beaucoup de téléphones, surtout appli sur l'écran d'accueil) */
 let qrPdfUrl=null;
 async function qrPrintNow(L){const rep=getReperes(classe.id);let blob;
-  try{const m=await import("./qrpdf.js?v=2026.11.30-5");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
+  try{const m=await import("./qrpdf.js?v=2026.11.30-6");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
   catch(x){console.error(x);toast("Impossible de créer le PDF : "+((x&&x.message)||x));return}
   const n=L.length,nom=`fiches-connexion-${slug(classe.nom)||"classe"}${n===1?"-"+L[0].numero:""}.pdf`,file=new File([blob],nom,{type:"application/pdf"});
   if(qrPdfUrl)URL.revokeObjectURL(qrPdfUrl);qrPdfUrl=URL.createObjectURL(blob);
@@ -695,26 +695,26 @@ async function delCoach(s){const id=`${carnetId}__${s.id}`;s.coachLogin=null;s.c
 /* ---------- Écrans : prof ---------- */
 async function loadClasses(){classes=(await fb.listClasses(me.uid)).sort((a,b)=>String(a.nom).localeCompare(String(b.nom),"fr",{numeric:true}))}
 function vClasses(){const year=(()=>{const d=new Date(),y=d.getFullYear();return d.getMonth()>=7?`${y}-${y+1}`:`${y-1}-${y}`})();
-  return`<div class="stack"><div class="row"><h2>Mes classes</h2></div>${vEtabNudge()}
+  return`<div class="stack"><div class="row"><h2>Mes classes</h2></div>${vLecBanner()}${vEtabNudge()}
   ${classes.length?`<div class="grid-cards">${classes.map(c=>`<button class="class-card" data-act="openClasse" data-id="${c.id}"><span class="cc-n">${esc(c.nom)}</span><span class="hint">${esc(c.annee||"")}</span><span class="chip">${c.nbEleves||0} élève${(c.nbEleves||0)>1?"s":""}</span></button>`).join("")}</div>`:`<div class="card"><p style="margin:0">Aucune classe pour l'instant. Créez votre première classe ci-dessous.</p></div>`}
   <form class="card" id="new-classe"><div class="sec-h"><h3>Nouvelle classe</h3></div>
     <div class="grid2"><label class="f">Nom de la classe<input id="nc-nom" required maxlength="20" placeholder="ex. 1G2"></label><label class="f">Année scolaire<input id="nc-annee" value="${year}" maxlength="12"></label></div>
     <button class="btn primary" type="submit" style="margin-top:10px">Créer la classe</button></form></div>`}
 let classeDossiers=null;
 async function openClasse(id,tab){RETRY=()=>openClasse(id,tab);go("loading");try{await migrerDossiers();const pDos=fb.listDossiers(me.uid),pEl=fb.listEleves(id);pDos.catch(()=>{});pEl.catch(()=>{});
-    classe=await fb.getClasse(id)||classes.find(c=>c.id===id);const[cd,ds,el]=await Promise.all([loadClasseActs(classe),pDos,pEl]);classeDossiers=cd;classeActs=classeDossiers?[]:await loadActs(classe);dossiers=ds.sort((a,b)=>String(a.titre).localeCompare(String(b.titre),"fr"));eleves=el.sort((a,b)=>(a.numero||0)-(b.numero||0));if(classe.nomsVisibles&&!classe.cleNoms&&classe.profId===me.uid)nvPush(true).catch(x=>console.warn("chiffrement des noms",x));else if(!classe.cleNoms&&classe.profId===me.uid)cleNomsClasse(classe.id,true).catch(x=>console.warn("clé des noms",x));classeTab=(SILENT&&classeTab)||tab||classeTab||"activites";if(classeTab==="correction"){await openCorrTab();return}go("classe")}catch(e){go("error",{msg:authMsg(e)})}}
+    classe=await fb.getClasse(id)||classes.find(c=>c.id===id);const[cd,ds,el]=await Promise.all([loadClasseActs(classe),pDos,pEl]);classeDossiers=cd;classeActs=classeDossiers?[]:await loadActs(classe);dossiers=ds.sort((a,b)=>String(a.titre).localeCompare(String(b.titre),"fr"));eleves=el.sort((a,b)=>(a.numero||0)-(b.numero||0));if(classe.nomsVisibles&&!classe.cleNoms&&classe.profId===me.uid)nvPush(true).catch(x=>console.warn("chiffrement des noms",x));else if(!classe.cleNoms&&classe.profId===me.uid)cleNomsClasse(classe.id,true).catch(x=>console.warn("clé des noms",x));classeTab=(SILENT&&classeTab)||tab||(lecOn(classe)?"seance":(classeTab==="correction"?"correction":"activites"));if(classeTab==="vigie")classeTab="seance";if(classeTab==="correction"){await openCorrTab();return}if(classeTab==="seance")await cxfLoad();go("classe")}catch(e){go("error",{msg:authMsg(e)})}}
 function vClasse(){const c=classe,rep=getReperes(c.id);
-  const tabs=`<div class="seg2">${[["activites","Activités"],["correction","✏️ Correction"],["eleves",`Élèves (${eleves.length})`],["vigie","📵 Téléphone"]].map(([k,l])=>`<button data-act="classeTab" data-t="${k}" aria-current="${classeTab===k}">${l}</button>`).join("")}</div>`;
+  const tabs=`<div class="seg2 cl-tabs">${[["activites","🗂 Préparer"],["seance",lecOn(c)?'<span class="live-dot" aria-hidden="true"></span> En séance':"▶️ En séance"],["correction","✏️ Corriger"]].map(([k,l])=>`<button data-act="classeTab" data-t="${k}" aria-current="${classeTab===k||(k==="activites"&&classeTab==="eleves")}">${l}</button>`).join("")}</div>`;
   let body="";
   if(classeTab==="activites"&&classeDossiers)body=vSeanceJourProf()+(classeDossiers.length?classeDossiers.map(({d,carnets,outils})=>`<section class="card"><div class="sec-h"><span class="act-ca">${esc(d.ca||"")}</span><h3>${esc(d.titre)}</h3><span class="spacer"></span><button class="btn ghost small" data-act="openDossierEd" data-id="${d.id}">Modifier</button></div>
-      ${carnets.length?`<div class="list-s">${carnets.map(x=>`<button class="s-item" data-act="openSuivi" data-a="${x.id}" style="border-left-color:var(--accent)"><div><strong>📒 ${esc(x.titre)}</strong><div class="hint">${x.pub?"Carnets des élèves et notes":"Pas encore publié"}</div></div><span class="chip">Voir →</span></button>`).join("")}</div>`:""}${(outils||[]).length?`<div class="list-s" style="margin-top:8px">${outils.map(x=>`<button class="s-item" data-act="openOutilProf" data-d="${d.id}" data-o="${x.id}" style="border-left-color:var(--d2)"><div><strong>${OUTILS[x.kind].ic} ${esc(x.titre)}</strong><div class="hint">Réglages, ${x.kind==="feuille"?"poules et séances":"séances"}</div></div><span class="chip">Ouvrir →</span></button>`).join("")}</div>`:""}${!carnets.length&&!(outils||[]).length?'<p class="hint" style="margin:0">Rien dans cette activité.</p>':""}</section>`).join(""):`<div class="card"><p style="margin:0">Aucune activité ouverte pour cette classe.</p></div>`)
+      ${carnets.length?`<div class="list-s">${carnets.map(x=>`<button class="s-item" data-act="openSuivi" data-a="${x.id}" style="border-left-color:var(--accent)"><div><strong>📒 ${esc(x.titre)}</strong><div class="hint">${x.pub?"Carnets des élèves et notes":"Pas encore publié"}</div></div><span class="chip">Voir →</span></button>${vCxAcces(x.id,true)}`).join("")}</div>`:""}${(outils||[]).length?`<div class="list-s" style="margin-top:8px">${outils.map(x=>`<button class="s-item" data-act="openOutilProf" data-d="${d.id}" data-o="${x.id}" style="border-left-color:var(--d2)"><div><strong>${OUTILS[x.kind].ic} ${esc(x.titre)}</strong><div class="hint">Réglages, ${x.kind==="feuille"?"poules et séances":"séances"}</div></div><span class="chip">Ouvrir →</span></button>`).join("")}</div>`:""}${!carnets.length&&!(outils||[]).length?'<p class="hint" style="margin:0">Rien dans cette activité.</p>':""}</section>`).join(""):`<div class="card"><p style="margin:0">Aucune activité ouverte pour cette classe.</p></div>`)
     +`<section class="card"><div class="sec-h"><h3>Activités de la classe</h3></div>${dossiers.map(d=>`<label class="row" style="gap:8px;font-weight:600"><input type="checkbox" data-clsdos="${d.id}" ${(classe.dossiers||[]).includes(d.id)?"checked":""} style="width:20px;height:20px"> ${esc(d.titre)}</label>`).join("")||'<p class="hint">Aucune activité.</p>'}
-      <div class="row" style="margin-top:8px"><button class="btn small" data-nav="modeles">Gérer mes activités</button></div></section>`;
+      <div class="row" style="margin-top:8px"><button class="btn small" data-nav="modeles">Gérer mes activités</button></div></section>`+vPrepPlus();
   else if(classeTab==="activites")body=`<div class="acts">${[...Object.entries(ACTIVITES).map(([k,a])=>({id:k,...a})),...classeActs].map(a=>`<button class="act-card" data-act="openSuivi" data-a="${a.id}"><span class="act-ca">${esc(a.ca||"")}</span><span class="act-t">${esc(a.titre)}</span><span class="act-d">Carnets d'entraînement des élèves et notes.</span><span class="act-go">Voir les carnets →</span></button>`).join("")}</div>
-    <section class="card"><div class="row"><div><strong>Une autre activité ?</strong><div class="hint">Créez un carnet avec l'IA à partir de son référentiel, puis activez-le pour cette classe.</div></div><span class="spacer"></span><button class="btn" data-nav="modeles">Mes carnets</button></div></section>`;
-  else if(classeTab==="vigie")body=vVgProf();
+    <section class="card"><div class="row"><div><strong>Une autre activité ?</strong><div class="hint">Créez un carnet avec l'IA à partir de son référentiel, puis activez-le pour cette classe.</div></div><span class="spacer"></span><button class="btn" data-nav="modeles">Mes carnets</button></div></section>`+vPrepPlus();
+  else if(classeTab==="vigie"||classeTab==="seance")body=vSeanceTab();
   else if(classeTab==="correction")body=vCorrTab();
-  else body=`<section class="card"><div class="sec-h"><h3>Comptes élèves</h3><span class="spacer"></span>${eleves.length?`<button class="btn small" data-act="copyIds">Copier</button><button class="btn small" data-act="printIds">Imprimer les fiches</button><button class="btn small" data-act="vcAll" ${VC.busy?"disabled":""}>🔎 Vérifier les comptes</button><button class="btn small primary" data-act="printQr">🖨 Imprimer les fiches de connexion</button>`:""}</div>
+  else body=`<div class="row"><button class="btn ghost small" data-act="classeTab" data-t="activites">← Préparer</button></div><section class="card"><div class="sec-h"><h3>Comptes élèves</h3><span class="spacer"></span>${eleves.length?`<button class="btn small" data-act="copyIds">Copier</button><button class="btn small" data-act="printIds">Imprimer les fiches</button><button class="btn small" data-act="vcAll" ${VC.busy?"disabled":""}>🔎 Vérifier les comptes</button><button class="btn small primary" data-act="printQr">🖨 Imprimer les fiches de connexion</button>`:""}</div>
     <p class="hint" style="margin:-4px 0 10px">Chaque compte est essayé avec ses identifiants à sa création et avant l'impression des fiches (« 🔎 Vérifier les comptes » pour tout revérifier). Distribuez les identifiants aux élèves. La colonne « Nom » reste sur cet appareil : elle n'est jamais envoyée en clair (voir « Noms des élèves » ci-dessous).</p>
     ${eleves.length?`<div class="scroll"><table class="ids"><thead><tr><th>N°</th><th>Identifiant</th><th>Mot de passe</th><th>Nom (cet appareil)</th><th>Fiche de connexion</th><th>Connexion</th><th></th></tr></thead><tbody>${eleves.map(e=>`<tr><td>${e.numero}</td><td><code>${esc(e.login)}</code></td><td><code>${esc(e.password)}</code></td><td><input id="rep-${e.id}" data-repere="${e.id}" value="${esc(rep[e.id]||"")}" maxlength="40" style="min-width:140px"></td><td style="white-space:nowrap"><button class="btn ghost small" data-act="printQr1" data-id="${e.id}">🖨 Fiche</button> <button class="btn ghost small" data-act="regenQr" data-id="${e.id}">Régénérer le QR code</button></td><td id="vc-${e.id}" class="vc-td">${vcChip(e)}</td><td><button class="btn ghost small" data-act="delEleve" data-id="${e.id}" aria-label="Supprimer le compte">✕</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="hint">Aucun élève dans cette classe.</p>`}
     <form id="add-eleves" class="row" style="margin-top:12px;align-items:end"><label class="f" style="width:150px">Nombre de comptes<input id="ae-n" type="number" min="1" max="40" value="${eleves.length?1:30}"></label><button class="btn primary" type="submit">Créer les comptes</button></form>
@@ -883,6 +883,8 @@ function vCompte(){return`<div class="stack"><h2>Mon compte</h2>
 $("#modal").addEventListener("click",async e=>{if(e.target.id==="modal"){closeModal();return}
   const b=e.target.closest("[data-mact]");if(!b)return;const a=b.dataset.mact,c=modalCtx;
   if(a==="close"){closeModal();return}
+  if(a==="cxM"){closeModal();const k=b.dataset.k;if(k==="cxVis"){const x=CX&&CX.list.find(y=>y.id===b.dataset.id);if(x)cxPatch(x,{partage:x.partage===false}).then(ok=>{if(ok){toast(x.partage===false?"Masquée pour l'élève":"L'élève pourra la voir");rerenderKeep()}})}else corrClick(k,b);return}
+  if(a==="sjEnd"){const locks=[...$("#sheet").querySelectorAll("input[data-sjlock]:checked")].map(x=>x.dataset.sjlock);closeModal();sjEnd(locks);return}
   if(a==="vgVu"){closeModal();vgVu(b.dataset.id);return}
   if(a==="copyMsg"){try{await navigator.clipboard.writeText($("#m-msg").value);toast("Message copié")}catch(err){$("#m-msg").select()}return}
   if(a==="sendDem"){const email=$("#d-email").value.trim(),eta=$("#d-eta").value.trim(),msg=$("#d-msg").value.trim();
@@ -974,7 +976,7 @@ main.addEventListener("submit",async e=>{e.preventDefault();const f=e.target;
   if(f.id==="gen-form"){if(!iaBusy)iaGenerer();return}
   if(f.id==="ia-key"){const v=$("#ik-val").value.trim(),err=$("#ik-err"),btn=f.querySelector("button[type=submit]");err.textContent="";if(!v){err.textContent="Collez votre clé.";return}
     btn.disabled=true;btn.textContent="Vérification…";
-    try{const ia=await import("./ia.js?v=2026.11.30-5");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
+    try{const ia=await import("./ia.js?v=2026.11.30-6");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
     catch(x){btn.disabled=false;btn.textContent="Vérifier et enregistrer";err.textContent=/40[013]|API key|API_KEY/i.test(String(x&&x.message))?"Cette clé est refusée par Google. Vérifiez qu'elle est complète.":/429|quota/i.test(String(x&&x.message))?"Clé valide mais quota déjà atteint aujourd'hui.":authMsg(x)}return}
   if(f.id==="new-prof"){createProf($("#np-email").value);return}
   if(f.id==="chg-pwd"){const a=$("#cp-1").value,b=$("#cp-2").value,err=$("#cp-err");if(a!==b){err.textContent="Les deux mots de passe sont différents.";return}
@@ -986,7 +988,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   const b=e.target.closest("[data-act]");if(!b)return;if(b.dataset.act==="openEleve"&&e.target.closest(".noclk"))return;
   const a=b.dataset.act,i=+b.dataset.i;
   if(a==="retryNow"){retryNow();return}
-  if(a==="iaStop"){import("./ia.js?v=2026.11.30-5").then(ia=>ia.annulerIA()).catch(()=>{});return}
+  if(a==="iaStop"){import("./ia.js?v=2026.11.30-6").then(ia=>ia.annulerIA()).catch(()=>{});return}
   if(/^(cr|mAddBloc|mPaste)/.test(a)&&crClick(a,b))return;
   if(/^(co|cc)[A-Z]/.test(a)&&coClick(a,b))return;
   if(/^cp[A-Z]/.test(a)&&cpClick(a,b))return;
@@ -1012,7 +1014,9 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   if(a==="coachBack"){flushCoach().finally(openActs);return}
   // Prof
   if(a==="openClasse"){openClasse(b.dataset.id);return}
-  if(a==="classeTab"){if(b.dataset.t==="correction"){openCorrTab();return}classeTab=b.dataset.t;render();return}
+  if(a==="classeTab"){if(b.dataset.t==="correction"){openCorrTab();return}if(b.dataset.t==="seance"){classeTab="seance";(CXF&&CXF.cid===classe.id?Promise.resolve():cxfLoad()).then(()=>{if(classeTab==="seance")render()});render();return}classeTab=b.dataset.t;render();return}
+  if(a==="sjEndAsk"){sjEndAsk();return}
+  if(a==="sjReopen"){sjReopen();return}
   if(a==="backClasse"){go("classe");return}
   if(a==="openSuivi"){openSuivi(b.dataset.a);return}
   if(a==="openEval"){openEval();return}
@@ -1891,7 +1895,7 @@ async function openCorrTab(){RETRY=()=>openCorrTab();go("loading",{msg:"Chargeme
 /* --- 2026.11.27-5 : feuilles de match de la classe dans l'onglet Correction, classements en direct --- */
 let CXF=null;
 function cxfStop(){if(!CXF)return;Object.values(CXF.w).forEach(u=>{try{u()}catch(e){}});CXF.w={};Object.values(CXF.wp||{}).forEach(u=>{try{u()}catch(e){}});CXF.wp={};if(CXF.wa){try{CXF.wa()}catch(e){}CXF.wa=null}if(CXF.wc){try{CXF.wc()}catch(e){}CXF.wc=null}}
-const cxfIci=()=>CXF&&classe&&classe.id===CXF.cid&&(route.name==="loading"||(route.name==="classe"&&classeTab==="correction"));
+const cxfIci=()=>CXF&&classe&&classe.id===CXF.cid&&(route.name==="loading"||(route.name==="classe"&&(classeTab==="correction"||classeTab==="seance")));
 const cxfRe=()=>{if(route.name==="classe")rerenderKeep()};
 /* 2026.11.30-2 : « Fiches en cours » lit aussi directement les carnets des élèves (pages du jour) pour les carnets de la leçon du jour
    (sinon les 3 premières activités de la classe) : une fiche remplie sans observateur ni chrono apparaît quand même. */
@@ -1917,7 +1921,7 @@ function cxfWatch(s){if(!CXF||CXF.w[s.id])return;const cid=CXF.cid;
     const S=cxfS(s);await chargerPseudos(S.noms).catch(()=>{});cxfRe()})}
 function cxfS(s){const M=CXF.M[s.id]||{},S={...s,poules:(s.poules||[]).map(p=>({...p,joueurs:[...(p.joueurs||[])]}))};if(S.groupesLibres)fmInsc(S,M);else fmArbApply(S,M);return S}
 // Chronos d'observation en cours : lancé il y a moins de 4 h, ou arrêté depuis moins de 30 min (remis à zéro = disparaît)
-/* 2026.11.30-5 : un chrono en marche sur un carnet verrouillé, ou après la fin de la leçon du jour, n'est plus affiché comme en cours */
+/* 2026.11.30-6 : un chrono en marche sur un carnet verrouillé, ou après la fin de la leçon du jour, n'est plus affiché comme en cours */
 const cxFini=c=>{const cl=classe||{},m=(cl.carnetsAcces||{})[c.activite]||"libre",sj=cl.seanceJour;if(m==="verrou")return true;return!!(sj&&sj.date===today()&&(sj.fin||0)>0&&Date.now()>sj.fin+15*60e3&&(+c.start||0)<sj.fin)};
 const cxLiveOn=c=>{const age=Date.now()-(+c.t||0);if(c.run&&cxFini(c))return false;return c.run?age<4*3600e3:((+c.acc||0)>0&&age<30*60e3)||(!!c.fiche&&Date.now()-(+c.maj||0)<45*60e3)};
 const cxT=c=>Math.max(+c.t||0,+c.maj||0);
@@ -1931,16 +1935,16 @@ async function cxLive(id){const c=CXF&&cxItems().find(x=>x.id===id);if(!c)return
   if(!data.seances.some(s=>s.id===c.sid)){toast("La page n'est pas encore enregistrée : réessayez dans un instant");return}
   LIVEP=id;LIVEP_CID=cid;cur=c.sid;render();window.scrollTo(0,0)}
 let LIVEP_CID=null;
-function vCxFeuilles(){if(!CXF||CXF.cid!==classe.id)return"";const rep=getReperes(classe.id);
+function vCxFeuilles(only){if(!CXF||CXF.cid!==classe.id)return"";const rep=getReperes(classe.id);const LST=only==="live"?CXF.list.filter(s=>s.active):only==="fini"?CXF.list.filter(s=>!s.active):CXF.list;if(only&&!LST.length&&!CXF.err)return"";
   const nm=(u,S)=>esc(nomUnique(rep[u]||nomDe(u,S.noms)));
-  const cards=CXF.list.map((s,k)=>{const M=CXF.M[s.id],S=cxfS(s);
+  const cards=LST.map((s,k)=>{const M=CXF.M[s.id],S=cxfS(s);
     const pou=M?S.poules.map((P,pi)=>{const ar=arOf(S,M,pi),pl=planning(P.joueurs,fmTer(S,M,pi),ar),cl=classement(P.joueurs,pi,M,ar),f=pl.filter(x=>scoresOf(M,pi,x.a,x.b,x.leg)).length,fin=pl.length&&f===pl.length;
       return`<div class="fm-rp"><div class="fm-pbh"><b>${esc(P.nom)}</b><span class="hint">${f} / ${pl.length} matchs${fin?" · ✓ terminée":""}</span></div>
       <div class="scroll"><table class="classt"><thead><tr><th>#</th><th>Joueur</th><th>V</th><th>N</th><th>D</th><th>Diff</th></tr></thead><tbody>${cl.map((r,i)=>`<tr><td>${i+1}</td><td>${nm(r.u,S)}${fin&&cl.length>1?(i===0?" 🏆":i===cl.length-1?" 😢":""):""}</td><td>${r.v}</td><td>${r.n}</td><td>${r.d}</td><td>${r.pm-r.pe>0?"+":""}${r.pm-r.pe}</td></tr>`).join("")}</tbody></table></div>
       ${fmArbs(P).length?`<p class="hint" style="margin:4px 0 0">⚖️ Arbitre${fmArbs(P).length>1?"s":""} : ${fmArbs(P).map(u=>nm(u,S)).join(", ")}</p>`:""}</div>`}).join(""):`<button class="btn ghost small" data-act="cxfVoir" data-id="${esc(s.id)}">Afficher les classements</button>`;
-    return`<details class="fm-cx"${s.active||k===0?" open":""}><summary><strong>${s.active?"🟢 ":""}${esc(s.titre||"Feuille de match")}</strong> <span class="hint">· ${fmtDate(s.date)}${s.libre&&s.parLogin?` · ajoutée par ${esc(s.parL?nomL(s.parL):s.parLogin)}`:""}${s.active?" · en direct":" · 🔒 verrouillée"}</span></summary>
+    return`<details class="fm-cx"${s.active||(k===0&&only!=="fini")?" open":""}><summary><strong>${s.active?"🟢 ":""}${esc(s.titre||"Feuille de match")}</strong> <span class="hint">· ${fmtDate(s.date)}${s.libre&&s.parLogin?` · ajoutée par ${esc(s.parL?nomL(s.parL):s.parLogin)}`:""}${s.active?" · en direct":" · 🔒 verrouillée"}</span></summary>
       <div class="stack" style="gap:8px;margin-top:8px">${pou}<div class="row">${s.active?`<button class="btn small" data-act="cxfLock" data-id="${esc(s.id)}">🔒 Verrouiller</button>`:`<button class="btn small ghost" data-act="cxfOpenL" data-id="${esc(s.id)}">🔓 Déverrouiller</button>`}<button class="btn small" data-act="cxfEdit" data-id="${esc(s.id)}">✏️ Modifier les résultats</button><button class="btn small primary" data-act="cxfOpen" data-id="${esc(s.id)}">Ouvrir · préparer la séance suivante →</button></div></div></details>`}).join("");
-  return`<section class="card stack" style="gap:10px"><div class="sec-h"><h3>🏆 Feuilles de match</h3><span class="spacer"></span><span class="hint">en direct</span><button class="btn ghost small" data-act="cxfReload" aria-label="Actualiser">↻</button></div>
+  return`<section class="card stack" style="gap:10px"><div class="sec-h"><h3>🏆 ${only==="fini"?"Feuilles de match terminées":"Feuilles de match"}</h3><span class="spacer"></span><span class="hint">${only==="fini"?"modifier les résultats":"en direct"}</span><button class="btn ghost small" data-act="cxfReload" aria-label="Actualiser">↻</button></div>
     ${CXF.err?`<p class="err" style="margin:0">${esc(CXF.err)}</p>`:""}${cards||'<p class="hint" style="margin:0">Aucune feuille de match pour cette classe.</p>'}</section>`}
 /* --- 2026.11.28-3 : onglet Correction en 3 volets (Carnets et feuilles · QCM d'entraînement · QCM d'examen) --- */
 let CXQ=null;
@@ -1985,31 +1989,68 @@ function vCxSegs(){const k=cxSeg();return`<div class="cx-seg" role="tablist" ari
 (()=>{let x0=null,y0=0;document.addEventListener("touchstart",e=>{if(route.name!=="classe"||classeTab!=="correction"||e.touches.length!==1||e.target.closest(".scroll,input,textarea,select")){x0=null;return}x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
   document.addEventListener("touchend",e=>{if(x0===null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)<70||Math.abs(dy)>Math.abs(dx)*.6)return;
     const i=CX_SEGS.findIndex(s=>s[0]===cxSeg()),j=i+(dx<0?1:-1);if(j>=0&&j<CX_SEGS.length)cxSetSeg(CX_SEGS[j][0])},{passive:true})})();
+/* --- 2026.11.30-6 : classe prof en 3 moments — Préparer · En séance · Corriger --- */
+const lecOn=cl=>{const sj=cl&&cl.seanceJour;return!!(sj&&sj.date===today()&&(sj.fin||0)>Date.now())};
+const lecFinie=cl=>{const sj=cl&&cl.seanceJour;return!!(sj&&sj.date===today()&&(sj.fin||0)>0&&(sj.fin||0)<=Date.now())};
+const sjActs=cl=>((cl&&cl.seanceJour&&cl.seanceJour.carnets)||[]).map(x=>typeof x==="string"?x:x&&x.id).filter(Boolean);
+function cxStatut(c){return c.envoye?(c.visible?`<span class="chip ok-chip">📤 Envoyée</span>`:`<span class="chip">📤 Envoyée · masquée</span>`):`<span class="chip cx-brou">✏️ Brouillon${c.partage===false?" · masquée":""}</span>`}
+function cxMenu(id){const c=CX&&CX.list.find(x=>x.id===id);if(!c)return;const e=eleves.find(x=>(c.eleves||[]).includes(x.id)),rep=getReperes(classe.id);
+  const B=(k,l,cls="")=>`<button class="btn ${cls}" data-mact="cxM" data-k="${k}" data-id="${esc(id)}">${l}</button>`;
+  openModal(`<h3>${e?"N°"+e.numero+(rep[e.id]?" · "+esc(rep[e.id]):""):esc(c.eleveLogin||"Élève")}${c.page?" · page "+c.page:""}</h3><p class="hint" style="margin:0">${c.envoye?(c.visible?"Correction envoyée et visible par l'élève.":"Correction envoyée mais masquée pour l'élève."):"Correction en brouillon : l'élève ne la voit pas encore."}</p>
+  <div class="stack" style="gap:8px">${B("cxOpen","✏️ Ouvrir la correction","primary")}${c.envoye?"":B("cxSend","📤 Envoyer seulement celle-ci")}${B("cxVis",c.partage===false?"👁 Laisser l'élève la voir":"🙈 Masquer pour l'élève")}<button class="btn ghost" data-mact="close">Fermer</button></div>`,{type:"cxm"})}
+function vPrepPlus(){return`<section class="card"><div class="row" style="gap:10px"><div style="flex:1;min-width:180px"><strong>👥 Comptes élèves (${eleves.length})</strong><div class="hint">Identifiants, fiches de connexion, noms des élèves.</div></div><button class="btn small" data-act="classeTab" data-t="eleves">Ouvrir →</button></div></section>${vVgProf("reglages")}`}
+function vSeanceTab(){const c=classe,sj=c.seanceJour,isT=!!(sj&&sj.date===today());
+  if(!isT)return`<section class="card stack" style="gap:8px"><h3 style="margin:0">Pas de leçon aujourd'hui</h3><p class="hint" style="margin:0">Choisissez la leçon du jour dans « Préparer » : les fiches et les matchs des élèves s'afficheront ici en direct.</p><button class="btn primary" data-act="classeTab" data-t="activites" style="justify-self:start">🗂 Préparer la leçon</button></section>${vCxLive()}${vCxFeuilles("live")}${vVgProf("suivi")}`;
+  return vSeanceDash()+vCxLive()+vCxFeuilles("live")+vVgProf("suivi")}
+function vSeanceDash(){const c=classe,sj=c.seanceJour,on=lecOn(c),acts=sjActs(c),items=cxItems(),rep=getReperes(c.id);
+  const dejà=new Set(),val=new Set();items.forEach(x=>(x.eleveUids||[]).forEach(u=>{dejà.add(u);if(x.valide)val.add(u)}));
+  const enc=[...dejà].filter(u=>!val.has(u)).length,rien=eleves.filter(e=>!dejà.has(e.id));
+  const nm=e=>`N°${e.numero}${rep[e.id]?" "+esc(rep[e.id]):""}`;
+  const cpt=acts.length?`<div class="sd-cpt"><div class="sd-c sd-0"><b>${rien.length}</b><span>pas commencé${rien.length>1?"s":""}</span></div><div class="sd-c sd-1"><b>${enc}</b><span>en cours</span></div><div class="sd-c sd-2"><b>${val.size}</b><span>validé${val.size>1?"s":""}</span></div></div>
+    ${rien.length&&rien.length<eleves.length?`<div class="sd-rien"><span class="hint">À relancer :</span> ${rien.map(e=>`<span class="chip">${nm(e)}</span>`).join(" ")}</div>`:""}`:"";
+  const fin=sj.fin?new Date(sj.fin).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):"";
+  return`<section class="card stack sd" style="gap:10px"><div class="sec-h"><h3>${on?'<span class="live-dot" aria-hidden="true"></span> ':"🏁 "}${esc(sj.titre||"Leçon du jour")}</h3><span class="spacer"></span><span class="hint">${on?"en cours":"terminée à "+fin}</span></div>
+    ${cpt}${on?`<button class="btn big sd-end" data-act="sjEndAsk">🏁 Terminer la leçon</button>`:`<div class="row"><span class="hint" style="flex:1">Carnets en lecture seule (sauf « Toujours accessible »), chronos arrêtés, feuilles verrouillées.</span><button class="btn ghost small" data-act="sjReopen">Rouvrir la leçon</button></div>`}</section>`}
+function sjEndAsk(){const c=classe,acts=sjActs(c),tit=id=>(CXF&&CXF.titres[id])||((classeDossiers||[]).flatMap(x=>x.carnets).find(k=>k.id===id)||{}).titre||(id===CA5_ID?"Cross training CA5":"Carnet");
+  const libres=acts.filter(a=>carnetAcces(c,a)==="libre"),nbF=CXF&&CXF.cid===c.id?CXF.list.filter(s=>s.active).length:0;
+  openModal(`<h3>Terminer la leçon ?</h3><ul class="miss" style="margin:0"><li>Les chronos encore lancés s'arrêtent.</li>${nbF?`<li>${nbF} feuille${nbF>1?"s":""} de match ${nbF>1?"sont verrouillées":"est verrouillée"}.</li>`:""}<li>Les carnets réglés sur « Pendant les leçons » passent en lecture seule.</li></ul>
+    ${libres.length?`<div class="f"><span class="mlab">Ces carnets sont « Toujours accessibles ». Les fermer jusqu'à la prochaine leçon ?</span><div class="mchecks">${libres.map(a=>`<label><input type="checkbox" data-sjlock="${esc(a)}" checked> 📒 ${esc(tit(a))}</label>`).join("")}</div><p class="hint" style="margin:0">Décochez ceux que les élèves doivent pouvoir remplir hors des cours.</p></div>`:""}
+    <div class="grid2"><button class="btn" data-mact="close">Annuler</button><button class="btn primary" data-mact="sjEnd">🏁 Terminer</button></div>`,{type:"sjend"})}
+async function sjEnd(locks){const c=classe,sj=c.seanceJour;if(!sj)return;const acc={...(c.carnetsAcces||{})};locks.forEach(a=>acc[a]="lecon");
+  const nsj={...sj,fin:Date.now()},patch={seanceJour:nsj};if(locks.length)patch.carnetsAcces=acc;
+  try{await fb.updateClasse(c.id,patch);Object.assign(c,patch);const cc=classes.find(x=>x.id===c.id);if(cc)Object.assign(cc,patch)}catch(e){toast(authMsg(e));return}
+  let nf=0;const fs=CXF&&CXF.cid===c.id?CXF.list.filter(s=>s.active):[];await Promise.all(fs.map(s=>fb.updateSession(s.id,{active:false}).then(()=>{s.active=false;nf++}).catch(e=>console.warn(e))));
+  let nc=0;try{nc=await fb.arreterChronos(me.uid,c.id)||0}catch(e){console.warn(e)}
+  toast(`Leçon terminée${nc?` · ${nc} chrono${nc>1?"s":""} arrêté${nc>1?"s":""}`:""}${nf?` · ${nf} feuille${nf>1?"s":""} verrouillée${nf>1?"s":""}`:""}`);rerenderKeep()}
+async function sjReopen(){const c=classe,sj=c.seanceJour;if(!sj)return;const f=new Date();f.setHours(23,59,59,0);const patch={seanceJour:{...sj,fin:f.getTime()}};
+  try{await fb.updateClasse(c.id,patch);Object.assign(c,patch);const cc=classes.find(x=>x.id===c.id);if(cc)Object.assign(cc,patch);toast("Leçon rouverte jusqu'à ce soir");rerenderKeep()}catch(e){toast(authMsg(e))}}
+function vLecBanner(){const L=classes.filter(lecOn);if(!L.length)return"";
+  return L.map(c=>`<button class="lec-ban" data-act="openClasse" data-id="${c.id}"><span class="live-dot" aria-hidden="true"></span><span class="lb-t"><b>${esc(c.nom)} · ${esc(c.seanceJour.titre||"Leçon")} en cours</b><small>Voir les fiches et les matchs en direct</small></span><span class="lb-go">En séance →</span></button>`).join("")}
 function vCorrTab(){if(!CX)return`<div class="card"><p style="margin:0">Chargement…</p></div>`;const rep=getReperes(classe.id);
   if(cxSeg()!=="carnets")return vCxSegs()+vCxQcm(cxSeg());
   const who=c=>{const e=eleves.find(x=>(c.eleves||[]).includes(x.id));return`<strong>${e?"N°"+e.numero:""}${e&&rep[e.id]?" · "+esc(rep[e.id]):""}</strong><div class="hint"><code>${esc(c.eleveLogin||"")}</code></div>`};
   const cards=CX.acts.map(a=>{const L=CX.list.filter(c=>c.activite===a.id),nb=L.filter(c=>!c.envoye).length;
     const juges={};L.forEach(c=>{if(c.coachUid&&c.jugeNote!=null){const j=juges[c.coachUid]=juges[c.coachUid]||{login:c.coachLogin,n:0,s:0,max:c.jugeMax,ec:0};j.n++;j.s+=c.jugeNote;j.ec+=c.ecarts||0}});
-    const rows=L.map(c=>`<tr><td>${who(c)}</td><td>${c.page?"P"+c.page:""}<div class="hint">${c.date?fmtDate(c.date):""}</div></td><td class="n">${c.nbModifs||0}</td>
-      <td>${c.coachUid?`<code>${esc(c.coachLogin||"")}</code><div class="hint">${c.ecarts||0} écart${(c.ecarts||0)>1?"s":""} · <b>${fmtN(c.jugeNote)} / ${fmtN(c.jugeMax)}</b></div>`:'<span class="hint">—</span>'}</td>
-      <td>${c.envoye?`<span class="chip ok-chip">📤 Envoyée</span>`:`<span class="chip">Brouillon</span>`}</td>
-      <td><label class="row" style="gap:6px;font-weight:600;flex-wrap:nowrap"><input type="checkbox" data-cxvis="${esc(c.id)}" ${c.partage!==false?"checked":""} style="width:20px;height:20px"> ${c.visible?"Visible":c.envoye?"Masquée":"À l'envoi"}</label></td>
-      <td><div class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn ghost small" data-act="cxOpen" data-id="${esc(c.id)}">Ouvrir</button>${c.envoye?"":`<button class="btn small primary" data-act="cxSend" data-id="${esc(c.id)}">Envoyer</button>`}</div></td></tr>`).join("");
+    const rows=L.map(c=>`<tr class="cx-row" data-act="cxOpen" data-id="${esc(c.id)}"><td>${who(c)}</td><td>${c.page?"P"+c.page:""}<div class="hint">${c.date?fmtDate(c.date):""}</div></td>
+      <td>${c.coachUid?`<b>${fmtN(c.jugeNote)} / ${fmtN(c.jugeMax)}</b><div class="hint">${c.ecarts||0} écart${(c.ecarts||0)>1?"s":""}</div>`:'<span class="hint">—</span>'}</td>
+      <td>${cxStatut(c)}</td>
+      <td class="cx-more"><button class="btn ghost small" data-act="cxMenu" data-id="${esc(c.id)}" aria-label="Plus d'actions">⋯</button></td></tr>`).join("");
     const jl=Object.values(juges);
-    return`<section class="card"><div class="sec-h"><h3>📒 ${esc(a.titre)}</h3><span class="spacer"></span><button class="btn small" data-act="cxSuivi" data-a="${esc(a.id)}">Corriger des carnets →</button></div>${vCxAcces(a.id)}
-      ${L.length?`<div class="scroll"><table class="suivi"><thead><tr><th>Élève</th><th>Page</th><th class="n">Modifs</th><th>Juge</th><th>Statut</th><th>Élève voit</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-      ${nb?`<div class="row" style="margin-top:10px"><button class="btn primary" data-act="cxSendAll" data-a="${esc(a.id)}">📤 Envoyer les ${nb} correction${nb>1?"s":""} en brouillon</button></div>`:""}
+    return`<section class="card"><div class="sec-h"><h3>📒 ${esc(a.titre)}</h3><span class="spacer"></span><button class="btn ghost small" data-act="cxSuivi" data-a="${esc(a.id)}">Tous les carnets →</button></div>
+      ${L.length?`<div class="scroll"><table class="suivi"><thead><tr><th>Élève</th><th>Page</th><th>Juge</th><th>Statut</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${nb?`<div class="row" style="margin-top:10px"><button class="btn primary big" data-act="cxSendAll" data-a="${esc(a.id)}" style="width:100%">📤 Envoyer les corrections (${nb})</button></div>`:""}
       ${jl.length?`<div class="sec-h" style="margin-top:14px"><h3 style="font-size:1rem">⚖️ Notes de juge</h3><span class="hint">Calculées automatiquement à partir des écarts avec vos corrections</span></div>
         <div class="row" style="gap:6px">${jl.map(j=>`<span class="chip"><code>${esc(j.login||"")}</code> <b>${fmtN(Math.round(j.s/j.n*10)/10)} / ${fmtN(j.max)}</b> <span class="hint">· ${j.n} page${j.n>1?"s":""}, ${j.ec} écart${j.ec>1?"s":""}</span></span>`).join("")}</div>`:""}`
-      :`<p class="hint" style="margin:0">Aucune correction. Ouvrez un carnet d'élève puis « Corriger » sur une page.</p>`}</section>`}).join("");
-  return`${vCxSegs()}${vCxLive()}${vCxFeuilles()}<p class="hint" style="margin:0">Vos corrections restent privées jusqu'à l'envoi. Une correction envoyée n'est visible par l'élève que si « Élève voit » est coché ; il voit alors ses choix et ceux de son juge face aux vôtres.</p>${cards||'<div class="card"><p style="margin:0">Aucun carnet dans cette classe.</p></div>'}`}
+      :`<p class="hint" style="margin:0">Aucune correction pour l'instant. Touchez « Tous les carnets » puis « Corriger » sur une page.</p>`}</section>`}).join("");
+  return`${vCxSegs()}<p class="hint" style="margin:0">Touchez un élève pour ouvrir sa correction · « ⋯ » pour l'envoyer seule ou la masquer. Rien n'est visible par l'élève avant l'envoi.</p>${cards||'<div class="card"><p style="margin:0">Aucun carnet dans cette classe.</p></div>'}${vCxFeuilles("fini")}`}
 /* 2026.11.28-8 : accès des élèves à un carnet (par classe) : classes.carnetsAcces[activite] =
    "libre" (toujours modifiable, par défaut) · "lecon" (seulement le jour où il est dans la leçon du jour) · "verrou" (lecture seule) */
 const CA_ACC=[["libre","🔓 Toujours accessible"],["lecon","📅 Pendant les leçons"],["verrou","🔒 Verrouillé"]];
 const carnetAcces=(cl,act)=>((cl&&cl.carnetsAcces)||{})[act]||"libre";
 function carnetOuvert(cl,act){const m=carnetAcces(cl,act);if(m==="verrou")return false;if(m==="libre")return true;
   const sj=cl&&cl.seanceJour;return!!(sj&&sj.date===today()&&(sj.carnets||[]).includes(act)&&(sj.fin||0)>Date.now())}
-function vCxAcces(act){const m=carnetAcces(classe,act);
+function vCxAcces(act,compact){const m=carnetAcces(classe,act);
+  if(compact)return`<div class="cx-acc cx-acc-c"><span class="hint">Les élèves peuvent le remplir :</span><div class="cx-accb" role="radiogroup" aria-label="Accès des élèves au carnet">${CA_ACC.map(([k,l])=>`<button role="radio" aria-checked="${m===k}" class="${m===k?"on "+k:""}" data-act="cxAcc" data-a="${esc(act)}" data-k="${k}">${l}</button>`).join("")}</div></div>`;
   return`<div class="cx-acc"><span class="hint">Accès des élèves :</span><div class="cx-accb" role="radiogroup" aria-label="Accès des élèves au carnet">${CA_ACC.map(([k,l])=>`<button role="radio" aria-checked="${m===k}" class="${m===k?"on "+k:""}" data-act="cxAcc" data-a="${esc(act)}" data-k="${k}">${l}</button>`).join("")}</div>
     <p class="hint" style="margin:4px 0 0">${m==="verrou"?"Les élèves voient leur carnet mais ne peuvent plus rien modifier (ni leur coach).":m==="lecon"?"Modifiable seulement le jour où ce carnet est dans la leçon du jour ; le reste du temps, lecture seule.":"Les élèves peuvent le remplir à tout moment, même hors des leçons."}</p></div>`}
 async function cxAcc(act,k){const acc={...(classe.carnetsAcces||{}),[act]:k};try{await fb.updateClasse(classe.id,{carnetsAcces:acc});classe.carnetsAcces=acc;const c=classes.find(x=>x.id===classe.id);if(c)c.carnetsAcces=acc;
@@ -2023,7 +2064,7 @@ async function cxOpen(id){const c=CX&&CX.list.find(x=>x.id===id);if(!c)return;aw
   const i=suivi.rows.findIndex(r=>r.c&&r.c.id===c.carnetId);if(i<0){toast("Carnet introuvable");return}openEleve(i);if(!data.seances.some(s=>s.id===c.sid)){toast("Page introuvable (supprimée ?)");return}cur=c.sid;corrStart("tab")}
 function corrClick(a,b){
   if(a==="cxLive"){cxLive(b.dataset.id);return true}
-  if(a==="cxLiveBack"){const cid=LIVEP_CID||(classe&&classe.id);LIVEP=null;if(cid)openClasse(cid,"correction");return true}
+  if(a==="cxLiveBack"){const cid=LIVEP_CID||(classe&&classe.id);LIVEP=null;if(cid)openClasse(cid,"seance");return true}
   if(a==="cxSeg"){cxSetSeg(b.dataset.k);return true}
   if(a==="cxqOk"){b.disabled=true;qaAutoriser(b.dataset.id).then(()=>cxqLoad());return true}
   if(a==="cxqZero"){confirmBox("Remettre à zéro ?","Tous les passages de cet élève (et son suivi d'examen) seront effacés : il pourra refaire le QCM s'il est ouvert.","Remettre à zéro",async()=>{try{await fb.deleteQcmRep(b.dataset.id).catch(x=>{if(x&&x.code!=="not-found")throw x});await fb.deleteQcmExam(b.dataset.id).catch(()=>{});closeModal();cxqLoad()}catch(x){closeModal();toast(authMsg(x))}},true);return true}
@@ -2033,6 +2074,7 @@ function corrClick(a,b){
   if(a==="corrSend"){corrEnvoyer();return true}
   if(a==="cView"){const s=curS();if(s){CVIEW=CVIEW===s.id?null:s.id;rerenderKeep()}return true}
   if(a==="cxOpen"){cxOpen(b.dataset.id);return true}
+  if(a==="cxMenu"){cxMenu(b.dataset.id);return true}
   if(a==="cxSuivi"){openSuivi(b.dataset.a);return true}
   if(a==="cxfReload"){cxfLoad().then(()=>rerenderKeep());return true}
   if(a==="cxAcc"){cxAcc(b.dataset.a,b.dataset.k);return true}
@@ -2250,13 +2292,13 @@ async function iaGenerer(){const fv=id=>{const x=$(id);return x&&x.files?x.files
   if(mode==="phrase"&&consignes.length<8){err.textContent="Décrivez votre carnet en une ou deux phrases.";return}
   if((f1&&f1.size>15e6)||(f2&&f2.size>15e6)){err.textContent="Fichier trop lourd (15 Mo maximum chacun).";return}
   iaBusy=true;render();
-  try{const ia=await import("./ia.js?v=2026.11.30-5");const fichiers=[];
+  try{const ia=await import("./ia.js?v=2026.11.30-6");const fichiers=[];
     if(f1)fichiers.push({role:"referentiel",mime:f1.type||"application/pdf",base64:await fileToB64(f1)});
     if(f2)fichiers.push({role:"fiche",mime:f2.type||"application/pdf",base64:await fileToB64(f2)});
     let m;if(mode==="fidele"){const r=await ia.genererFicheFidele({fichiers,consignes,cle:IAKEY});m=r&&r.modele?r.modele:r;if(!r||!r.gabarit||!r.gabarit.html)throw new Error("Réponse de l'IA illisible.");m.gabarit=r.gabarit;if(r.versions&&!m.versions)m.versions=r.versions;m.partage=m.partage==="groupe"?"groupe":"coach";
       try{const pr=/pdf/i.test(f2.type)||/\.pdf$/i.test(f2.name)?await pdfParts(f2,()=>{}):{type:"images",parts:await imageParts(f2)};m.gabarit.ficheId=await fb.addFiche({profId:me.uid,activite:dossier?dossier.id:"",titre:"Fiche d'origine · "+String(m.titre||f2.name).slice(0,60),type:pr.type,origine:true},pr.parts)}catch(x){console.warn("fiche d'origine",x)}}
     else m=await ia.genererModele({fichiers,texte:texte.slice(0,60000),consignes,cle:IAKEY,mode});iaBusy=false;dosGen=false;startEditor({modele:null,brouillon:iaGrilleAfl(m)});toast("Ébauche prête : modifiez-la en bac à sable, puis publiez")}
-  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.30-5");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
+  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.30-6");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
 /* Après l'IA : un tableau à double entrée que rien ne lit donne la note de l'AFL1 (jamais une autoévaluation) — 2026.11.21-16 */
 function iaInfo(t){openModal(`<h3>✨ Ce que l'IA a fait</h3><p>${esc(t)}</p><p class="hint">Vérifiez dans l'aperçu, puis publiez. « ↶ Annuler » revient à la version d'avant.</p><div class="row"><span class="spacer"></span><button class="btn primary" data-mact="close">OK</button></div>`)}
 function iaGrilleAfl(m){if(!m||!Array.isArray(m.sections)||!Array.isArray(m.criteres))return m;
@@ -2267,8 +2309,8 @@ async function iaModifier(){const ta=$("#ia-req");if(ta)iaDraft=ta.value;const r
   const fl=iaFile||($("#ia-file")&&$("#ia-file").files[0])||null;if(fl&&fl.size>15e6){err.textContent="Fichier trop lourd (15 Mo maximum).";return}
   let fichiers=[];try{if(fl)fichiers=[{mime:fl.type||"application/pdf",base64:await fileToB64(fl)}]}catch(x){}
   iaBusy=true;rerenderKeep();
-  try{const ia=await import("./ia.js?v=2026.11.30-5");const g0=modeleEdit.draft.gabarit;const m=await ia.modifierModele(normModele(modeleEdit.draft),req,IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
-  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.30-5");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
+  try{const ia=await import("./ia.js?v=2026.11.30-6");const g0=modeleEdit.draft.gabarit;const m=await ia.modifierModele(normModele(modeleEdit.draft),req,IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
+  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.30-6");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
 async function saveModele(quiet){const E=modeleEdit,M=normModele(E.draft);E.draft=M;
   try{if(E.id)await fb.updateModele(E.id,{titre:M.titre,ca:M.ca,brouillon:M,statut:E.statut});
     else if(E.fixedId){await fb.setModele(E.fixedId,{profId:me.uid,titre:M.titre,ca:M.ca,brouillon:M,modele:E.pub||null,statut:E.statut});E.id=E.fixedId}
@@ -2514,7 +2556,7 @@ function vDossierEleve(){const d=dossier,its=dossierItems.filter(x=>x.t==="fiche
   <div class="dos-h"><button class="dos-back" data-nav="acts" aria-label="Retour">${IC.chev}</button><div><h1>Carnet d'entraînement</h1><p>EPS${k?" · Bac":""}</p></div><span class="spacer"></span><button class="dos-st" data-act="dosTab" data-t="res" aria-label="Mes résultats">${IC.bars}</button></div>
   ${vVueBanner(true)}
   <div class="dos-seg" role="tablist"><button role="tab" data-act="dosTab" data-t="act" aria-selected="${dosTab==="act"}"><span>${IC.cal}</span>Mes activités</button><button role="tab" data-act="dosTab" data-t="res" aria-selected="${dosTab==="res"}"><span>${IC.trophy}</span>Mes résultats</button></div>
-  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.30-5" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
+  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.30-6" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
   ${dosTab==="res"?qResItems(its)+coResItems(its)+(carnets.length||its.some(x=>x.kind==="co")?carnets.map(x=>`<div class="dl-it carnet"><span class="dl-ic">${IC.trophy}</span><div class="dl-t"><b>${esc(x.titre)}</b><small>Bilan et note de ton carnet</small></div><button class="dl-go" data-act="openBilan" data-a="${x.id}">Voir ${IC.arrow}</button></div>`).join(""):`<section class="ec-empty">Pas encore de carnet dans cette activité.</section>`)
     :(its.length?its.map(item).join(""):`<section class="ec-empty">Ton enseignant n'a encore rien déposé dans cette activité.</section>`)}</div>`}
 /* --- Prof : dossiers --- */
@@ -3038,7 +3080,7 @@ function vEcDocs(){const ds=actsDossiers||[],groups={};ds.forEach(d=>{const k=CA
   const visible=x=>x.t==="fiche"||(x.t==="qcm"?(VUE&&qNorm(x.q).mode!=="examen")||(qNorm(x.q).mode!=="examen"&&qOuvertPour(eleveClasse,x.id))||qRepsDos[x.id]:x.pub);
   if(!ds.length)return`<section class="ec-empty">Ton enseignant n'a pas encore ouvert d'activité pour ta classe.</section>`;
   return Object.keys(CA_FR).concat([""]).filter(k=>groups[k]).map(k=>`<button class="ec-ca" data-act="ecFold" data-k="${k}" aria-expanded="${!ecFold[k]}" style="--c:${CA_COL[k]}"><span class="ec-cab">${k||"+"}</span><span class="ec-cat">${esc(CA_FR[k]||"Autres activités")}</span><span class="ec-cach">${IC.chev}</span></button>
-    ${ecFold[k]?"":groups[k].map(d=>{const its=EC.items[d.id];return`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.30-5" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Mes résultats ›</span></span></button>
+    ${ecFold[k]?"":groups[k].map(d=>{const its=EC.items[d.id];return`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.30-6" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Mes résultats ›</span></span></button>
       <div class="ec-dls">${its?(its.filter(visible).map(x=>ecDocRow(d.id,x)).join("")||`<p class="ec-none">Aucun document pour l'instant.</p>`):`<p class="ec-none">Chargement des documents…</p>`}</div>`}).join("")}`).join("")}
 function ecPassees(){const cl=eleveClasse||{},t=today(),L=(cl.seancesPassees||[]).filter(x=>x&&x.date&&x.date<t).slice();
   const sj=cl.seanceJour;if(sj&&sj.date&&sj.date<t&&!L.some(x=>x.date===sj.date))L.push(sj);return L.sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
@@ -3185,7 +3227,7 @@ const SHELL_R=["home","enclasse","profilEl","conseils","actus","dossier","progre
 function isShell(){return!!(me&&me.role==="eleve"&&SHELL_R.includes(route.name))}
 function vVueBanner(alt){if(!VUE)return"";
   if(!isShell())return`<div class="vue-banner" role="status"><span>👁 Vue élève · ${esc(VUE.nom)}</span><span class="hint" style="color:#cbd5e1">rien n'est enregistré</span><button data-act="vueQuit">Quitter</button></div>`;
-  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.30-5" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
+  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.30-6" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
 
 
 /* --- Accueil élève fidèle à la maquette : icônes SVG maison --- */
@@ -3218,14 +3260,14 @@ Object.assign(IC,{
   trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 01-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 007.5 11M17 6h3v1.5a3.5 3.5 0 01-3.5 3.5M12 14v3M8.5 20.5h7M9.5 17h5v3.5h-5z"/></svg>',
   dumbbellH:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="1.5" y="9" width="2.6" height="6" rx="1"/><rect x="4.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="7.6" y="11" width="8.8" height="2" rx=".6"/><rect x="16.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="19.9" y="9" width="2.6" height="6" rx="1"/></svg>',
   crown:'<svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 30L7 9l8 12 5-16 5 16 9-12-2 20"/><path d="M15 5l1-3M24 4l2-3M33 6l3-2"/></svg>'});
-function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.30-5" alt=""></div>`}
+function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.30-6" alt=""></div>`}
 function vHome(){const P=H.pc,a=H.ac,r=scoreAct(a,P),nv=r?niveauDe(r.score,P):null,col=(v,s)=>P.couleurs[lvl3(+v||0,s)];
   const ring=(v,max,id,c1,c2,R,W)=>{const C=2*Math.PI*R,p=Math.max(0,Math.min(1,v/max)),S=2*R+W+4;return`<svg viewBox="0 0 ${S} ${S}" class="ring-svg" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="#1c2433" stroke-width="${W}"/><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="url(#${id})" stroke-width="${W}" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 ${S/2} ${S/2})"/></svg>`};
   const cur=a&&a.semaine===semaineId(),jours=cur?+a.jours||0:0,DS=defisH();DI=DS.length?((DI%DS.length)+DS.length)%DS.length:0;const dfi=DS[DI],defiOk=dfi&&defiFait(a,dfi);
   const [a0,...aRest]=H.actus,nvC=nv?nv.c:"#22c55e";
   const stat=(ic,v,l,c)=>`<div class="hs"><span class="hs-ic">${IC[ic]}</span><div><b style="${c?`color:${c}`:""}">${v}</b><small>${l}</small></div></div>`;
   return`<div class="shell-home home2">
-  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.30-5" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
+  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.30-6" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
     <div class="h2-txt"><div class="h2-date"><span>${esc(new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}).toUpperCase())}</span><i></i></div>
       <h1>Salut <em>${esc(me.pseudo||"toi")}</em> ! <span class="wave" aria-hidden="true">👋</span></h1><p>Prêt à bouger aujourd'hui ?</p></div></section>
   ${vgHomeCard()}
@@ -3702,7 +3744,7 @@ async function ccImport(f){if(!f)return;CC.busy="Lecture du document…";CC.msg=
     CC.imp={nom:f.name,sheets,si:0,sens:"ligne",h:0,map:{},ia};ccDetect();CC.busy=""}
   catch(e){console.error(e);CC.busy="";CC.imp=null;CC.msg=e.message||String(e);CC.msgErr=true}
   if(route.name==="coCfg")rerenderKeep()}
-async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.30-5");
+async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.30-6");
   try{const mime=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":"image/jpeg"),r=await ia.lireTableau({fichiers:[{mime,base64:await fileToB64(f)}],cle:IAKEY});
     return((r&&r.tableaux)||[]).map((t,i)=>({nom:t.nom||`Tableau ${i+1}`,rows:(t.lignes||[]).map(l=>(Array.isArray(l)?l:[]).map(x=>String(x??"")))}))}
   catch(e){throw new Error(ia.iaMessage(e))}}
@@ -3938,13 +3980,13 @@ let VGP=null;
 async function vgLoadProf(){const cid=classe.id;VGP={cid,date:dloc(Date.now()),list:{},err:""};
   try{const L=await fb.listVigie(me.uid,cid);VGP.list=Object.fromEntries(L.map(v=>[v.id,v]))}catch(e){console.warn(e);VGP.err=authMsg(e)}
   await Promise.all(eleves.map(async e=>{if(pseudoCache[e.id])return;try{const l=await fb.getLogin(e.login);if(l&&l.pseudo)pseudoCache[e.id]=l.pseudo}catch(x){}}));
-  VGP.ok=true;if(route.name==="classe"&&classeTab==="vigie")rerenderKeep()}
-function vVgProf(){if(!VGP||VGP.cid!==classe.id){vgLoadProf();return`<div class="center-msg"><div class="spinner"></div></div>`}if(!VGP.ok)return`<div class="center-msg"><div class="spinner"></div></div>`;
+  VGP.ok=true;if(route.name==="classe"&&["vigie","seance","activites"].includes(classeTab))rerenderKeep()}
+function vVgProf(part){if(!VGP||VGP.cid!==classe.id){vgLoadProf();return`<div class="center-msg"><div class="spinner"></div></div>`}if(!VGP.ok)return`<div class="center-msg"><div class="spinner"></div></div>`;
   const c=classe,cr=Array.isArray(c.creneaux)?c.creneaux:[],cfg=vgCfgOf(c),D=VGP.date;
   const dates=[...new Set([dloc(Date.now()),D,...Object.values(VGP.list).flatMap(v=>Object.keys(v.j||{}))])].sort().reverse().slice(0,40);
   const rep=getReperes(c.id),rows=eleves.map(e=>{const v=VGP.list[e.id],j=(v&&v.j&&v.j[D])||null,av=v&&v.avert,nm=rep[e.id]||"",ps=pseudoCache[e.id]||"";
     return`<tr><td>${e.numero}</td><td><strong>${esc(nomUnique(nm||ps||e.login))}</strong>${nm&&ps&&ps.toLowerCase()!==nm.toLowerCase()?`<div class="hint">${esc(ps)}</div>`:""}<div class="hint"><code>${esc(e.login)}</code></div></td><td>${j&&j.n?`<b class="vg-hot">${j.n}</b>`:"0"}</td><td>${j&&j.nv?j.nv:"–"}</td><td>${j&&j.ms?fmtDur(j.ms):"–"}</td><td class="hint vg-h">${j&&j.ev?j.ev.slice(-8).map(x=>`${x.h}${x.v?"":"?"}${x.f?" (fermée)":""}`).join(", "):""}</td><td>${av?`<span class="hint" title="${esc(av.texte)}">${v.avertVu===av.id?"✓ lu":"envoyé"}</span>`:""}</td><td><button class="btn ghost small" data-act="vgAvert" data-id="${e.id}" data-l="${esc(e.login)}" data-n="${esc(nomUnique(nm||ps||e.login))}">✉️ Avertir</button></td></tr>`}).join("");
-  return`<section class="card stack" style="gap:10px"><div class="sec-h"><h3>📵 Créneaux d'EPS de la classe</h3></div>
+  const R1=`<section class="card stack" style="gap:10px"><div class="sec-h"><h3>📵 Créneaux d'EPS de la classe</h3></div>
    <p class="hint" style="margin:0">Pendant ces créneaux, l'appli compte chaque fois que l'élève la quitte (autre appli, fermeture). Le verrouillage de l'écran n'est pas compté. En dehors, rien n'est compté. Les élèves sont informés sur leur accueil.</p>
    <div class="vg-crs">${cr.map((x,i)=>`<div class="vg-cr"><select data-vg="cr.j" data-i="${i}" aria-label="Jour">${[1,2,3,4,5,6].map(j=>`<option value="${j}" ${+x.j===j?"selected":""}>${JOURS_L[j]}</option>`).join("")}</select><input type="time" data-vg="cr.d" data-i="${i}" value="${esc(x.d)}" aria-label="Début"><span>→</span><input type="time" data-vg="cr.f" data-i="${i}" value="${esc(x.f)}" aria-label="Fin"><button class="btn ghost small danger" data-act="vgCrDel" data-i="${i}" aria-label="Supprimer le créneau">✕</button></div>`).join("")||'<p class="hint" style="margin:0">Aucun créneau : le compteur est désactivé pour cette classe.</p>'}</div>
    <button class="btn small" data-act="vgCrAdd" style="justify-self:start">+ Ajouter un créneau</button></section>
@@ -3952,10 +3994,10 @@ function vVgProf(){if(!VGP||VGP.cid!==classe.id){vgLoadProf();return`<div class=
    <label class="row" style="gap:8px;font-weight:600"><input type="checkbox" data-vg="on" ${cfg.on?"checked":""} style="width:20px;height:20px"> Afficher ce message à l'élève quand il revient dans l'appli</label>
    <div class="grid2"><label class="f">À partir de combien de sorties (dans le même cours)<input data-vg="seuil" inputmode="numeric" value="${cfg.seuil}"></label><label class="row" style="gap:8px;align-self:end"><input type="checkbox" data-vg="nv" ${cfg.nv?"checked":""} style="width:20px;height:20px"><span>Compter aussi les sorties « à confirmer » (iPhone)</span></label></div>
    <label class="f">Message<textarea data-vg="texte" rows="3" maxlength="400">${esc(cfg.texte)}</textarea></label></section>
-  <section class="card stack" style="gap:10px"><div class="sec-h"><h3>Sorties de l'appli</h3><span class="spacer"></span><select data-vg="date" aria-label="Jour">${dates.map(x=>`<option value="${x}" ${x===D?"selected":""}>${fmtDate(x)}</option>`).join("")}</select><button class="btn ghost small" data-act="vgReload" aria-label="Actualiser">↻</button></div>
+`;const R2=`<section class="card stack" style="gap:10px"><div class="sec-h"><h3>📵 Sorties de l'appli</h3><span class="spacer"></span><select data-vg="date" aria-label="Jour">${dates.map(x=>`<option value="${x}" ${x===D?"selected":""}>${fmtDate(x)}</option>`).join("")}</select><button class="btn ghost small" data-act="vgReload" aria-label="Actualiser">↻</button></div>
    ${VGP.err?`<p class="err" style="margin:0">${esc(VGP.err)}</p>`:""}
    <div class="scroll"><table class="ids vg-tab"><thead><tr><th>N°</th><th>Élève</th><th>Sorties</th><th title="iPhone, ou détection refusée : verrouillage possible">À confirmer</th><th>Hors appli</th><th>Heures</th><th>Message</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-   <p class="hint" style="margin:0"><b>Sorties</b> : téléphones Android qui ont autorisé la détection ; le verrouillage de l'écran y est reconnu et n'est pas compté. <b>À confirmer</b> (« ? » après l'heure) : iPhone, ou détection refusée. Le téléphone ne permet pas à une appli web de distinguer une sortie d'un verrouillage de l'écran.</p></section>`}
+   <p class="hint" style="margin:0"><b>Sorties</b> : téléphones Android qui ont autorisé la détection ; le verrouillage de l'écran y est reconnu et n'est pas compté. <b>À confirmer</b> (« ? » après l'heure) : iPhone, ou détection refusée. Le téléphone ne permet pas à une appli web de distinguer une sortie d'un verrouillage de l'écran.</p></section>`;return part==="reglages"?R1:part==="suivi"?R2:R1+R2}
 async function vgSaveCls(patch){Object.assign(classe,patch);const c=classes.find(x=>x.id===classe.id);if(c)Object.assign(c,patch);try{await fb.updateClasse(classe.id,patch)}catch(e){toast(authMsg(e))}}
 function vgClick(a,b){
   if(a==="vgAsk"){vgAsk();return true}
@@ -4139,7 +4181,7 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";
     // Word + PDF en même temps : les pages partent comme simples documents (les schémas viennent du Word)
     if(docImgs.length&&pages.length){pages.splice(0).forEach(g=>fichiers.push({mime:"image/jpeg",base64:g.ia.split(",")[1]}))}
     prog("L'IA écrit les questions…");
-    const ia=await import("./ia.js?v=2026.11.30-5");
+    const ia=await import("./ia.js?v=2026.11.30-6");
     const r=await ia.genererQcm({fichiers,texte:txt,nb,consignes,cle:IAKEY,images:docImgs.slice(0,160).map(x=>({n:x.n,mime:"image/jpeg",base64:x.thumb.split(",")[1]})),pages:pages.map((g,k)=>({p:k+1,mime:"image/jpeg",base64:g.ia.split(",")[1]}))});
     prog("Préparation des schémas…");
     const idOf={},ref=async x=>{if(x==null||x===""||x===false)return"";
@@ -4163,7 +4205,7 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";
     const aRanger=QE.ia.garder!==false?files.filter(f=>!isDocx(f)):[];QE.ia={busy:false,err:"",nb,files:aRanger.length||files.every(isDocx)?[]:files,garder:QE.ia.garder};
     toast(auto?`${add.length} questions en ${nParts} parties : une banque de questions est prête (un QCM par partie). Vérifiez puis enregistrez`:`${add.length} question${add.length>1?"s":""} ajoutée${add.length>1?"s":""}${nImg?` (${nImg} schéma${nImg>1?"s":""})`:""} : vérifiez-les puis enregistrez`);if(route.name==="qcmEd")rerenderKeep();
     if(aRanger.length)qeRangerFiches(aRanger)}
-  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.30-5");m=ia.iaMessage(e)}catch(x){}err(m)}}
+  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.30-6");m=ia.iaMessage(e)}catch(x){}err(m)}}
 async function qeRangerFiches(files){const added=[];let ordre=dossierItems.filter(x=>x.t==="fiche").reduce((m,x)=>Math.max(m,(x.f&&x.f.ordre)||0),0);
   try{for(const f of files){const t=f.name.replace(/\.[a-z0-9]+$/i,"").slice(0,80)||"Document";
       const r=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)?await pdfParts(f,()=>{}):{type:"images",parts:await imageParts(f)};
