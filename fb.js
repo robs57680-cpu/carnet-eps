@@ -5,7 +5,7 @@ import {
   createUserWithEmailAndPassword, signOut as fbSignOut, sendPasswordResetEmail, updatePassword
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
 import {
-  initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc as _getDoc, getDocs as _getDocs, setDoc,
+  initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, terminate, clearIndexedDbPersistence, doc, getDoc as _getDoc, getDocs as _getDocs, setDoc,
   getDocFromCache, getDocsFromCache, disableNetwork, enableNetwork,
   updateDoc, deleteDoc, addDoc, collection, query, where, serverTimestamp, onSnapshot
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
@@ -22,8 +22,44 @@ if (RECAPTCHA_SITE_KEY && !RECAPTCHA_SITE_KEY.includes("A_REMPLACER") && !global
 }
 const auth = getAuth(app);
 let db;
-try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+/* 2026.11.30-2 : cache local abîmé (« FIRESTORE INTERNAL ASSERTION FAILED ») → réparation automatique.
+   1re fois : on vide le cache Firestore de l'appareil et on recharge (la connexion de l'élève est gardée).
+   Si ça recommence dans les 10 min : cache en mémoire seulement pendant 24 h (pas de hors-ligne, mais l'appli marche). */
+const REP_KEY = "carnet_fs_repare", MEM_KEY = "carnet_fs_memoire";
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const cacheMemoire = +(lsGet(MEM_KEY) || 0) > Date.now();
+try {
+  db = initializeFirestore(app, { localCache: cacheMemoire ? memoryLocalCache()
+    : persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+}
 catch (e) { db = getFirestore(app); }
+export function estPanneCache(e) {
+  const m = String((e && (e.message || e.stack)) || e || "");
+  return /INTERNAL ASSERTION FAILED|isCorePipeline|Unexpected state/i.test(m);
+}
+let reparation = null;
+export function reparerCache() {
+  if (reparation) return reparation;
+  reparation = (async () => {
+    const recidive = Date.now() - +(lsGet(REP_KEY) || 0) < 10 * 60e3;
+    lsSet(REP_KEY, String(Date.now()));
+    if (recidive) lsSet(MEM_KEY, String(Date.now() + 24 * 3600e3));
+    const stop = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]).catch(() => {});
+    await stop(terminate(db), 3000);
+    await stop(clearIndexedDbPersistence(db), 4000);
+    // Filet : suppression directe des bases Firestore (jamais celle de la connexion « firebaseLocalStorageDb »).
+    try {
+      if (indexedDB.databases) {
+        const l = await stop(indexedDB.databases(), 2000) || [];
+        l.filter(d => d && d.name && d.name.startsWith("firestore/")).forEach(d => { try { indexedDB.deleteDatabase(d.name); } catch (e) {} });
+      }
+    } catch (e) {}
+    setTimeout(() => location.reload(), 300);
+    return new Promise(() => {});
+  })();
+  return reparation;
+}
 
 /* ---------- Lectures limitées dans le temps (2026.11.20-10) ----------
    Sur téléphone, après un passage en arrière-plan ou un changement de réseau, la connexion Firestore

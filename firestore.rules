@@ -69,7 +69,7 @@ service cloud.firestore {
 
     // ---------- Carnets d'entraînement ----------
     match /carnets/{carnetId} {
-      allow read: if signedIn() && (resource.data.eleveUid == request.auth.uid
+      allow read: if signedIn() && (resource == null || resource.data.eleveUid == request.auth.uid
         || request.auth.uid in resource.data.get('membres', [])
         || resource.data.profId == request.auth.uid || isDev());
       allow create: if isEleve()
