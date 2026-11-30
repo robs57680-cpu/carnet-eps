@@ -529,7 +529,7 @@ async function flush(){if(CORR)return corrFlush();clearTimeout(saveTimer);saveTi
     jobs.push(fb.saveSeance(carnetId,id,docData,merge).then(()=>{if(v)savedValide.add(id);if(isGroupe())markSynced(s)}))}
   if(!jobs.length){setSync("ok");return}
   setSync(navigator.onLine===false?"offline":"saving");
-  try{await Promise.all(jobs);setSync("ok")}catch(e){console.error(e);setSync("error");toast(authMsg(e))}}
+  try{await Promise.all(jobs);setSync("ok")}catch(e){console.error(e);setSync("error");toast(e&&e.code==="permission-denied"?"Enregistrement refusé : ton prof a fermé ce carnet pour l'instant, ou la page est déjà validée.":authMsg(e))}}
 function setSync(st){syncState=st;const el=$("#sync");if(el){el.textContent={ok:"✓ Enregistré",pending:"…",saving:"Enregistrement…",offline:"Hors ligne · gardé sur l'appareil",error:"⚠ Non enregistré"}[st]||"";el.className="sync "+st}}
 window.addEventListener("online",()=>{if(syncState==="offline")setSync("saving")});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush()});
@@ -657,6 +657,8 @@ async function openCoach(id){RETRY=()=>openCoach(id);const c=coachings.find(x=>x
     COACH=true;RO=false;coachCtx=c;carnetId=c.carnetId;data={profil:blankProfil(),seances:[sd]};cur=sd.id;syncState="ok";chrono.key=null;go("coach")}
   catch(e){console.error(e);toast(e&&e.code==="permission-denied"||e.code==="not-found"?"Cette séance n'est plus disponible : l'élève t'a retiré ou l'a supprimée.":authMsg(e));
     openActs()}}
+/* 2026.11.30-2 : un carnet tout juste créé peut ne pas être encore connu du serveur → refus passager : on réessaie. */
+async function seancesSur(cid){for(let i=0;;i++){try{return await fb.listSeances(cid)}catch(e){if(!(e&&e.code==="permission-denied")||i>=2)throw e;await new Promise(r=>setTimeout(r,1200*(i+1)))}}}
 async function openCarnetEleve(act){RETRY=()=>openCarnetEleve(act);return openCarnetModele(act);go("loading",{msg:"Ouverture du carnet…"});
   try{MOD=null;PREVIEW=false;activite=act;RO=false;carnetId=`${me.uid}_${act}`;
     let c=await fb.getCarnet(carnetId);
@@ -1719,7 +1721,7 @@ async function openCarnetModele(act){RETRY=()=>openCarnetModele(act);go("loading
     if(MOD.partage==="groupe"){c=await fb.findGroupeCarnet(me.uid,act);if(!c){carnetId=null;carnetDoc={sansGroupe:true};data={profil:blankProfil(),seances:[]};view="seances";cur=null;go("carnet");return}MOD=modFor(MODBASE,me.uid);carnetId=c.id}
     else{carnetId=`${me.uid}_${act}`;c=await fb.getCarnet(carnetId).catch(e=>{if(e&&e.code==="permission-denied")return null;throw e});
       if(!c){const b={eleveUid:me.uid,profId:me.profId,classeId:me.classeId,activite:act,profil:blankProfil()};await fb.createCarnet(carnetId,b);c={id:carnetId,...b}}}
-    const[cl,ss,crs]=await Promise.all([pCl,fb.listSeances(carnetId),fb.listCorrectionsEleve(me.uid,carnetId).catch(e=>{console.warn(e);return[]})]);
+    const[cl,ss,crs]=await Promise.all([pCl,seancesSur(carnetId),fb.listCorrectionsEleve(me.uid,carnetId).catch(e=>{console.warn(e);return[]})]);
     if(me.role==="eleve"){if(cl)eleveClasse=cl;
       // 2026.11.28-8 : carnet verrouillé par le prof (ou hors leçon) : lecture seule
       if(eleveClasse&&!carnetOuvert(eleveClasse,act)){LOCK=carnetAcces(eleveClasse,act);RO=true}}
