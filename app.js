@@ -2,7 +2,7 @@
 import * as fb from "./fb.js?v=2026.11.30-12";
 import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.30-12";
 import { qrSvg } from "./qr.js?v=2026.11.30-12";
-const APP_VERSION="2026.11.30-14";
+const APP_VERSION="2026.11.30-15";
 
 /* ---------- Référentiel (paramètres par défaut, modifiables dans l'onglet Prof) ---------- */
 const DEF_SETTINGS={tol:5,themes:{
@@ -3161,7 +3161,7 @@ let ecFold={};
    QCM d'entraînement publiés → Documents du cycle. QCM d'examen ouvert par le prof → message plein écran pour le démarrer (en direct). */
 let ecTab="jour",EC={items:{},load:false,qcm:{},rep:{},hide:{},W:null,WK:""};
 const EC_IC=t=>t==="carnet"?IC.kettle:t==="outil"?IC.tool:t==="qcm"?"📝":IC.certif;
-function ecReset(){EC.items={};EC.load=false;EC.qcm={};EC.rep={}}
+function ecReset(){EC.items={};EC.load=false;EC.qcm={};EC.rep={};EV.ae={}}
 // QCM d'examen ouverts aujourd'hui (mode lu dans qcms/{id}) et pas encore faits par l'élève
 async function ecExamLoad(cl){const sj=cl&&cl.seanceJour;if(!sj||sj.date!==today())return;const ids=(sj.qcms||[]).filter(id=>!(id in EC.qcm));
   await Promise.all(ids.map(async id=>{try{const q=await fb.getQcm(id);EC.qcm[id]=q?qNorm(q):null;if(q&&EC.qcm[id].mode==="examen"&&!VUE)EC.rep[id]=await fb.getQcmRep(id+"__"+me.uid).catch(()=>null)}catch(e){console.warn(e);EC.qcm[id]=null}}))}
@@ -3211,11 +3211,45 @@ function vEcExamPlein(){if(route.name!=="enclasse")return"";const x=ecExams().fi
     <p>Ton enseignant vient d'ouvrir ce QCM. Tu ne peux le faire <b>qu'une seule fois</b>.</p>
     <p class="ec-exr">Une fois commencé, <b>reste sur la page</b> jusqu'à « Valider » : pas d'autre application, pas de retour en arrière, ne verrouille pas l'écran. Sinon ton enseignant reçoit une alerte et ton QCM est bloqué.</p>
     <button class="ec-exgo" data-act="ecExamGo" data-id="${x.id}">Commencer l'examen</button><button class="ec-exlater" data-act="ecExamLater" data-id="${x.id}">Plus tard</button></div></div>`}
-function vEnClasse(){sessWatchEleve();ecWatch();const t=["jour","docs","passees"].includes(ecTab)?ecTab:"jour";
+function vEnClasse(){sessWatchEleve();ecWatch();const t=["jour","docs","passees","eval"].includes(ecTab)?ecTab:"jour";
   return`<div class="shell-home ec">${vVueBanner()}
   <div class="ec-h"><span class="ec-hic">${IC.people}</span><div><h1>En classe</h1><p>Ta classe, tes défis, vos activités !</p></div><span class="ec-crown" aria-hidden="true">${IC.crown}</span><i class="ec-sw" aria-hidden="true"></i></div>
-  <div class="dos-seg ec-seg" role="tablist">${[["jour",IC.cal,"Leçon du jour"],["docs",IC.folder,"Documents du cycle"],["passees",IC.bars,"Leçons passées"]].map(([k,ic,l])=>`<button role="tab" data-act="ecTab" data-t="${k}" aria-selected="${t===k}"><span>${ic}</span>${l}</button>`).join("")}</div>
-  ${t==="docs"?vEcDocs():t==="passees"?vEcPassees():vEcJour()}${vEcExamPlein()}</div>`}
+  <div class="dos-seg ec-seg" role="tablist">${[["jour",IC.cal,"Leçon du jour"],["docs",IC.folder,"Documents du cycle"],["passees",IC.bars,"Leçons passées"],["eval",IC.target,"Mon évaluation"]].map(([k,ic,l])=>`<button role="tab" data-act="ecTab" data-t="${k}" aria-selected="${t===k}"><span>${ic}</span>${l}</button>`).join("")}</div>
+  ${t==="docs"?vEcDocs():t==="passees"?vEcPassees():t==="eval"?vEcEval():vEcJour()}${vEcExamPlein()}</div>`}
+/* 2026.11.30-15 : 4e onglet « Mon évaluation » : par activité, le référentiel (fiches dont le titre contient « référentiel »)
+   et l'autoévaluation sur le cycle (degrés AFL1/AFL2/AFL3 des feuilles de match notées /20). Modifiable à tout moment ;
+   stockée dans autoevals/{outilId__uid}, relue par chaque feuille quand l'élève touche « Voir ma note ».
+   Les autoévaluations de séance des carnets restent dans les carnets. */
+let EV={ae:{},busy:false,focus:""};
+const evOutils=its=>(its||[]).filter(x=>x.t==="outil"&&x.kind==="feuille"&&x.note&&x.note.on!==false);
+const evRefs=its=>(its||[]).filter(x=>x.t==="fiche"&&/r[ée]f[ée]rentiel/i.test(x.titre||""));
+async function evLoad(){if(EV.busy)return;EV.busy=true;
+  try{if(!EC.load)await ecDocsLoad();const ids=Object.values(EC.items).flatMap(evOutils).map(x=>x.id).filter(id=>!(id in EV.ae));
+    await Promise.all(ids.map(async id=>{EV.ae[id]=VUE?{}:(await fb.getAutoeval(id+"__"+me.uid).catch(e=>{console.warn(e);return null}))||{}}))}
+  finally{EV.busy=false}if(route.name==="enclasse"&&ecTab==="eval")rerenderKeep()}
+function evBloc(N,ae,k,oid,did){const sur=k==="afl1"?fnMax1(N):N[k].sur,mien=+ae[k]||0,pr=ae.prof&&+ae.prof[k];
+  return`<div class="fn-afl"><div class="sec-h"><h3 style="flex:1">${FN_AFL[k]}${k==="afl1"?" · degré de maîtrise":""}</h3><span class="chip">sur ${fmtN(sur)}</span></div>
+    ${k==="afl1"?`<p class="hint" style="margin:0">Ta note d'AFL1 croise tes points sur la feuille de match (points marqués + bonus) et ton degré de maîtrise.</p>`:""}
+    <div class="fn-degs">${N[k].degres.map((t,i)=>`<button class="fn-deg${mien===i+1?" on":""}" data-fn="evdeg" data-o="${oid}" data-dos="${did}" data-k="${k}" data-d="${i+1}" aria-pressed="${mien===i+1}"><b>Degré ${i+1}${pr===i+1?" · 👩‍🏫 ton prof":""}</b><span>${esc(t)}</span></button>`).join("")}</div></div>`}
+function evOutilHTML(d,x,plusieurs){const N=fnNorm(x.note),ae=EV.ae[x.id];if(!ae)return`<p class="hint" style="margin:0">Chargement de ton autoévaluation…</p>`;
+  return`<div class="stack" style="gap:12px">${plusieurs?`<h3 style="margin:0">🏆 ${esc(x.titre||"Feuille de match")}</h3>`:""}
+    <details class="ev-bar"><summary><b>📊 Barème AFL1</b> <span class="hint">· points × degré de maîtrise</span></summary>${fnGrilleHTML(N,{r:-1,d1:{d:+ae.afl1||0}})}</details>
+    ${["afl1","afl2","afl3"].map(k=>evBloc(N,ae,k,x.id,d.id)).join("")}
+    <p class="hint" style="margin:0">Tu peux changer tes degrés à tout moment. Ta note se calcule sur chaque feuille de match : ouvre la feuille et touche « 👁️ Voir ma note ». Si ton prof choisit un degré, c'est le sien qui compte.</p></div>`}
+function vEcEval(){const ds=actsDossiers||[];if(!EC.load)setTimeout(()=>ecDocsLoad(),0);
+  if(!EV.busy&&ds.some(d=>evOutils(EC.items[d.id]).some(x=>!(x.id in EV.ae))))setTimeout(evLoad,0);
+  if(EV.focus)setTimeout(()=>{const el=document.getElementById("ev-"+EV.focus);if(el){el.scrollIntoView({block:"start",behavior:"smooth"});EV.focus=""}},80);
+  if(!ds.length)return`<section class="ec-empty">Ton enseignant n'a pas encore ouvert d'activité pour ta classe.</section>`;
+  const blocs=ds.map(d=>{const its=EC.items[d.id];if(!its)return`<section class="card"><b>${esc(d.titre)}</b><p class="hint" style="margin:6px 0 0">Chargement…</p></section>`;
+    const os=evOutils(its),rf=evRefs(its);if(!os.length&&!rf.length)return"";
+    return`<section class="card stack" id="ev-${d.id}" style="gap:14px;scroll-margin-top:12px"><h2 style="margin:0">${esc(d.titre)}</h2>
+      ${rf.length?`<div class="stack" style="gap:6px"><h3 style="margin:0">📘 Référentiel</h3>${rf.map(x=>`<button class="btn" style="justify-content:space-between" data-act="sjOpen" data-d="${d.id}" data-id="${x.id}" data-t="fiche"><span>${esc(x.titre)}</span><span>Ouvrir ›</span></button>`).join("")}</div>`:""}
+      ${os.length?`<h3 style="margin:0">✍️ Mon autoévaluation sur le cycle</h3>${os.map(x=>evOutilHTML(d,x,os.length>1)).join("")}`:""}</section>`}).join("");
+  return blocs||`<section class="ec-empty">Rien à évaluer pour l'instant : ton enseignant ajoutera ici le référentiel et ton autoévaluation sur le cycle.</section>`}
+async function evSetDeg(oid,did,k,d){const ae=EV.ae[oid]=EV.ae[oid]||{},avant=ae[k];ae[k]=d;if(FE&&FE.S&&FE.S.outilId===oid)FE.ae=ae;rerenderKeep();
+  if(VUE){if(!EV.vueToast){EV.vueToast=1;toast("Vue élève : tes choix s'affichent mais ne sont pas enregistrés")}return}
+  try{await fb.setAutoeval(oid+"__"+me.uid,{eleveUid:me.uid,profId:me.profId,classeId:me.classeId,outilId:oid,dossierId:did,[k]:d})}
+  catch(e){console.warn("autoeval",e);if(avant==null)delete ae[k];else ae[k]=avant;rerenderKeep();toast("Ton choix n'a pas pu être enregistré : "+authMsg(e))}}
 async function ecExamStart(id){const x=ecExams().find(z=>z.id===id);if(!x)return;await openDossier(x.d);if(route.name!=="dossier")return;openQcmEleve(id,"enclasse",{start:true})}
 /* 2026.11.28-4 : historique des leçons (onglet « Leçons passées » des élèves) : 40 dernières, une par jour, sans les QCM */
 function sjHist(cl,sj){let L=(cl.seancesPassees||[]).filter(x=>x&&x.date!==sj.date);const old=cl.seanceJour;
@@ -5396,7 +5430,7 @@ function fnCalc(N,st,ae){const G=N.grille,mx=fnMax1(N),x=st.j?(N.mode==="moyenne
 async function fnLoad(){const F=FE;if(!F||!F.S||!F.S.dossierId||!F.S.outilId||F.S.id==="local")return;
   try{const d=await fb.getDossier(F.S.dossierId),it=d&&(d.items||[]).find(x=>x.id===F.S.outilId);if(FE!==F)return;
     F.note=it&&it.note&&it.note.on!==false?fnNorm(it.note):null;if(!F.note){F.noNote=true;if(["feuille","outilProf"].includes(route.name))rerenderKeep();return}
-    if(me.role==="eleve"){F.ae=VUE?{}:(await fb.getAutoeval(F.S.outilId+"__"+me.uid).catch(()=>null))||{}}
+    if(me.role==="eleve"){F.ae=EV.ae[F.S.outilId]=VUE?(EV.ae[F.S.outilId]||{}):(await fb.getAutoeval(F.S.outilId+"__"+me.uid).catch(()=>null))||{}}
     else{const L=await fb.listAutoevals(me.uid,F.S.outilId).catch(e=>{console.warn(e);return[]});F.aes=Object.fromEntries(L.map(x=>[x.eleveUid,x]))}
     if(FE===F&&["feuille","outilProf"].includes(route.name))rerenderKeep()}catch(e){console.warn("note feuille",e)}}
 const fnN=v=>v==null||!Number.isFinite(v)?"–":fmtN(Math.round(v*100)/100);
@@ -5409,20 +5443,18 @@ function vFnEleve(){const N=FE.note,S=FE.S,ae=FE.ae||{},J=(S.poules||[]).flatMap
   /* Vue élève (aperçu prof) : le faux élève n'est pas dans la feuille, on prend les points du 1er joueur pour montrer le calcul */
   /* 2026.11.30-14 : tout élève de la classe qui ouvre la feuille (joueur, arbitre…) peut s'autoévaluer ; ses points viennent des matchs qu'il a joués sur cette feuille */
   const U=VUE&&!J.includes(me.uid)?J[0]:me.uid;if(!U)return"";
-  const bloc=k=>{const sur=k==="afl1"?fnMax1(N):N[k].sur,mien=+ae[k]||0,pr=ae.prof&&+ae.prof[k];
-    return`<div class="fn-afl"><div class="sec-h"><h3 style="flex:1">${FN_AFL[k]}${k==="afl1"?" · degré de maîtrise":""}</h3><span class="chip">sur ${fmtN(sur)}</span></div>
-    ${k==="afl1"?`<p class="hint" style="margin:0">Ta note d'AFL1 croise tes points sur cette feuille (points marqués + bonus) et ton degré de maîtrise.</p>`:""}
-    <div class="fn-degs">${N[k].degres.map((t,i)=>`<button class="fn-deg${mien===i+1?" on":""}" data-fn="deg" data-k="${k}" data-d="${i+1}" aria-pressed="${mien===i+1}"><b>Degré ${i+1}${pr===i+1?" · 👩‍🏫 ton prof":""}</b><span>${esc(t)}</span></button>`).join("")}</div></div>`};
   let note="";if(FE.voir){const c=fnCalc(N,fnStats(S,FE.M,U),ae),st=fnStats(S,FE.M,U);
-    const lig=(k,v,sur,deg)=>`<div class="fn-l"><span>${FN_AFL[k]}${deg.d?` <small>degré ${deg.d}${deg.par==="prof"?" (retenu par ton prof)":" (ton choix)"}</small>`:` <small>choisis ton degré</small>`}</span><b>${fnN(v)} / ${fmtN(sur)}</b></div>`;
+    const lig=(k,v,sur,deg)=>`<div class="fn-l"><span>${FN_AFL[k]}${deg.d?` <small>degré ${deg.d}${deg.par==="prof"?" (retenu par ton prof)":" (ton choix)"}</small>`:` <small>à compléter</small>`}</span><b>${fnN(v)} / ${fmtN(sur)}</b></div>`;
     note=`<div class="fn-note" role="region" aria-label="Ma note"><p class="hint" style="margin:0">${st.j} match${st.j>1?"s":""} joué${st.j>1?"s":""} · ${fmtN(st.pts)} point${st.pts>1?"s":""} marqué${st.pts>1?"s":""} + ${fmtN(st.bon)} bonus = <b>${fnN(c.x)}</b>${N.mode==="moyenne"?" par match":""}</p>
       ${fnGrilleHTML(N,c)}${lig("afl1",c.a1,c.mx,c.d1)}${lig("afl2",c.a2,N.afl2.sur,c.d2)}${lig("afl3",c.a3,N.afl3.sur,c.d3)}
       <div class="fn-tot"><span>Ma note</span><b>${c.tot==null?"–":fnN(c.tot)} / ${fmtN(c.sur)}</b>${c.sur!==20&&c.tot!=null?`<small>soit ${fnN(c.sur20)} / 20</small>`:""}</div>
-      ${c.tot==null?`<p class="hint" style="margin:0">${st.j?"Choisis ton degré dans les trois AFL pour voir ta note complète.":"Ta note s'affichera dès que tu auras joué un match."}</p>`:""}
-      <p class="hint" style="margin:0">Note calculée sur cette feuille de match. Elle n'est visible que sur ton compte.</p>
-      <button class="btn ghost small" data-fn="cacher">Cacher ma note</button></div>`}
-  return`<section class="card stack fn-box" style="gap:12px"><h2 style="margin:0">Mon évaluation</h2>${U!==me.uid?`<p class="hint" style="margin:0">👁️ Aperçu : calcul fait avec les points de ${esc(fmNom(U))}. Rien n'est enregistré.</p>`:""}<p class="hint" style="margin:0">Choisis le degré qui correspond à ce que tu fais vraiment. Ton prof t'évalue aussi : s'il choisit un degré, c'est le sien qui compte.</p>
-    ${bloc("afl1")}${bloc("afl2")}${bloc("afl3")}${FE.voir?note:`<button class="btn primary big" data-fn="voir">👁️ Voir ma note</button>`}</section>`}
+      ${c.tot==null?`<p class="hint" style="margin:0">${st.j?"Complète ton autoévaluation dans les trois AFL (bouton ✍️) pour voir ta note complète.":"Ta note s'affichera dès que tu auras joué un match."}</p>`:""}
+      <p class="hint" style="margin:0">Note calculée sur cette feuille de match. Elle n'est visible que sur ton compte.</p></div>`}
+  const deg=k=>{const x=fnDegOf(ae,k);return x.d?`${FN_AFL[k]} D${x.d}${x.par==="prof"?" 👩‍🏫":""}`:`${FN_AFL[k]} –`},complet=["afl1","afl2","afl3"].every(k=>fnDegOf(ae,k).d);
+  return`<section class="card stack fn-box" style="gap:10px"><h2 style="margin:0">Mon évaluation</h2>${U!==me.uid?`<p class="hint" style="margin:0">👁️ Aperçu : calcul fait avec les points de ${esc(fmNom(U))}. Rien n'est enregistré.</p>`:""}
+    <p class="hint" style="margin:0">${complet?"Ton autoévaluation : ":"Autoévaluation à compléter : "}${["afl1","afl2","afl3"].map(deg).join(" · ")}</p>
+    <div class="grid2"><button class="btn" data-fn="goEval">✍️ ${complet?"Modifier mon autoévaluation":"Complète ton autoévaluation"}</button><button class="btn primary" data-fn="${FE.voir?"cacher":"voir"}">👁️ ${FE.voir?"Cacher ma note":"Voir ma note"}</button></div>
+    ${FE.voir?note:""}</section>`}
 function vFnProf(){const N=FE.note,S=FE.S,aes=FE.aes||{},J=(S.poules||[]).flatMap(p=>p.joueurs);if(!J.length)return"";
   const sel=(u,k,ae)=>{const p=ae&&ae.prof&&+ae.prof[k]||0,e=ae&&+ae[k]||0;return`<select data-fnp="${u}|${k}" aria-label="${FN_AFL[k]} : degré du prof pour ${esc(fmNom(u))}" ${VUE?"disabled":""}><option value="0">${e?`élève D${e}`:"–"}</option>${[1,2,3,4].map(d=>`<option value="${d}" ${p===d?"selected":""}>D${d}${e===d?" ✓":""}</option>`).join("")}</select>`};
   return`<details class="card fn-prof" ${FE.profOpen?"open":""} data-fn-det="1"><summary><b>🎯 Notes /20 de cette feuille</b> <span class="hint">· AFL1 points × degré, AFL2 et AFL3</span></summary>
@@ -5431,6 +5463,10 @@ function vFnProf(){const N=FE.note,S=FE.S,aes=FE.aes||{},J=(S.poules||[]).flatMa
     ${J.map(u=>{const ae=aes[u],st=fnStats(S,FE.M,u),c=fnCalc(N,st,ae);return`<tr><th>${esc(fmNom(u))}</th><td>${st.j?`${fnN(c.x)}<small> (${fmtN(st.pts)}+${fmtN(st.bon)})</small>`:"–"}</td><td>${sel(u,"afl1",ae)}</td><td>${fnN(c.a1)}</td><td>${sel(u,"afl2",ae)} ${fnN(c.a2)}</td><td>${sel(u,"afl3",ae)} ${fnN(c.a3)}</td><td><b>${fnN(c.tot)}</b></td></tr>`}).join("")}</tbody></table></div>
     <button class="btn ghost small" data-fn="recharger">↻ Actualiser les autoévaluations</button></details>`}
 /* 2026.11.30-13 : en vue élève (aperçu prof), le choix s'affiche et compte dans « Voir ma note » mais n'est pas enregistré ; en cas d'échec d'enregistrement, on revient au choix précédent */
+/* « Voir ma note » relit l'autoévaluation (onglet Mon évaluation) puis recalcule sur cette feuille */
+async function fnRelireAe(){const F=FE;if(!F||!F.S||!F.S.outilId||me.role!=="eleve")return;const oid=F.S.outilId;
+  if(VUE){F.ae=EV.ae[oid]||F.ae||{};rerenderKeep();return}
+  try{const ae=(await fb.getAutoeval(oid+"__"+me.uid))||{};if(FE!==F)return;F.ae=EV.ae[oid]=ae;rerenderKeep()}catch(e){console.warn(e)}}
 async function fnSetDeg(k,d){const F=FE;if(!F||!F.note)return;const ae=F.ae=F.ae||{},avant=ae[k];ae[k]=d;rerenderKeep();
   if(VUE){if(!F.vueToast){F.vueToast=1;toast("Vue élève : tes choix s'affichent mais ne sont pas enregistrés")}return}
   try{await fb.setAutoeval(F.S.outilId+"__"+me.uid,{eleveUid:me.uid,profId:me.profId,classeId:me.classeId||F.S.classeId,outilId:F.S.outilId,dossierId:F.S.dossierId,[k]:d})}
@@ -5480,7 +5516,9 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
   if(a==="annuler"){FN=null;closeModal();return}
   if(a==="enreg"){fnSave();return}
   if(a==="deg"){fnSetDeg(b.dataset.k,+b.dataset.d);return}
-  if(a==="voir"){if(FE){FE.voir=true;rerenderKeep()}return}
+  if(a==="evdeg"){evSetDeg(b.dataset.o,b.dataset.dos,b.dataset.k,+b.dataset.d);return}
+  if(a==="goEval"){ecTab="eval";EV.focus=FE&&FE.S?FE.S.dossierId:"";openActs();return}
+  if(a==="voir"){if(FE){FE.voir=true;rerenderKeep();fnRelireAe()}return}
   if(a==="cacher"){if(FE){FE.voir=false;rerenderKeep()}return}
   if(a==="recharger"){if(FE){FE.profOpen=true;fnLoad()}return}});
 document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset)return;
