@@ -359,7 +359,12 @@ export const listQcmExams = async (qcmId, profId, classeId) => list(await getDoc
 export const watchQcmExam = (id, cb) => onSnapshot(doc(db, "qcmexam", id), d => cb(snap(d)), e => console.warn(e));
 export const watchQcmExamsBloques = (profId, cb) => onSnapshot(query(collection(db, "qcmexam"), where("profId", "==", profId), where("etat", "==", "bloque")), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => console.warn(e));
 export const getAflNotes = async id => snap(await getDoc(doc(db, "aflnotes", id)));
-export const setAflNotes = (id, data) => setDoc(doc(db, "aflnotes", id), { ...clean(data), maj: serverTimestamp() });
+// 2026.11.30-2 : mergeFields → les notes retenues (QCM) et les degrés AFL2/AFL3 du prof (évaluation en direct) ne s'écrasent pas.
+export const setAflNotes = (id, data) => setDoc(doc(db, "aflnotes", id), { ...clean(data), maj: serverTimestamp() }, { mergeFields: ["profId", "classeId", "activite", "notes", "maj"] });
+export const setAflDegres = (id, data) => setDoc(doc(db, "aflnotes", id), { ...clean(data), maj: serverTimestamp() }, { mergeFields: ["profId", "classeId", "activite", "degres", "maj"] });
+// Évaluation en direct : carnets de la classe et pages de chaque carnet suivis en temps réel
+export const watchCarnets = (profId, classeId, activite, cb) => onSnapshot(query(collection(db, "carnets"), where("profId", "==", profId), where("classeId", "==", classeId), where("activite", "==", activite)), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => console.warn("watchCarnets", e));
+export const watchSeances = (cid, cb) => onSnapshot(collection(db, "carnets", cid, "seances"), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => console.warn("watchSeances", e));
 
 /* ---------- Établissements (2026.11.21-2) ---------- */
 // etablissements/{id} : nom, nomNorm, commune, communeNorm, createur, admins[], profs[], emails{uid:email}, sel, verif

@@ -165,6 +165,15 @@ fieldset.lock:disabled .cnt button,.tours.ro .cnt button{opacity:.25}
 .chrono .stop{background:var(--d1);color:#fff;min-width:84px;padding:10px}
 .chrono .rz{padding:10px 8px;background:transparent;color:var(--paper);border:1px solid rgba(255,255,255,.3)}
 .chrono .rz:disabled{opacity:.35}
+/* 2026.11.30-2 : évaluation en direct (prof) */
+.ev-list{display:grid;gap:8px}
+.ev-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--panel)}
+.ev-row small{display:block;font-size:.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.ev-who b{display:block}.ev-who small{text-transform:none;font-weight:400}
+.ev-a1{text-align:right}.ev-a1 b{font:800 1.4rem var(--font-display)}
+.ev-afl{grid-column:1/-1}.ev-afl .lvls{margin-top:4px}.ev-afl .lvl{padding:9px 4px}
+.ev-tot{grid-column:1/-1;display:flex;justify-content:flex-end;align-items:baseline;gap:8px}.ev-tot b{font:800 1.2rem var(--font-display)}
+@media(min-width:900px){.ev-row{grid-template-columns:minmax(140px,1fr) 120px minmax(200px,1.3fr) minmax(200px,1.3fr) 70px}.ev-afl,.ev-tot{grid-column:auto}.ev-tot{display:block;text-align:right}}
 /* 2026.11.29-2 : chrono en direct (prof) */
 .live-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 0 rgba(229,72,77,.6);animation:livep 1.6s infinite;vertical-align:middle}
 @keyframes livep{0%{box-shadow:0 0 0 0 rgba(229,72,77,.55)}70%{box-shadow:0 0 0 8px rgba(229,72,77,0)}100%{box-shadow:0 0 0 0 rgba(229,72,77,0)}}

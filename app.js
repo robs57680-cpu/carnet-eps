@@ -539,6 +539,7 @@ window.addEventListener("pagehide",()=>{if(saveTimer)flush()});
 let RETRY=null,LOADT=null,SILENT=false,SILENTY=0;
 function go(name,params){if(SILENT){if(name==="loading")return;if(name==="error")return}clearTimeout(LOADT);const avant=route&&route.name;route={name,...(params||{})};
   if(avant==="qcm"&&name!=="qcm"&&typeof QX!=="undefined"&&QX&&QX.actif)qxSortie("a quitté la page du QCM");
+  if(avant==="evalDirect"&&name!=="evalDirect")evStop();
   if(name==="loading"){const r0=route;LOADT=setTimeout(()=>{if(route===r0){try{fb.relancerReseau()}catch(e){}go("error",{msg:"Le chargement prend trop de temps (connexion lente ou figée). Touche « Réessayer » : la connexion est relancée.",retry:true})}},20000)}
   render();if(SILENT)window.scrollTo(0,SILENTY);else window.scrollTo(0,0)}
 /* 2026.11.28-9 : la page s'est affichée avec la copie locale ; le serveur apporte du nouveau → on la redessine en silence
@@ -603,6 +604,7 @@ function render(){DIFF=null;document.body.classList.toggle("vue",!!VUE);document
     case"classes":h=vClasses();break;
     case"classe":h=vClasse();break;
     case"suivi":h=MOD?gSuivi():vSuivi();break;
+    case"evalDirect":h=gEvalDirect();break;
     case"dev":h=vDev();break;
     case"compte":h=vCompte();break;
   }}catch(e){console.error(e);h=(isShell()&&["dossier","enclasse","progres"].includes(route.name)?vVueBanner():"")+`<div class="card center-card"><h2>Erreur d'affichage</h2><p>${esc(e.message)}</p>${isShell()?`<button class="btn primary" data-act="shTab" data-t="home">← Retour à l'accueil</button>`:""}</div>`+(isShell()?vBottomNav():"")}
@@ -780,9 +782,10 @@ function printIds(){const url=location.origin+location.pathname,rep=getReperes(c
 
 async function openSuivi(act){RETRY=()=>openSuivi(act);dossierCtx=null;go("loading",{msg:"Chargement des carnets…"});
   try{activite=act;PREVIEW=false;MOD=null;
+    const pDeg=fb.getAflNotes(classe.id+"__"+act).then(an=>{DEG=(an&&an.degres)||{}}).catch(()=>{DEG={}});
     const pCs=fb.listCarnets(me.uid,classe.id,act).then(cs=>Promise.all(cs.map(async c=>({c,ss:await fb.listSeances(c.id)})))),pCo=fb.listCorrections(me.uid,classe.id,act).catch(e=>{console.warn(e);return[]}),pQs=qsLoad(act);pCs.catch(()=>{});
     if(act===CA5_ID){const r=await ca5Modele(me.uid);MODDOC=r.doc;MOD=r.M}else{const d=await fb.getModele(act);if(!d)throw{code:"not-found"};MODDOC=d;MOD=normModele(d.modele||d.brouillon)}MODBASE=MOD;
-    const[withS0,cos]=await Promise.all([pCs,pCo,pQs]);const withS=withS0.map(({c,ss})=>({c,ss:ss.map(x=>{if(act===CA5_ID)ca5Convert(x);gEnsure(MOD,x);return x})}));
+    const[withS0,cos]=await Promise.all([pCs,pCo,pQs,pDeg]);const withS=withS0.map(({c,ss})=>({c,ss:ss.map(x=>{if(act===CA5_ID)ca5Convert(x);gEnsure(MOD,x);return x})}));
     CORRS={};CORR=null;cos.forEach(c=>CORRS[c.id]=c);
     suivi={act,rows:eleves.map(e=>{const f=withS.find(x=>x.c.eleveUid===e.id||(x.c.membres||[]).includes(e.id));return{e,c:f&&f.c,ss:f&&f.ss}})};
     settings=mergeSettings(classe.reglages&&classe.reglages[act]);go("suivi")}
@@ -812,14 +815,24 @@ function vSuivi(){const a=ACTIVITES[suivi.act],rep=getReperes(classe.id),st=sett
 async function saveReglages(){const r={tol:settings.tol,themes:{}};Object.entries(settings.themes).forEach(([k,t])=>r.themes[k]={reps:t.reps,pct:t.pct});
   classe.reglages={...(classe.reglages||{}),[suivi.act]:r};try{await fb.updateClasse(classe.id,{reglages:classe.reglages});toast("Réglages enregistrés")}catch(e){toast(authMsg(e))}}
 function openEleve(i){const r=suivi.rows[i];if(!r||!r.c)return;RO=true;LOCK=false;MOD=modFor(MODBASE,r.e.id);setCarnetData({...r.c,_login:`N°${r.e.numero} · ${r.e.login}`},r.ss);r.ss=data.seances;suivi.cur=i;view="seances";cur=null;go("carnet")}
-function vAfl3Prof(){const a3=a3Of(carnetDoc,suivi&&suivi.rows[suivi.cur]?suivi.rows[suivi.cur].e.id:null),m3=REPART[data.profil.repartition||"4-4"][1];
+function vAfl3Prof(){const a3=suivi&&suivi.rows[suivi.cur]?degOf(suivi.rows[suivi.cur].e.id,"AFL3",carnetDoc):a3Of(carnetDoc,null),m3=REPART[data.profil.repartition||"4-4"][1];
   return`<section class="card" style="margin-top:14px"><div class="sec-h"><h3>AFL3 · votre évaluation</h3><span class="spacer"></span>${a3?stamp(a3):""}</div>
   <div class="lvls">${[1,2,3,4].map(d=>`<button class="lvl d${d}${a3===d?" on":""}" data-act="setA3" data-d="${d}"><b>D${d}</b><span>${esc(AFL3_LABELS[d])}</span></button>`).join("")}</div>
   <p class="hint" style="margin:8px 0 0">${a3?`${fmtN(m3*a3/4)} / ${m3} points.`:`Sur ${m3} points selon la répartition de l'élève.`}</p></section>`}
 const a3Of=(c,uid)=>c?(c.groupe?(c.afl3Profs||{})[uid]||null:c.afl3Prof||null):null;
-async function setAfl3(d,idx){const r=idx!==undefined?suivi.rows[idx]:suivi.rows[suivi.cur];if(!r||!r.c)return;
-  try{if(r.c.groupe){const m={...(r.c.afl3Profs||{}),[r.e.id]:d};await fb.updateCarnet(r.c.id,{afl3Profs:m});r.c.afl3Profs=m;if(carnetDoc&&carnetDoc.id===r.c.id)carnetDoc.afl3Profs=m}
-    else{await fb.updateCarnet(r.c.id,{afl3Prof:d});r.c.afl3Prof=d;if(carnetDoc&&carnetDoc.id===r.c.id)carnetDoc.afl3Prof=d}toast("AFL3 enregistré");rerenderKeep()}catch(e){toast(authMsg(e))}}
+async function setAfl3(d,idx){const r=idx!==undefined?suivi.rows[idx]:suivi.rows[suivi.cur];if(!r)return;return setDeg(r,"AFL3",d)}
+/* 2026.11.30-2 : degrés AFL2 / AFL3 fixés par le prof. Rangés dans aflnotes/{classe__activite}.degres[uid] (même sans carnet ouvert)
+   et recopiés dans le carnet (afl2Prof/afl3Prof, ou afl2Profs/afl3Profs pour un carnet de groupe) pour le bilan de l'élève. 0 = effacé. */
+let DEG={};
+function degOf(uid,afl,c){const v=(DEG[uid]||{})[afl];if(v>=1&&v<=4)return v;if(v===0)return null;
+  if(!c)return null;const k=afl==="AFL2"?"afl2":"afl3";return(c.groupe?(c[k+"Profs"]||{})[uid]:c[k+"Prof"])||null}
+async function setDeg(r,afl,d){d=d>=1&&d<=4?d:null;const uid=r.e.id,k=afl==="AFL2"?"afl2":"afl3";
+  const avant=JSON.parse(JSON.stringify(DEG));DEG={...DEG,[uid]:{...(DEG[uid]||{}),[afl]:d||0}};rerenderKeep();
+  try{await fb.setAflDegres(classe.id+"__"+suivi.act,{profId:me.uid,classeId:classe.id,activite:suivi.act,degres:DEG});
+    if(r.c){if(r.c.groupe){const m={...(r.c[k+"Profs"]||{}),[uid]:d};await fb.updateCarnet(r.c.id,{[k+"Profs"]:m});r.c[k+"Profs"]=m;if(carnetDoc&&carnetDoc.id===r.c.id)carnetDoc[k+"Profs"]=m}
+      else{await fb.updateCarnet(r.c.id,{[k+"Prof"]:d});r.c[k+"Prof"]=d;if(carnetDoc&&carnetDoc.id===r.c.id)carnetDoc[k+"Prof"]=d}}
+    toast(`${afl} ${d?"D"+d:"effacé"} · N°${r.e.numero}`)}
+  catch(e){DEG=avant;rerenderKeep();toast(authMsg(e))}}
 function exportCSV(){const L=[["N°","Identifiant","Séances validées","AFL1 /12","AFL2","AFL2 max","AFL3 degré","AFL3","AFL3 max","Total /20"]];
   suivi.rows.forEach(r=>{const S=rowStats(r);L.push([r.e.numero,r.e.login,S?S.nv:0,S&&S.f?S.f.note:"",S?S.a2.pts:"",S?S.a2.max:"",r.c&&r.c.afl3Prof||"",S&&S.a3!==null?S.a3:"",S?S.m3:"",S&&S.tot!==null?S.tot:""])});
   const csv="﻿"+L.map(r=>r.map(v=>`"${typeof v==="number"?String(v).replace(".",","):String(v??"").replace(/"/g,'""')}"`).join(";")).join("\n");
@@ -996,6 +1009,9 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   if(a==="classeTab"){if(b.dataset.t==="correction"){openCorrTab();return}classeTab=b.dataset.t;render();return}
   if(a==="backClasse"){go("classe");return}
   if(a==="openSuivi"){openSuivi(b.dataset.a);return}
+  if(a==="openEval"){openEval();return}
+  if(a==="evBack"){go("suivi");return}
+  if(a==="evD"){const r=suivi&&suivi.rows[+b.dataset.i];if(!r)return;const d=+b.dataset.d,afl=b.dataset.afl;setDeg(r,afl,degOf(r.e.id,afl,r.c)===d?null:d);return}
   if(a==="openEleve"){if(e.target.closest("select"))return;openEleve(i);return}
   if(a==="copyIds"){navigator.clipboard.writeText(idsText()).then(()=>toast("Identifiants copiés")).catch(()=>toast("Copie impossible"));return}
   if(a==="printIds"){printIds();return}
@@ -1736,23 +1752,53 @@ const vLockBand=()=>`<div class="lock-band" role="status">🔒 <span>${LOCK==="l
 /* --- Suivi prof (activité générique) --- */
 function gRowStats(r){if(!r.c)return null;const d={profil:{repartition:"4-4",...(r.c.profil||{})},seances:r.ss.slice().sort((a,b)=>(a.ordre||0)-(b.ordre||0)).map(x=>CORRS[r.c.id+"__"+x.id]?corrApply(x,CORRS[r.c.id+"__"+x.id]):x)};
   const V=d.seances.filter(s=>s.valide),ep=V.filter(s=>s.epreuve),last=ep.length?ep[ep.length-1]:V[V.length-1];
-  const M=modFor(MODBASE||MOD,r.e.id);d.seances.forEach(x=>gEnsure(M,x));const a3d=a3Of(r.c,r.e.id);
+  const M=modFor(MODBASE||MOD,r.e.id);d.seances.forEach(x=>gEnsure(M,x));const a3d=degOf(r.e.id,"AFL3",r.c),d2=degOf(r.e.id,"AFL2",r.c);
   const res=last?gCorrect(M,last,d.profil):null,m3=REPART[d.profil.repartition||"4-4"][1],a3=a3d?m3*a3d/4:null;
   const nc=r.ss.filter(x=>CORRS[r.c.id+"__"+x.id]).length;
   const m2=REPART[d.profil.repartition||"4-4"][0],q={AFL1:qsAfl(r.e.id,"AFL1",res?res.max1:((M.bareme&&M.bareme.afl1&&M.bareme.afl1.max)||12),res?res.n1:null),AFL2:qsAfl(r.e.id,"AFL2",m2,res?res.a2.p:null),AFL3:qsAfl(r.e.id,"AFL3",m3,a3)};
-  const v1=q.AFL1?q.AFL1.val:res&&res.n1,v2=q.AFL2?q.AFL2.val:res&&res.a2.p,v3=q.AFL3?q.AFL3.val:a3;
+  const v1=q.AFL1?q.AFL1.val:res&&res.n1,v2=q.AFL2?q.AFL2.val:d2?m2*d2/4:res&&res.a2.p,v3=q.AFL3?q.AFL3.val:a3;
   const tot=[v1,v2,v3].some(x=>x===null||x===undefined)?null:Math.round((v1+v2+v3)*10)/10;
-  return{nv:V.length,n:d.seances.length,res,ep:!!ep.length,m3,a3,tot,ae3:res&&res.a3.d,nc,q}}
+  return{nv:V.length,n:d.seances.length,res,ep:!!ep.length,m3,a3,tot,ae3:res&&res.a3.d,nc,q,m2,d2,v1,v2,enCours:d.seances.some(x=>!x.valide)}}
 function qsCell(e,S,afl){const P=afl==="AFL1"?((MOD.bareme&&MOD.bareme.afl1&&MOD.bareme.afl1.max)||12):4,x=S&&S.q?S.q[afl]:qsAfl(e.id,afl,P,null);if(!x)return`<td class="n">–</td>`;
   return`<td class="noclk n"><input data-qsn="${e.id}|${afl}" value="${x.manuel===null?"":fmtN(x.manuel)}" placeholder="${x.auto===null?"–":fmtN(x.auto)}" inputmode="decimal" style="width:58px" aria-label="${afl} retenu"><div class="hint">/ ${fmtN(x.P)} · 📝 ${x.n}/${x.tot}</div></td>`}
+/* ===================== Évaluation en direct (2026.11.30-2) =====================
+   Liste simple des élèves : AFL1 = calcul automatique des fiches des élèves (mis à jour en direct),
+   AFL2 et AFL3 = degré choisi par le prof (D1→D4, toucher à nouveau pour effacer). */
+let EV=null;
+function evPrep(ss){return ss.map(x=>{if(suivi.act===CA5_ID)ca5Convert(x);gEnsure(MOD,x);return x})}
+function evRender(){clearTimeout(EV&&EV.t);if(!EV)return;EV.t=setTimeout(()=>{if(route.name!=="evalDirect"||!$("#modal").hidden)return;rerenderKeep()},300)}
+function evStop(){if(!EV)return;try{EV.unC&&EV.unC()}catch(e){}Object.values(EV.unS).forEach(u=>{try{u()}catch(e){}});clearTimeout(EV.t);EV=null}
+function openEval(){if(!suivi||!MOD)return;evStop();EV={unS:{},t:null};
+  const watchS=c=>{if(EV.unS[c.id])return;EV.unS[c.id]=fb.watchSeances(c.id,ss=>{const r=suivi.rows.find(x=>x.c&&x.c.id===c.id);if(r){r.ss=evPrep(ss);evRender()}})};
+  suivi.rows.forEach(r=>{if(r.c)watchS(r.c)});
+  EV.unC=fb.watchCarnets(me.uid,classe.id,suivi.act,cs=>{if(!EV)return;cs.forEach(c=>{suivi.rows.forEach(r=>{if(c.eleveUid===r.e.id||(c.membres||[]).includes(r.e.id)){r.c=c;if(!r.ss)r.ss=[]}});watchS(c)});evRender()});
+  go("evalDirect")}
+function gEvalDirect(){const rep=getReperes(classe.id),m1=(MOD.bareme&&MOD.bareme.afl1&&MOD.bareme.afl1.max)||12;
+  const btns=(i,afl,cur)=>[1,2,3,4].map(d=>`<button class="lvl d${d}${cur===d?" on":""}" data-act="evD" data-i="${i}" data-afl="${afl}" data-d="${d}" aria-pressed="${cur===d}"><b>D${d}</b></button>`).join("");
+  let n2=0,n3=0;
+  const rows=suivi.rows.map((r,i)=>{const S=gRowStats(r),uid=r.e.id,d2=degOf(uid,"AFL2",r.c),d3=degOf(uid,"AFL3",r.c),rp=REPART[(r.c&&r.c.profil&&r.c.profil.repartition)||"4-4"],m2=S?S.m2:rp[0],m3=S?S.m3:rp[1];
+    if(d2)n2++;if(d3)n3++;
+    const v1=S?S.v1:null,max1=S&&S.res?S.res.max1||m1:m1;
+    const a1=!r.c?`<span class="hint">Carnet pas ouvert</span>`:v1===null||v1===undefined?`<span class="hint">${S&&S.enCours?"✍️ fiche en cours":"Aucune fiche validée"}</span>`
+      :`<b>${fmtN(v1)}</b><span class="hint"> / ${fmtN(max1)}${S.ep?" ★":""}${S.enCours?" · ✍️":""}</span>`;
+    return`<div class="ev-row"><div class="ev-who"><b>N°${r.e.numero}${rep[uid]?` · ${esc(rep[uid])}`:""}</b><small><code>${esc(r.e.login)}</code></small></div>
+      <div class="ev-a1"><small>AFL1 · fiches</small><div>${a1}</div></div>
+      <div class="ev-afl"><small>AFL2 · ${d2?`${fmtN(m2*d2/4)} / ${m2}`:`/ ${m2}`}</small><div class="lvls">${btns(i,"AFL2",d2)}</div></div>
+      <div class="ev-afl"><small>AFL3 · ${d3?`${fmtN(m3*d3/4)} / ${m3}`:`/ ${m3}`}</small><div class="lvls">${btns(i,"AFL3",d3)}</div></div>
+      <div class="ev-tot"><small>Total</small><b>${S&&S.tot!==null?fmtN(S.tot):"–"}</b></div></div>`}).join("");
+  const N=suivi.rows.length;
+  return`<div class="stack"><div class="row"><button class="btn ghost small" data-act="evBack">← Tableau des carnets</button><span class="spacer"></span><span class="live-dot" aria-hidden="true"></span><strong>En direct</strong></div>
+  <div class="class-hero"><span class="eyebrow">${esc(MOD.ca||"")} · ${esc(classe.nom)}</span><h2>Évaluation · ${esc(MOD.titre)}</h2></div>
+  <section class="card"><p class="hint" style="margin:0 0 10px"><b>AFL1</b> : note calculée à partir des fiches des élèves (★ séance d'épreuve, ✍️ fiche en cours), mise à jour en direct. <b>AFL2</b> et <b>AFL3</b> : votre évaluation, touchez le degré (touchez-le à nouveau pour l'effacer). Enregistré aussitôt · AFL2 ${n2}/${N} · AFL3 ${n3}/${N}.</p>
+  ${N?`<div class="ev-list">${rows}</div>`:`<p class="hint">Aucun élève dans cette classe.</p>`}</section></div>`}
 function gSuivi(){const rep=getReperes(classe.id),JG=MOD.partage==="coach"&&MOD.sections.some(S=>S.champs.some(f=>f.coach)),QA=qsAfls(),qc=(e,S)=>QA.map(a=>qsCell(e,S,a)).join("");
   const jCell=e=>{if(!JG)return"";const j=jugeDe(e.id);return`<td class="n">${j?`<strong>${fmtN(j.note)}</strong><span class="hint"> / ${fmtN(j.max)}</span><div class="hint">${j.n} p. · ${j.ec} écart${j.ec>1?"s":""}</div>`:"–"}</td>`};
   const rows=suivi.rows.map((r,i)=>{const S=gRowStats(r);const name=`<strong>N°${r.e.numero}</strong>${rep[r.e.id]?` · ${esc(rep[r.e.id])}`:""}<div class="hint"><code>${esc(r.e.login)}</code>${S&&S.nc?` · ✏️ ${S.nc}`:""}</div>`;
     if(!S)return`<tr><td>${name}</td><td colspan="5" class="hint">Carnet pas encore ouvert</td>${qc(r.e,null)}${jCell(r.e)}</tr>`;
     return`<tr class="clk" data-act="openEleve" data-i="${i}"><td>${name}</td><td class="n">${S.nv}<span class="hint"> / ${S.n}</span></td><td class="n">${S.res&&S.res.complete?fmtN(S.res.tot):"–"}</td><td class="n">${S.res?fmtN(S.res.n1):"–"}${S.ep?" ★":""}</td>
-    <td class="noclk"><select id="a3-${i}" data-a3="${i}" aria-label="AFL3"><option value="">—</option>${[1,2,3,4].map(d=>`<option value="${d}" ${a3Of(r.c,r.e.id)==d?"selected":""}>D${d}</option>`).join("")}</select><div class="hint">/ ${S.m3}${S.ae3?` · auto D${S.ae3}`:""}${r.c.groupe?` · 👥 ${(r.c.logins||[]).length}`:""}</div></td>
+    <td class="noclk"><select id="a3-${i}" data-a3="${i}" aria-label="AFL3"><option value="">—</option>${[1,2,3,4].map(d=>`<option value="${d}" ${degOf(r.e.id,"AFL3",r.c)==d?"selected":""}>D${d}</option>`).join("")}</select><div class="hint">/ ${S.m3}${S.ae3?` · auto D${S.ae3}`:""}${r.c.groupe?` · 👥 ${(r.c.logins||[]).length}`:""}</div></td>
     <td class="n"><strong>${S.tot===null?"–":fmtN(S.tot)}</strong></td>${qc(r.e,S)}${jCell(r.e)}</tr>`}).join("");
-  return`<div class="stack"><div class="row"><button class="btn ghost small" data-act="backClasse">← ${esc(classe.nom)}</button><span class="spacer"></span><button class="btn small" data-act="gExport">Exporter (.csv)</button><button class="btn small" data-act="openModele" data-id="${suivi.act}">Modifier le carnet</button></div>
+  return`<div class="stack"><div class="row"><button class="btn ghost small" data-act="backClasse">← ${esc(classe.nom)}</button><span class="spacer"></span><button class="btn small primary" data-act="openEval">🎯 Évaluation en direct</button><button class="btn small" data-act="gExport">Exporter (.csv)</button><button class="btn small" data-act="openModele" data-id="${suivi.act}">Modifier le carnet</button></div>
   <div class="class-hero"><span class="eyebrow">${esc(MOD.ca||"")} · ${esc(classe.nom)}</span><h2>${esc(MOD.titre)}</h2></div>
   <section class="card"><div class="sec-h"><h3>Carnets des élèves</h3><span class="hint">Touchez une ligne pour ouvrir le carnet</span></div>
   ${rows?`<div class="scroll"><table class="suivi"><thead><tr><th>Élève</th><th class="n">Séances validées</th><th class="n">Dernière note /20</th><th class="n">AFL1</th><th>AFL3 prof</th><th class="n">Total /20</th>${QA.map(a=>`<th class="n">📝 ${a} retenu</th>`).join("")}${JG?'<th class="n">⚖️ Note de juge</th>':""}</tr></thead><tbody>${rows}</tbody></table></div>`:`<p class="hint">Aucun élève dans cette classe.</p>`}
