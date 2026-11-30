@@ -2,7 +2,7 @@
 import * as fb from "./fb.js?v=2026.11.30-12";
 import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.30-12";
 import { qrSvg } from "./qr.js?v=2026.11.30-12";
-const APP_VERSION="2026.11.30-13";
+const APP_VERSION="2026.11.30-14";
 
 /* ---------- Référentiel (paramètres par défaut, modifiables dans l'onglet Prof) ---------- */
 const DEF_SETTINGS={tol:5,themes:{
@@ -5395,7 +5395,7 @@ function fnCalc(N,st,ae){const G=N.grille,mx=fnMax1(N),x=st.j?(N.mode==="moyenne
 /* Chargement du barème (dossier) et des évaluations quand une feuille s'ouvre */
 async function fnLoad(){const F=FE;if(!F||!F.S||!F.S.dossierId||!F.S.outilId||F.S.id==="local")return;
   try{const d=await fb.getDossier(F.S.dossierId),it=d&&(d.items||[]).find(x=>x.id===F.S.outilId);if(FE!==F)return;
-    F.note=it&&it.note&&it.note.on!==false?fnNorm(it.note):null;if(!F.note)return;
+    F.note=it&&it.note&&it.note.on!==false?fnNorm(it.note):null;if(!F.note){F.noNote=true;if(["feuille","outilProf"].includes(route.name))rerenderKeep();return}
     if(me.role==="eleve"){F.ae=VUE?{}:(await fb.getAutoeval(F.S.outilId+"__"+me.uid).catch(()=>null))||{}}
     else{const L=await fb.listAutoevals(me.uid,F.S.outilId).catch(e=>{console.warn(e);return[]});F.aes=Object.fromEntries(L.map(x=>[x.eleveUid,x]))}
     if(FE===F&&["feuille","outilProf"].includes(route.name))rerenderKeep()}catch(e){console.warn("note feuille",e)}}
@@ -5403,10 +5403,12 @@ const fnN=v=>v==null||!Number.isFinite(v)?"–":fmtN(Math.round(v*100)/100);
 function fnGrilleHTML(N,c){const G=N.grille;
   return`<div class="scroll"><table class="grille"><thead><tr><th class="gc">${esc(G.lignes.titre)} ↓ · Degré →</th>${[1,2,3,4].map(d=>`<th${c.d1.d===d?' class="on"':""}>D${d}</th>`).join("")}</tr></thead>
   <tbody>${axS(G.lignes).map(r=>`<tr><th${c.r===r?' class="on"':""}>${esc(gAxLab(G.lignes,r))}</th>${[0,1,2,3].map(k=>{const v=gCell(G,r,k);return`<td class="${c.r===r&&c.d1.d===k+1?"hit":""}">${v==null?"":fmtN(v)}</td>`}).join("")}</tr>`).join("")}</tbody></table></div>`}
-function vFnBox(){if(!FE||!FE.note||!FE.S)return"";return me.role==="eleve"?vFnEleve():vFnProf()}
+function vFnBox(){if(FE&&FE.S&&FE.noNote&&me.role!=="eleve")return`<section class="card"><p class="hint" style="margin:0">🎯 La note /20 n'est pas réglée pour cet outil : les élèves ne voient pas « Mon évaluation ». Réglez-la dans Activités › l'activité › Feuille de match › « 🎯 Note /20 ».</p></section>`;
+  if(!FE||!FE.note||!FE.S)return"";return me.role==="eleve"?vFnEleve():vFnProf()}
 function vFnEleve(){const N=FE.note,S=FE.S,ae=FE.ae||{},J=(S.poules||[]).flatMap(p=>p.joueurs);
   /* Vue élève (aperçu prof) : le faux élève n'est pas dans la feuille, on prend les points du 1er joueur pour montrer le calcul */
-  const U=J.includes(me.uid)?me.uid:VUE?J[0]:null;if(!U)return"";
+  /* 2026.11.30-14 : tout élève de la classe qui ouvre la feuille (joueur, arbitre…) peut s'autoévaluer ; ses points viennent des matchs qu'il a joués sur cette feuille */
+  const U=VUE&&!J.includes(me.uid)?J[0]:me.uid;if(!U)return"";
   const bloc=k=>{const sur=k==="afl1"?fnMax1(N):N[k].sur,mien=+ae[k]||0,pr=ae.prof&&+ae.prof[k];
     return`<div class="fn-afl"><div class="sec-h"><h3 style="flex:1">${FN_AFL[k]}${k==="afl1"?" · degré de maîtrise":""}</h3><span class="chip">sur ${fmtN(sur)}</span></div>
     ${k==="afl1"?`<p class="hint" style="margin:0">Ta note d'AFL1 croise tes points sur cette feuille (points marqués + bonus) et ton degré de maîtrise.</p>`:""}
