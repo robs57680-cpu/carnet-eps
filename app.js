@@ -1103,7 +1103,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
       const hist=sjHist(classe,sj),patch={seanceJour:sj,seancesPassees:hist};if(pub.length!==pub0.length)patch.qcmsPub=pub;
       if(classe.seancesProg){const pr=sjProgClean(classe.seancesProg);delete pr[today()];patch.seancesProg=pr}
       try{await fb.updateClasse(classe.id,patch);classe.seanceJour=sj;classe.seancesPassees=hist;if(patch.qcmsPub)classe.qcmsPub=pub;if(patch.seancesProg)classe.seancesProg=patch.seancesProg;toast("Séance d'aujourd'hui affichée aux élèves");rerenderKeep()}catch(x){toast(authMsg(x))}})();return}
-  if(a==="sjClear"){(async()=>{const hist=(classe.seancesPassees||[]).filter(x=>x.date!==today());try{await fb.updateClasse(classe.id,{seanceJour:null,seancesPassees:hist});classe.seanceJour=null;classe.seancesPassees=hist;rerenderKeep()}catch(x){toast(authMsg(x))}})();return}
+  if(a==="sjClear"){(async()=>{const sjA=((classe.seanceJour&&classe.seanceJour.carnets)||[]).map(x=>typeof x==="string"?x:x&&x.id).filter(Boolean);if(sjA.length)fb.arreterChronos(me.uid,classe.id,sjA).catch(e=>console.warn(e));const hist=(classe.seancesPassees||[]).filter(x=>x.date!==today());try{await fb.updateClasse(classe.id,{seanceJour:null,seancesPassees:hist});classe.seanceJour=null;classe.seancesPassees=hist;rerenderKeep()}catch(x){toast(authMsg(x))}})();return}
   // Outils généraux
   if(a==="toolScoreur"){openScoreur({cfg:lsGet("scoreurCfg",CFG_DEF),reglable:true});return}
   if(a==="toolFeuille"){openFeuilleLocale();return}
@@ -1911,7 +1911,9 @@ function cxfWatch(s){if(!CXF||CXF.w[s.id])return;const cid=CXF.cid;
     const S=cxfS(s);await chargerPseudos(S.noms).catch(()=>{});cxfRe()})}
 function cxfS(s){const M=CXF.M[s.id]||{},S={...s,poules:(s.poules||[]).map(p=>({...p,joueurs:[...(p.joueurs||[])]}))};if(S.groupesLibres)fmInsc(S,M);else fmArbApply(S,M);return S}
 // Chronos d'observation en cours : lancé il y a moins de 4 h, ou arrêté depuis moins de 30 min (remis à zéro = disparaît)
-const cxLiveOn=c=>{const age=Date.now()-(+c.t||0);return c.run?age<4*3600e3:((+c.acc||0)>0&&age<30*60e3)||(!!c.fiche&&Date.now()-(+c.maj||0)<45*60e3)};
+/* 2026.11.30-3 : un chrono en marche sur un carnet verrouillé, ou après la fin de la leçon du jour, n'est plus affiché comme en cours */
+const cxFini=c=>{const cl=classe||{},m=(cl.carnetsAcces||{})[c.activite]||"libre",sj=cl.seanceJour;if(m==="verrou")return true;return!!(sj&&sj.date===today()&&(sj.fin||0)>0&&Date.now()>sj.fin+15*60e3&&(+c.start||0)<sj.fin)};
+const cxLiveOn=c=>{const age=Date.now()-(+c.t||0);if(c.run&&cxFini(c))return false;return c.run?age<4*3600e3:((+c.acc||0)>0&&age<30*60e3)||(!!c.fiche&&Date.now()-(+c.maj||0)<45*60e3)};
 const cxT=c=>Math.max(+c.t||0,+c.maj||0);
 function vCxLive(){if(!CXF||CXF.cid!==classe.id)return"";const L=cxItems().sort((a,b)=>(b.run?1:0)-(a.run?1:0)||(a.valide?1:0)-(b.valide?1:0)||cxT(b)-cxT(a));if(!L.length)return"";const rep=getReperes(classe.id);
   const who=c=>(c.eleveUids||[]).map(u=>{const e=eleves.find(x=>x.id===u);return(e?"N°"+e.numero:"")+(rep[u]?" "+rep[u]:"")}).filter(x=>x.trim()).join(", ")||c.eleveLogin||"Élève";
@@ -2005,6 +2007,7 @@ function vCxAcces(act){const m=carnetAcces(classe,act);
   return`<div class="cx-acc"><span class="hint">Accès des élèves :</span><div class="cx-accb" role="radiogroup" aria-label="Accès des élèves au carnet">${CA_ACC.map(([k,l])=>`<button role="radio" aria-checked="${m===k}" class="${m===k?"on "+k:""}" data-act="cxAcc" data-a="${esc(act)}" data-k="${k}">${l}</button>`).join("")}</div>
     <p class="hint" style="margin:4px 0 0">${m==="verrou"?"Les élèves voient leur carnet mais ne peuvent plus rien modifier (ni leur coach).":m==="lecon"?"Modifiable seulement le jour où ce carnet est dans la leçon du jour ; le reste du temps, lecture seule.":"Les élèves peuvent le remplir à tout moment, même hors des leçons."}</p></div>`}
 async function cxAcc(act,k){const acc={...(classe.carnetsAcces||{}),[act]:k};try{await fb.updateClasse(classe.id,{carnetsAcces:acc});classe.carnetsAcces=acc;const c=classes.find(x=>x.id===classe.id);if(c)c.carnetsAcces=acc;
+  if(k==="verrou")fb.arreterChronos(me.uid,classe.id,[act]).then(n=>{if(n)toast(`${n} chrono${n>1?"s":""} arrêté${n>1?"s":""}`)}).catch(e=>console.warn(e));
   toast(k==="verrou"?"Carnet verrouillé pour les élèves":k==="lecon"?"Carnet accessible pendant les leçons seulement":"Carnet accessible à tout moment");rerenderKeep()}catch(e){toast(authMsg(e))}}
 async function cxfLock(id,lock){const s=CXF&&CXF.list.find(x=>x.id===id);if(!s)return;const up=lock?{active:false}:{active:true,rouvertLe:today()};
   try{await fb.updateSession(id,up);Object.assign(s,up);toast(lock?"Feuille verrouillée : les élèves ne peuvent plus changer les scores":"Feuille déverrouillée pour aujourd'hui");rerenderKeep()}catch(e){toast(authMsg(e))}}

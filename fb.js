@@ -214,6 +214,14 @@ export const listCoachings = async uid => list(await getDocs(query(collection(db
 // 2026.11.29-2 : chrono d'observation en cours (id = carnetId__sid), suivi en direct par le prof dans Correction
 export const setChrono = (id, data) => setDoc(doc(db, "chronos", id), clean(data));
 // 2026.11.30-2 : fiche remplie sur le téléphone de l'élève (sans observateur) : signalée au prof sans toucher au chrono
+// 2026.11.30-3 : le prof arrête tous les chronos en marche d'une classe (pour une activité, ou toutes)
+export async function arreterChronos(profId, classeId, activites) {
+  const q = query(collection(db, "chronos"), where("profId", "==", profId), where("classeId", "==", classeId), where("run", "==", true));
+  const L = (await _getDocs(q)).docs.filter(d => !activites || activites.includes(d.data().activite));
+  const n = Date.now();
+  await Promise.all(L.map(d => { const x = d.data(); return updateDoc(d.ref, { run: false, acc: (+x.acc || 0) + Math.max(0, n - (+x.start || n)), t: n, arretProf: true }).catch(e => console.warn("arrêt chrono", e)); }));
+  return L.length;
+}
 export const majChrono = (id, data) => setDoc(doc(db, "chronos", id), clean(data), { merge: true });
 export const watchChronos = (profId, classeId, cb) => onSnapshot(query(collection(db, "chronos"), where("profId", "==", profId), where("classeId", "==", classeId)), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => console.warn("chronos", e));
 

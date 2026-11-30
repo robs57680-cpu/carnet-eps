@@ -283,7 +283,16 @@ service cloud.firestore {
         && request.resource.data.classeId == cnt().get('classeId', '')
         && (cnt().get('eleveUid', '') == request.auth.uid
           || request.auth.uid in cnt().get('membres', [])
-          || sea().get('coachUid', '') == request.auth.uid);
+          || sea().get('coachUid', '') == request.auth.uid)
+        // 2026.11.30-3 : plus de chrono publié par l'élève ou l'observateur quand le prof a verrouillé le carnet
+        && accesChrono() != 'verrou';
+      function accesChrono() {
+        let p = /databases/$(database)/documents/classes/$(cnt().get('classeId', '-'));
+        return exists(p) ? get(p).data.get('carnetsAcces', {}).get(cnt().get('activite', ''), 'libre') : 'libre';
+      }
+      // Le prof arrête les chronos de sa classe (verrouillage du carnet, fin de la leçon)
+      allow update: if signedIn() && resource.data.profId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['run', 'acc', 'start', 't', 'arretProf']);
       allow delete: if signedIn() && resource.data.profId == request.auth.uid;
     }
 
