@@ -1,8 +1,8 @@
 // Carnet d'entraînement EPS : application (élève, prof, développeur)
-import * as fb from "./fb.js?v=2026.11.30-8";
-import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.30-8";
-import { qrSvg } from "./qr.js?v=2026.11.30-8";
-const APP_VERSION="2026.11.30-8";
+import * as fb from "./fb.js?v=2026.11.30-9";
+import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.30-9";
+import { qrSvg } from "./qr.js?v=2026.11.30-9";
+const APP_VERSION="2026.11.30-9";
 
 /* ---------- Référentiel (paramètres par défaut, modifiables dans l'onglet Prof) ---------- */
 const DEF_SETTINGS={tol:5,themes:{
@@ -502,7 +502,7 @@ async function printQr(ids,dejaVu){const L=ids?eleves.filter(e=>ids.includes(e.i
 /* 2026.11.27-3 : PDF généré dans l'appli (window.print() est ignoré sur beaucoup de téléphones, surtout appli sur l'écran d'accueil) */
 let qrPdfUrl=null;
 async function qrPrintNow(L){const rep=getReperes(classe.id);let blob;
-  try{const m=await import("./qrpdf.js?v=2026.11.30-8");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
+  try{const m=await import("./qrpdf.js?v=2026.11.30-9");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
   catch(x){console.error(x);toast("Impossible de créer le PDF : "+((x&&x.message)||x));return}
   const n=L.length,nom=`fiches-connexion-${slug(classe.nom)||"classe"}${n===1?"-"+L[0].numero:""}.pdf`,file=new File([blob],nom,{type:"application/pdf"});
   if(qrPdfUrl)URL.revokeObjectURL(qrPdfUrl);qrPdfUrl=URL.createObjectURL(blob);
@@ -976,7 +976,7 @@ main.addEventListener("submit",async e=>{e.preventDefault();const f=e.target;
   if(f.id==="gen-form"){if(!iaBusy)iaGenerer();return}
   if(f.id==="ia-key"){const v=$("#ik-val").value.trim(),err=$("#ik-err"),btn=f.querySelector("button[type=submit]");err.textContent="";if(!v){err.textContent="Collez votre clé.";return}
     btn.disabled=true;btn.textContent="Vérification…";
-    try{const ia=await import("./ia.js?v=2026.11.30-8");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
+    try{const ia=await import("./ia.js?v=2026.11.30-9");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
     catch(x){btn.disabled=false;btn.textContent="Vérifier et enregistrer";err.textContent=/40[013]|API key|API_KEY/i.test(String(x&&x.message))?"Cette clé est refusée par Google. Vérifiez qu'elle est complète.":/429|quota/i.test(String(x&&x.message))?"Clé valide mais quota déjà atteint aujourd'hui.":authMsg(x)}return}
   if(f.id==="new-prof"){createProf($("#np-email").value);return}
   if(f.id==="chg-pwd"){const a=$("#cp-1").value,b=$("#cp-2").value,err=$("#cp-err");if(a!==b){err.textContent="Les deux mots de passe sont différents.";return}
@@ -988,7 +988,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   const b=e.target.closest("[data-act]");if(!b)return;if(b.dataset.act==="openEleve"&&e.target.closest(".noclk"))return;
   const a=b.dataset.act,i=+b.dataset.i;
   if(a==="retryNow"){retryNow();return}
-  if(a==="iaStop"){import("./ia.js?v=2026.11.30-8").then(ia=>ia.annulerIA()).catch(()=>{});return}
+  if(a==="iaStop"){import("./ia.js?v=2026.11.30-9").then(ia=>ia.annulerIA()).catch(()=>{});return}
   if(/^(cr|mAddBloc|mPaste)/.test(a)&&crClick(a,b))return;
   if(/^(co|cc)[A-Z]/.test(a)&&coClick(a,b))return;
   if(/^cp[A-Z]/.test(a)&&cpClick(a,b))return;
@@ -1223,7 +1223,7 @@ else{render();
    ==================================================================== */
 let MODBASE=null,IAKEY="",MOD=null,MODDOC=null,PREVIEW=false,modeles=[],modeleEdit=null,modeleHist=[],iaBusy=false,actsList=[],iaDraft="",iaFile=null,iaOpen=false;
 const G_TYPES={texte:"Texte",texte_long:"Texte long",nombre:"Nombre",temps:"Temps",choix:"Choix",case:"Case à cocher",echelle:"Échelle",compteur:"Compteur",tableau:"Tableau",passages:"Temps de passage",exercices:"Exercices (WOD)",resume:"Résumé du WOD",grille:"Tableau à double entrée (note)",calcul:"Calcul automatique (total…)",pseudo:"Pseudo (rempli automatiquement)"};
-const AGG_FR={moyenne:"moyenne",somme:"somme",max:"maximum",min:"minimum",nombre:"nombre de lignes",dernier:"dernière valeur",ecart_premier_dernier:"écart entre première et dernière valeur"};
+const AGG_FR={moyenne:"moyenne",somme:"somme",max:"maximum",min:"minimum",nombre:"nombre de lignes",dernier:"dernière valeur",ecart_premier_dernier:"écart entre première et dernière valeur",compte:"nombre de fois une réponse",part:"pourcentage d'une réponse (%)"};
 const MES_FR={proportion_dans_cible:"part des tours dans le temps visé",nb_hors_cible:"tours hors du temps visé",norep:"total des NO REP",adaptations:"paramètres adaptés",termine:"séance terminée",temps_total:"temps total"};
 const idOk=s=>norm(s).replace(/[^a-z0-9_]+/g,"_").replace(/^_+|_+$/g,"").slice(0,40)||"x";
 /* --- Cross training CA5 : carnet de référence exprimé avec le moteur commun --- */
@@ -1343,7 +1343,7 @@ function normModele(m){m=m&&typeof m==="object"?clone(m):{};
       if(type==="grille"){Object.assign(f,normGrille(C));f.requis=false;f.coach=false}
       if(type==="resume"){const r=C.src&&typeof C.src==="object"?C.src:{};f.src={exos:String(r.exos||""),tours:String(r.tours||""),temps:String(r.temps||"")};f.requis=false}
       if(type==="grille")f.coach=false;
-      if(type==="calcul"){f.op=CALC_OPS[C.op]?C.op:"somme";f.src=(Array.isArray(C.src)?C.src:[]).filter(x=>x&&x.champ).map(x=>x.colonne?{champ:String(x.champ),colonne:String(x.colonne)}:{champ:String(x.champ)}).slice(0,30);f.requis=false;f.coach=false}
+      if(type==="calcul"){f.op=CALC_OPS[C.op]?C.op:"somme";if(f.op==="formule")f.expr=String(C.expr||"").slice(0,200);f.src=(Array.isArray(C.src)?C.src:[]).filter(x=>x&&x.champ).map(x=>x.colonne?{champ:String(x.champ),colonne:String(x.colonne)}:{champ:String(x.champ)}).slice(0,30);f.requis=false;f.coach=false}
       if(type==="texte"&&estNomEleve(f.label)){f.type="pseudo";f.qui=estNomJuge(f.label)||f.coach?"juge":"eleve"}
       if(f.type==="pseudo"){f.qui=C.qui==="juge"||f.qui==="juge"?"juge":"eleve";f.coach=f.qui==="juge";f.requis=false}
       sec.champs.push(f)});
@@ -1376,12 +1376,28 @@ function normModele(m){m=m&&typeof m==="object"?clone(m):{};
   if(out.groupeMax<out.groupeMin)out.groupeMax=out.groupeMin;
   const gb=normGabarit(m.gabarit);if(gb){out.gabarit=gb;if(!m.partage)out.partage="coach"}
   const vs=normVersions(m.versions);if(vs)out.versions=vs;
+  out.arrondi=["proche","frequent"].includes(m.arrondi)?m.arrondi:"bas";
   const jg=m.juge&&typeof m.juge==="object"?m.juge:{};out.juge={max:Number.isFinite(+jg.max)&&+jg.max>0?Math.min(100,+jg.max):4,perte:Number.isFinite(+jg.perte)&&+jg.perte>=0?Math.min(100,+jg.perte):1};
   return out}
 
 /* ===== Case « Calcul automatique » (2026.11.20-12) et case « Pseudo » (2026.11.20-11) ===== */
-const CALC_OPS={somme:"Somme (total)",moyenne:"Moyenne",max:"Plus grande valeur",min:"Plus petite valeur",nombre:"Nombre de cases remplies"};
-const CALC_SYM={somme:" + ",moyenne:" , ",max:" , ",min:" , ",nombre:" , "};
+const CALC_OPS={somme:"Somme (total)",moyenne:"Moyenne",max:"Plus grande valeur",min:"Plus petite valeur",nombre:"Nombre de cases remplies",formule:"Formule libre (A, B, C…)"};
+/* 2026.11.30-8 : formule libre. Lettres A, B, C… = cases utilisées dans l'ordre de la page. + − × / ^ ( ), comparaisons < > <= >= = <>,
+   fonctions MIN(…;…) MAX(…;…) ABS(x) ARRONDI(x;n) SI(condition;alors;sinon). Virgule décimale acceptée. Jamais d'eval. */
+function fxEval(expr,vars){const s=String(expr||"").replace(/×/g,"*").replace(/÷/g,"/").replace(/−/g,"-").replace(/,/g,".").replace(/\s+/g,"").toUpperCase();let i=0;if(!s)return NaN;
+  const P=()=>{if(s[i]==="("){i++;const v=E();if(s[i]!==")")throw 0;i++;return v}if(s[i]==="-"){i++;return-Pw()}if(s[i]==="+"){i++;return Pw()}
+    let m=/^\d+(\.\d+)?|^\.\d+/.exec(s.slice(i));if(m){i+=m[0].length;return+m[0]}
+    m=/^[A-Z]+/.exec(s.slice(i));if(!m)throw 0;const w=m[0];i+=w.length;
+    if(s[i]==="("){i++;const a=[E()];while(s[i]===";"){i++;a.push(E())}if(s[i]!==")")throw 0;i++;
+      switch(w){case"MIN":return Math.min(...a);case"MAX":return Math.max(...a);case"ABS":return Math.abs(a[0]);case"ARRONDI":{const k=10**Math.round(a[1]||0);return Math.round(a[0]*k)/k}case"SI":return a[0]?a[1]:(a[2]??0);default:throw 0}}
+    if(w.length!==1)throw 0;const v=vars[w.charCodeAt(0)-65];if(v===undefined)throw 0;return v};
+  const Pw=()=>{let b=P();if(s[i]==="^"){i++;b=Math.pow(b,Pw())}return b};
+  const T=()=>{let v=Pw();while(s[i]==="*"||s[i]==="/"){const o=s[i++],w=Pw();v=o==="*"?v*w:v/w}return v};
+  const A=()=>{let v=T();while(s[i]==="+"||s[i]==="-"){const o=s[i++],w=T();v=o==="+"?v+w:v-w}return v};
+  const E=()=>{const v=A(),m=/^(<=|>=|<>|<|>|=)/.exec(s.slice(i));if(!m)return v;i+=m[0].length;const w=A();return+({"<":v<w,">":v>w,"<=":v<=w,">=":v>=w,"=":v===w,"<>":v!==w}[m[0]])};
+  try{const v=E();return i===s.length&&Number.isFinite(v)?v:NaN}catch(e){return NaN}}
+const fxOk=(expr,n)=>Number.isFinite(fxEval(expr,Array.from({length:Math.max(n,1)},(_,k)=>1.37+k)))||Number.isFinite(fxEval(expr,Array.from({length:Math.max(n,1)},()=>0)));
+const CALC_SYM={somme:" + ",moyenne:" , ",max:" , ",min:" , ",nombre:" , ",formule:" , "};
 function gCalcVals(M,s,f,depth){const out=[];if((depth||0)>5)return out;
   for(const o of f.src||[]){const g=gField(M,o.champ);if(!g)continue;let v;const raw=gVal(s,o.champ);
     if(g.type==="calcul")v=gCalc(M,s,g,(depth||0)+1);
@@ -1391,17 +1407,25 @@ function gCalcVals(M,s,f,depth){const out=[];if((depth||0)>5)return out;
     else{if(raw===""||raw==null)continue;v=gSource(M,s,{champ:o.champ})}
     if(Number.isFinite(v))out.push(v)}
   return out}
-function gCalc(M,s,f,depth){const v=gCalcVals(M,s,f,depth);if(f.op==="nombre")return v.filter(x=>x).length;if(!v.length)return NaN;
+function gCalcPos(M,s,f,depth){return(f.src||[]).map(o=>{const g=gField(M,o.champ);if(!g)return NaN;const raw=gVal(s,o.champ);
+  if(g.type==="calcul")return gCalc(M,s,g,(depth||0)+1);if(g.type==="case")return raw?1:0;if(g.type==="choix")return raw===""||raw==null?NaN:choixVal(g,raw);
+  if(g.type==="tableau")return o.colonne?gSource(M,s,{champ:o.champ,colonne:o.colonne,agg:"somme"}):NaN;return raw===""||raw==null?NaN:gSource(M,s,{champ:o.champ})})}
+function gCalc(M,s,f,depth){if(f.op==="formule"){if((depth||0)>5)return NaN;const v=fxEval(f.expr,gCalcPos(M,s,f,depth));return Number.isFinite(v)?Math.round(v*100)/100:NaN}
+  const v=gCalcVals(M,s,f,depth);if(f.op==="nombre")return v.filter(x=>x).length;if(!v.length)return NaN;
   switch(f.op){case"moyenne":return Math.round(v.reduce((a,b)=>a+b,0)/v.length*100)/100;case"max":return Math.max(...v);case"min":return Math.min(...v);default:return Math.round(v.reduce((a,b)=>a+b,0)*100)/100}}
 function gCalcHTML(M,s,f,lab){const v=gCalc(M,s,f),names=(f.src||[]).map(o=>{const g=gField(M,o.champ);if(!g)return"";const c=o.colonne&&g.colonnes?(g.colonnes.find(k=>k.id===o.colonne)||{}).label:"";return c?`${g.label} (${c})`:g.label}).filter(Boolean);
   return`<div class="f"><span class="mlab">${lab}</span><div class="calc-v">${Number.isFinite(v)?`<b>${fmtN(v)}</b>${f.unite?` <span class="hint">${esc(f.unite)}</span>`:""}`:"<span class=\"hint\">–</span>"}</div>
-    <div class="hint">🧮 Calculé automatiquement${f.op!=="somme"?` (${esc(CALC_OPS[f.op].toLowerCase())})`:""}${names.length?" : "+esc(names.join(CALC_SYM[f.op]||" + ")):" — aucune case choisie"}</div></div>`}
+    <div class="hint">🧮 Calculé automatiquement${f.op==="formule"?` : ${esc(f.expr||"")}${names.length?" ("+esc(names.map((n,k)=>String.fromCharCode(65+k)+" = "+n).join(", "))+")":""}`:`${f.op!=="somme"?` (${esc(CALC_OPS[f.op].toLowerCase())})`:""}${names.length?" : "+esc(names.join(CALC_SYM[f.op]||" + ")):" — aucune case choisie"}`}</div></div>`}
 function mCalcEd(M,p,si,fi,f){const self=M.sections[si].id+"."+f.id,on=new Set((f.src||[]).map(o=>o.champ+(o.colonne?"#"+o.colonne:"")));
   const opts=[];M.sections.forEach(S=>S.champs.forEach(c=>{const q=S.id+"."+c.id;if(q===self)return;
     if(["nombre","compteur","echelle","choix","case","temps","calcul","grille"].includes(c.type))opts.push([q,`${S.titre} › ${c.label}`]);
     if(c.type==="tableau")(c.colonnes||[]).filter(k=>k.type==="nombre"||k.type==="temps").forEach(k=>opts.push([q+"#"+k.id,`${S.titre} › ${c.label} › colonne « ${k.label} »`]))}));
   return`${mSel(p+".op",f.op||"somme",Object.entries(CALC_OPS),"Calcul","data-rerender")}
   <div class="f"><span class="mlab">Cases utilisées</span><div class="mchecks">${opts.map(([v,l])=>`<label><input type="checkbox" data-mgsrc="${p}" value="${esc(v)}" ${on.has(v)?"checked":""}> ${esc(l)}</label>`).join("")||'<span class="hint">Ajoutez d\'abord des cases nombre, compteur, échelle ou liste déroulante.</span>'}</div></div>
+  ${f.op==="formule"?`<div class="f">${mIn(p+".expr",f.expr||"",'placeholder="ex. (A + B) / 2   ·   SI(A >= 10; 4; 2)" autocomplete="off" spellcheck="false"',"Formule")}
+    <div class="hint">${(f.src||[]).length?(f.src||[]).map((o,k)=>{const g=gField(M,o.champ);const c=o.colonne&&g&&g.colonnes?(g.colonnes.find(x=>x.id===o.colonne)||{}).label:"";return`<b>${String.fromCharCode(65+k)}</b> = ${esc(g?g.label+(c?" ("+c+")":""):"?")}`}).join(" · "):"Cochez d'abord les cases utilisées : elles deviennent A, B, C… dans l'ordre de la page."}</div>
+    ${f.expr&&!fxOk(f.expr,(f.src||[]).length)?'<div class="err" style="display:block">⚠️ Formule incorrecte : vérifiez les lettres, les parenthèses et les « ; » entre les nombres d\'une fonction.</div>':""}
+    <div class="hint">Opérations + − * / ^ ( ) · comparaisons &lt; &gt; &lt;= &gt;= = &lt;&gt; (vrai = 1) · MIN(A;B) MAX(A;B) ABS(A) ARRONDI(A;1) SI(A&gt;=10;4;2)</div></div>`:""}
   <button class="btn small" data-act="mCalcAbove" data-si="${si}" data-fi="${fi}" style="justify-self:start">↑ Toutes les cases au-dessus dans cette partie</button>
   <p class="hint" style="margin:0">Une liste déroulante vaut le dernier nombre de son texte (« ★★★ (3 étoiles) » → 3), sinon son rang ; une case cochée vaut 1. Jamais saisie par l'élève.</p>`}
 function mCalcAbove(si,fi){mutDraft(M=>{const S=M.sections[si],f=S.champs[fi];f.src=S.champs.slice(0,fi).filter(c=>["nombre","compteur","echelle","choix","case","calcul"].includes(c.type)).map(c=>({champ:S.id+"."+c.id}))})}
@@ -1430,6 +1454,7 @@ function gSource(M,s,src){const f=gField(M,src.champ);if(!f)return NaN;if(f.type
       case"nb_hors_cible":return isNaN(c)||!T.some(t=>num(t&&t.passage)>0)?NaN:n-inT;
       default:return isNaN(c)||!T.some(t=>num(t&&t.passage)>0)?NaN:inT/n}}
   if(f.type==="tableau"){const rows=Array.isArray(v)?v:[],col=(f.colonnes||[]).find(c=>c.id===src.colonne);
+    if((src.agg==="compte"||src.agg==="part")&&col){const w=norm(String(src.valeur??"")),pl=rows.filter(r=>r&&r[col.id]!==""&&r[col.id]!=null),k=pl.filter(r=>norm(String(r[col.id]))===w).length;return src.agg==="compte"?k:pl.length?Math.round(k/pl.length*1000)/10:NaN}
     if(src.agg==="nombre")return rows.filter(r=>r&&Object.values(r).some(x=>x!==""&&x!=null)).length;
     if(!col)return NaN;const vals=rows.map(r=>col.type==="temps"?parseT(r&&r[col.id]):num(r&&r[col.id])).filter(x=>!isNaN(x));if(!vals.length)return NaN;
     switch(src.agg){case"somme":return vals.reduce((a,b)=>a+b,0);case"max":return Math.max(...vals);case"min":return Math.min(...vals);case"dernier":return vals[vals.length-1];
@@ -1458,13 +1483,19 @@ function gDegree(M,s,cr,profil){const c=cr.calcul||{type:"autoeval"};
   if(c.type==="ecart"){const cb=gRef(M,s,c.cible);if(isNaN(cb))return null;x=Math.abs(x-cb);return x<=c.seuils[0]?4:x<=c.seuils[1]?3:x<=c.seuils[2]?2:1}
   if(c.sens==="bas")return x<=c.seuils[0]?4:x<=c.seuils[1]?3:x<=c.seuils[2]?2:1;
   return x>=c.seuils[0]?4:x>=c.seuils[1]?3:x>=c.seuils[2]?2:1}
+/* 2026.11.30-8 : degré AFL2 / AFL3 du carnet quand plusieurs critères : arrondi inférieur (défaut), au plus proche, ou degré le plus fréquent */
+const ARRONDI_FR={bas:"Moyenne des critères, arrondie au degré inférieur",proche:"Moyenne des critères, arrondie au plus proche",frequent:"Degré le plus fréquent parmi les critères"};
+function aflDeg(M,ds){const moy=ds.reduce((a,b)=>a+b,0)/ds.length;
+  if(M&&M.arrondi==="proche")return Math.max(1,Math.min(4,Math.round(moy)));
+  if(M&&M.arrondi==="frequent"){const c=[0,0,0,0,0];ds.forEach(d=>c[d]++);let b=ds[0];for(let d=1;d<=4;d++)if(c[d]>c[b]||(c[d]===c[b]&&Math.abs(d-moy)<Math.abs(b-moy)))b=d;return b}
+  return Math.max(1,Math.floor(moy))}
 function gCorrect(M,s,profil){const rep=REPART[(profil&&profil.repartition)||"4-4"];
   const R=M.criteres.map(cr=>{if(cr.calcul&&cr.calcul.type==="grille"){const f=gField(M,cr.calcul.champ),g=gGrille(M,s,f);return{cr,deg:g&&g.note!=null?g.deg:null,val:g&&g.note!=null?g.note:null,vmax:f?grilleMax(f):0}}return{cr,deg:gDegree(M,s,cr,profil)}});
   const a1=R.filter(x=>x.cr.afl==="AFL1"),pts=a1.reduce((a,x)=>a+(x.vmax!==undefined?(x.val||0):x.deg?x.cr.points[x.deg-1]:0),0),pmax=a1.reduce((a,x)=>a+(x.vmax!==undefined?x.vmax:Math.max(...x.cr.points)),0);
   const B=M.bareme.afl1;let n1=0;
   if(B.table&&B.table.length){const t=B.table.slice().sort((a,b)=>a.pts-b.pts);t.forEach(r=>{if(pts>=r.pts)n1=r.note})}else n1=pmax?pts/pmax*B.max:0;
   n1=Math.max(0,Math.min(B.max,Math.round(n1*10)/10));
-  const aflPts=(afl,max)=>{const L=R.filter(x=>x.cr.afl===afl);if(!L.length||L.some(x=>!x.deg))return{d:null,p:0};const d=Math.floor(L.reduce((a,x)=>a+x.deg,0)/L.length);return{d,p:max*d/4}};
+  const aflPts=(afl,max)=>{const L=R.filter(x=>x.cr.afl===afl);if(!L.length||L.some(x=>!x.deg))return{d:null,p:0};const d=aflDeg(M,L.map(x=>x.deg));return{d,p:max*d/4}};
   const A2=aflPts("AFL2",rep[0]),A3=aflPts("AFL3",rep[1]);
   return{R,pts,pmax,n1,max1:B.max,a2:A2,a3:A3,rep,tot:n1+A2.p+A3.p,complete:R.every(x=>x.deg)}}
 function gMissing(M,s){const m=[];M.sections.forEach(S=>S.champs.forEach(f=>{
@@ -2200,13 +2231,54 @@ function blankModele(){return{titre:"Nouvelle activité",ca:"",apsa:"",descripti
 function leaveEditor(){PREVIEW=false;const d=modeleEdit&&modeleEdit.dossier;modeleEdit=null;if(d)openDossierEd(d);else openDossiers()}
 function startEditor(doc){iaDraft="";iaFile=null;iaOpen=false;const pub=doc.modele?normModele(doc.modele):null,draft=normModele(doc.brouillon||doc.modele||blankModele());
   modeleEdit={dossier:doc.dossier||(dossierCtx&&route.name!=="carnet"?dossierCtx.id:null),id:doc.id||null,fixedId:doc.fixedId||null,builtin:!!doc.builtin,draft,pub,statut:pub&&doc.statut!=="brouillon"?"publie":"brouillon",publieLe:doc.publieLe||null,dirty:!doc.id&&!doc.builtin,tab:"seance"};
-  modeleHist=[];ficheOpen=null;setPreview();go("modele");loadFiches(true).then(()=>{if(route.name==="modele")rerenderKeep()})}
+  modeleHist=[];ficheOpen=null;FFM={on:false,sel:null};setPreview();go("modele");loadFiches(true).then(()=>{if(route.name==="modele")rerenderKeep()})}
 function setPreview(){MOD=normModele(modeleEdit.draft);PREVIEW=true;RO=false;carnetId=null;carnetDoc=null;const s={id:"apercu",ordre:1,date:today(),valide:false,epreuve:false,theme:MOD.themes[0]&&MOD.themes[0].id||"",valeurs:{},autoeval:{}};gEnsure(MOD,s);data={profil:{projet:"",repartition:"4-4"},seances:[s]};cur=s.id;if(modeleEdit&&modeleEdit.tab==="apercu")sbxSetup();else SBX=null}
 const SB=()=>modeleEdit&&modeleEdit.statut==="brouillon";
 function mIn(path,val,attrs="",label=""){return`<label class="f">${label}<input data-m="${path}" value="${esc(val??"")}" ${attrs}></label>`}
 function mTa(path,val,label,attrs=""){return`<label class="f">${label}<textarea data-m="${path}" ${attrs}>${esc(val??"")}</textarea></label>`}
 function mSel(path,val,opts,label,attrs=""){return`<label class="f">${label}<select data-m="${path}" ${attrs}>${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(val)?"selected":""}>${esc(l)}</option>`).join("")}</select></label>`}
 function allFields(M,types){const out=[];M.sections.forEach(S=>S.champs.forEach(f=>{if(!types||types.includes(f.type))out.push([S.id+"."+f.id,`${S.titre} › ${f.label}`])}));return out}
+/* 2026.11.30-8 : à quoi sert une case ? (critères qui la lisent, directement ou via une case calcul / tableau à double entrée) */
+function critPathsOf(c){const k=c.calcul||{},o=[];if(k.source){o.push(k.source.champ);if(k.source.cible&&typeof k.source.cible==="object")o.push(k.source.cible.champ)}
+  if(k.cible&&typeof k.cible==="object")o.push(k.cible.champ);if(k.champ)o.push(k.champ);(k.champs||[]).forEach(x=>o.push(x));if(k.condition&&k.condition.champ)o.push(k.condition.champ);return o.filter(Boolean)}
+function fieldFeeds(M,q){const out=[];M.sections.forEach(S=>S.champs.forEach(f=>{const src=f.type==="calcul"?f.src||[]:f.type==="grille"?[...((f.lignes||{}).src||[]),...((f.colonnes||{}).src||[])]:[];if(src.some(x=>x.champ===q))out.push(S.id+"."+f.id)}));return out}
+function caseUses(M,q,seen){seen=seen||new Set();if(seen.has(q))return[];seen.add(q);const r=[];M.criteres.forEach(c=>{if(critPathsOf(c).includes(q))r.push({c,via:null})});
+  fieldFeeds(M,q).forEach(p=>caseUses(M,p,seen).forEach(u=>r.push({c:u.c,via:u.via||p})));const d=new Set();return r.filter(u=>!d.has(u.c.id)&&d.add(u.c.id))}
+const CASE_NOTEE=f=>!["pseudo","resume"].includes(f.type);
+function mUsesHTML(M,S,f){if(!CASE_NOTEE(f))return"";const q=S.id+"."+f.id,U=caseUses(M,q);
+  return`<div class="m-uses${U.length?"":" warn"}">${U.length?`📊 Compte pour : ${U.map(u=>`<button class="m-use" data-act="mGoCrit" data-k="${esc(u.c.id)}"><span class="chip">${u.c.afl}</span> ${esc(u.c.label)}${u.via?` <small>via ${esc((gField(M,u.via)||{}).label||"")}</small>`:""}</button>`).join("")}`:"⚠️ Cette case ne compte pour aucune note."}
+    <button class="btn small${U.length?" ghost":""}" data-act="mCritFrom" data-q="${esc(q)}">+ Critère avec cette case</button></div>`}
+/* Critère pré-réglé à partir d'une case : le prof n'a plus qu'à ajuster les seuils */
+function critFromCase(M,q){const f=gField(M,q);if(!f)return null;const k={id:newId("k"),afl:"AFL1",label:f.label||"Critère",descripteurs:["","","",""],points:[1,2,3,4]};
+  const nums=["nombre","compteur","echelle","calcul","temps","choix"];
+  if(nums.includes(f.type)){let sl=[3,2,1];if(f.type==="echelle"){const a=f.min??1,b=f.max??10,e=(b-a)/4;sl=[a+3*e,a+2*e,a+e].map(x=>Math.round(x*10)/10)}
+    if(f.type==="choix"&&(f.options||[]).length){const v=f.options.map(o=>choixVal(f,o)).filter(Number.isFinite).sort((x,y)=>y-x);if(v.length>=3)sl=[v[0],v[1],v[2]]}
+    k.calcul={type:"seuils",source:{champ:q},seuils:sl,sens:"haut"}}
+  else if(f.type==="tableau"){const ch=(f.colonnes||[]).find(c=>c.type==="choix"&&(c.options||[]).length),nb=(f.colonnes||[]).find(c=>c.type==="nombre"||c.type==="temps");
+    k.calcul=ch?{type:"seuils",source:{champ:q,colonne:ch.id,agg:"part",valeur:ch.options[0]},seuils:[75,50,25],sens:"haut"}:nb?{type:"seuils",source:{champ:q,colonne:nb.id,agg:"moyenne"},seuils:[3,2,1],sens:"haut"}:{type:"complet",champs:[q],seuils:[1,.85,.5]}}
+  else if(f.type==="passages")k.calcul={type:"rythme",source:{champ:q,cible:60,tolerance:5}};
+  else if(f.type==="grille")k.calcul={type:"grille",champ:q};
+  else if(f.type==="exercices"&&M.themes.length)k.calcul={type:"reperes",source:{champ:q},min:3};
+  else k.calcul={type:"complet",champs:[q],seuils:[1,.85,.5]};
+  return k}
+function mGoCrit(id){setTimeout(()=>{const el=document.getElementById("mk-"+id);if(el){el.scrollIntoView({behavior:"smooth",block:"center"});el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),1400)}},80)}
+/* Constats envoyés à l'IA avec la demande du prof (2026.11.30-8) */
+function mDiag(M){const o=[];M.sections.forEach(S=>S.champs.forEach(f=>{const q=S.id+"."+f.id;if(CASE_NOTEE(f)&&!["texte","texte_long"].includes(f.type)&&!caseUses(M,q).length)o.push(`la case « ${f.label} » (${q}, ${f.type}${f.coach?", remplie par le coach":""}) ne compte pour aucune note`);
+    if(f.type==="calcul"&&!(f.src||[]).length)o.push(`la case calcul « ${f.label} » (${q}) n'a aucune case source`);if(f.type==="calcul"&&f.op==="formule"&&!fxOk(f.expr,(f.src||[]).length))o.push(`la formule de « ${f.label} » (${q}) est incorrecte : ${f.expr||"vide"}`)}));
+  ["AFL1","AFL2","AFL3"].forEach(a=>{if(!M.criteres.some(c=>c.afl===a))o.push(`aucun critère pour ${a}`)});
+  M.criteres.forEach(c=>{if(c.afl==="AFL1"&&c.calcul.type==="autoeval")o.push(`le critère AFL1 « ${c.label} » est en autoévaluation`)});
+  if(M.gabarit){const P=ffPrep(M.gabarit);M.sections.forEach(S=>S.champs.forEach(f=>{if(f.type!=="resume"&&!P.paths.includes(S.id+"."+f.id))o.push(`la case « ${f.label} » n'a pas de place dans la mise en page (affichée sous la fiche)`)}));P.paths.forEach(q=>{if(!gField(M,q))o.push(`la mise en page cite une case qui n'existe plus : ${q}`)})}
+  return o.slice(0,30)}
+/* Résumé de la notation (onglet Critères) */
+function mResume(M){const fx={autoeval:"✋ autoévaluation de l'élève",grille:"🧮 tableau à double entrée"},how=c=>fx[c.calcul.type]||"🤖 calcul automatique";
+  const L=["AFL1","AFL2","AFL3"].map(a=>{const C=M.criteres.filter(c=>c.afl===a);const pm=a==="AFL1"?C.reduce((x,c)=>x+(c.calcul.type==="grille"?0:Math.max(...c.points)),0):0;
+    return`<div class="m-res-afl"><div class="row" style="gap:6px"><span class="chip">${a}</span><strong>${a==="AFL1"?`sur ${M.bareme.afl1.max}`:"degré D1 à D4"}</strong>${a==="AFL1"&&pm?`<span class="hint">· ${fmtN(pm)} points de critères</span>`:""}</div>
+      ${C.length?`<ul>${C.map(c=>`<li><button class="m-use" data-act="mGoCrit" data-k="${esc(c.id)}">${esc(c.label)}</button> <span class="hint">${how(c)}</span>${c.calcul.type!=="autoeval"&&!critPathsOf(c).length?' <b class="m-bad">⚠️ aucune case choisie</b>':""}</li>`).join("")}</ul>`:`<p class="m-bad" style="margin:4px 0 0">⚠️ Aucun critère : ${a==="AFL1"?"pas de note AFL1 dans le carnet.":"seul votre degré compte (écran Corriger)."}</p>`}</div>`}).join("");
+  const orph=[];M.sections.forEach(S=>S.champs.forEach(f=>{if(CASE_NOTEE(f)&&!["texte","texte_long"].includes(f.type)&&!caseUses(M,S.id+"."+f.id).length)orph.push([S,f])}));
+  return`<section class="card stack m-res" style="gap:10px"><h3>📋 Résumé de la notation</h3>${L}
+    ${orph.length?`<div class="m-uses warn" style="display:block"><b>${orph.length} case${orph.length>1?"s":""} de mesure ne compte${orph.length>1?"nt":""} pour aucune note :</b><div class="row" style="gap:6px;margin-top:6px">${orph.map(([S,f])=>`<button class="btn small" data-act="mCritFrom" data-q="${esc(S.id+"."+f.id)}">+ ${esc(f.label)}</button>`).join("")}</div><div class="hint" style="margin-top:4px">Touchez une case pour créer le critère qui la note (vous réglerez ensuite les seuils).</div></div>`:""}
+    ${mSel("arrondi",M.arrondi||"bas",Object.entries(ARRONDI_FR),"Degré AFL2 et AFL3 du carnet quand il y a plusieurs critères")}
+    <p class="hint" style="margin:-4px 0 0">Dans l'écran Corriger, le degré que vous touchez remplace toujours celui du carnet.</p></section>`}
 function mFieldEd(M,si,fi,f){const p=`sections.${si}.champs.${fi}`;let extra="";
   if(f.type==="choix")extra=mIn(p+".options",(f.options||[]).join(", "),'data-mt="list"',"Choix proposés (séparés par des virgules)");
   if(f.type==="echelle")extra=`<div class="grid2">${mIn(p+".min",f.min,'data-mt="num" inputmode="numeric"',"De")}${mIn(p+".max",f.max,'data-mt="num" inputmode="numeric"',"À")}</div>`;
@@ -2223,7 +2295,7 @@ function mFieldEd(M,si,fi,f){const p=`sections.${si}.champs.${fi}`;let extra="";
   return`<div class="mfield" id="mf-${esc(M.sections[si].id)}-${esc(f.id)}"><div class="mf-h"><span class="chip">${esc(G_TYPES[f.type]||f.type)}</span><span class="spacer"></span>
     <button class="btn ghost small" data-act="mUpChamp" data-si="${si}" data-fi="${fi}" aria-label="Monter">↑</button><button class="btn ghost small" data-act="mDownChamp" data-si="${si}" data-fi="${fi}" aria-label="Descendre">↓</button><button class="btn ghost small danger" data-act="mDelChamp" data-si="${si}" data-fi="${fi}" aria-label="Supprimer la case">✕</button></div>
     <div class="grid2">${mIn(p+".label",f.label,"","Intitulé")}${mSel(p+".type",f.type,Object.entries(G_TYPES),"Type de case","data-rerender")}</div>
-    ${extra}
+    ${extra}${mUsesHTML(M,M.sections[si],f)}
     ${M.partage==="coach"&&!["resume","calcul","pseudo","grille"].includes(f.type)?`<label class="row" style="gap:8px;font-weight:600"><input type="checkbox" data-m="${p}.coach" data-mt="bool" ${f.coach?"checked":""} style="width:20px;height:20px"> 📣 Remplie par le coach</label>`:""}
     <details class="madv"><summary>Plus d'options</summary><div class="stack" style="gap:8px;margin-top:8px"><div class="grid2">${mIn(p+".unite",f.unite,"","Unité (facultatif)")}${mIn(p+".aide",f.aide,"","Aide pour l'élève")}</div>
     <label class="row" style="gap:8px;font-weight:600"><input type="checkbox" data-m="${p}.requis" data-mt="bool" ${f.requis?"checked":""} style="width:20px;height:20px"> Obligatoire pour valider</label></div></details></div>`}
@@ -2231,7 +2303,8 @@ function mCritEd(M,ci,c){const p=`criteres.${ci}`,cal=c.calcul||{type:"autoeval"
   let cfg="";const srcF=cal.source&&gField(M,cal.source.champ);
   if(cal.type==="seuils"||cal.type==="ecart"){
     cfg+=mSel(p+".calcul.source.champ",cal.source&&cal.source.champ||"",[["","— choisir une case —"],...nums],"Case mesurée","data-rerender");
-    if(srcF&&srcF.type==="tableau")cfg+=`<div class="grid2">${mSel(p+".calcul.source.colonne",cal.source.colonne||"",[["","—"],...(srcF.colonnes||[]).map(x=>[x.id,x.label])],"Colonne")}${mSel(p+".calcul.source.agg",cal.source.agg||"moyenne",Object.entries(AGG_FR),"Calcul")}</div>`;
+    if(srcF&&srcF.type==="tableau")cfg+=`<div class="grid2">${mSel(p+".calcul.source.colonne",cal.source.colonne||"",[["","—"],...(srcF.colonnes||[]).map(x=>[x.id,x.label])],"Colonne")}${mSel(p+".calcul.source.agg",cal.source.agg||"moyenne",Object.entries(AGG_FR),"Calcul","data-rerender")}</div>${(()=>{if(!["compte","part"].includes(cal.source.agg))return"";const col=(srcF.colonnes||[]).find(x=>x.id===cal.source.colonne);
+      return col&&col.type==="choix"&&(col.options||[]).length?mSel(p+".calcul.source.valeur",cal.source.valeur||"",[["","— choisir la réponse —"],...col.options.map(o=>[o,o])],"Réponse comptée"):mIn(p+".calcul.source.valeur",cal.source.valeur||"","","Réponse comptée (texte exact)")})()}`;
     if(srcF&&srcF.type==="passages"){const cb=cal.source.cible;cfg+=`<div class="grid2">${mSel(p+".calcul.source.mesure",cal.source.mesure||"proportion_dans_cible",Object.entries(MES_FR),"Mesure")}${mIn(p+".calcul.source.tolerance",cal.source.tolerance??5,'data-mt="num" inputmode="numeric"',"Tolérance (s)")}</div>
       <div class="grid2"><label class="f">Temps visé par tour<select data-mcible="${ci}" data-where="source" data-rerender>${[["num","Valeur fixe"],...allFields(M,["temps","nombre"])].map(([v,l])=>`<option value="${v}" ${(typeof cb==="object"&&cb&&cb.champ===v)||(v==="num"&&typeof cb!=="object")?"selected":""}>${esc(l)}</option>`).join("")}</select></label>${typeof cb!=="object"||!cb?mIn(p+".calcul.source.cible",cb??60,'data-mt="num" inputmode="numeric"',"Secondes"):"<span></span>"}</div>`}
     if(cal.type==="ecart"){const cb=cal.cible;cfg+=`<div class="grid2"><label class="f">Comparée à<select data-mcible="${ci}" data-where="calcul" data-rerender>${[["num","Valeur fixe"],...nums].map(([v,l])=>`<option value="${v}" ${(typeof cb==="object"&&cb&&cb.champ===v)||(v==="num"&&typeof cb!=="object")?"selected":""}>${esc(l)}</option>`).join("")}</select></label>${typeof cb!=="object"||!cb?mIn(p+".calcul.cible",cb??0,'data-mt="num" inputmode="decimal"',"Valeur"):"<span></span>"}</div>`}
@@ -2247,7 +2320,7 @@ function mCritEd(M,ci,c){const p=`criteres.${ci}`,cal=c.calcul||{type:"autoeval"
   if(cal.type==="reperes")cfg=`<div class="grid2">${mSel(p+".calcul.source.champ",cal.source&&cal.source.champ||"",[["","— choisir —"],...allFields(M,["exercices"])],"Exercices")}${mIn(p+".calcul.min",cal.min||3,'data-mt="num" inputmode="numeric"',"Exercices vérifiés")}</div><p class="hint" style="margin:0">Compare répétitions et % du 1RM aux repères du thème choisi (onglet Infos). D4 : tous conformes, puis un degré de moins par exercice hors repère.</p>`;
   if(cal.type==="grille"){const gs=allFields(M,["grille"]);cfg=`${mSel(p+".calcul.champ",cal.champ||"",[["","— choisir le tableau —"],...gs],"Tableau à double entrée","data-rerender")}<p class="hint" style="margin:0">${gs.length?"La note lue dans le tableau compte directement pour l'AFL1 (sur le maximum du tableau) ; les degrés D1 à D4 suivent la part de la note obtenue.":"Ajoutez d'abord un bloc « 🧮 Tableau à double entrée » dans une partie de la page."}</p>`}
   if(cal.type==="complet")cfg=`<div class="f"><span class="mlab">Cases à remplir</span><div class="mchecks">${allFields(M).map(([v,l])=>`<label><input type="checkbox" data-mcomplet="${ci}" value="${v}" ${(cal.champs||[]).includes(v)?"checked":""}> ${esc(l)}</label>`).join("")}</div></div>`;
-  return`<div class="mfield"><div class="mf-h"><span class="chip">${esc(c.afl)}</span><strong style="flex:1;min-width:0">${esc(c.label)}</strong><button class="btn ghost small danger" data-act="mDelCrit" data-ci="${ci}" aria-label="Supprimer le critère">✕</button></div>
+  return`<div class="mfield" id="mk-${esc(c.id)}"><div class="mf-h"><span class="chip">${esc(c.afl)}</span><strong style="flex:1;min-width:0">${esc(c.label)}</strong><button class="btn ghost small danger" data-act="mDelCrit" data-ci="${ci}" aria-label="Supprimer le critère">✕</button></div>
     <div class="grid2">${mSel(p+".afl",c.afl,[["AFL1","AFL1"],["AFL2","AFL2"],["AFL3","AFL3"]],"AFL","data-rerender")}${mIn(p+".label",c.label,"","Élément évalué")}</div>
     ${[0,1,2,3].map(d=>`<div class="mdeg"><span class="cell d${d+1}">D${d+1}</span><div class="stack" style="gap:4px">${mTa(`${p}.descripteurs.${d}`,c.descripteurs[d],"",'rows="2"')}${c.afl==="AFL1"?mIn(`${p}.conseils.${d}`,(c.conseils||[])[d]||"",'placeholder="Conseil affiché à l\'élève (facultatif)"',""):""}</div>${c.afl==="AFL1"?mIn(`${p}.points.${d}`,c.points[d],'data-mt="num" inputmode="decimal" style="width:70px"',"pts"):""}</div>`).join("")}
     ${mSel(p+".calcul.type",cal.type,[["autoeval","Autoévaluation de l'élève"],["seuils","Calcul automatique : seuils"],["ecart","Calcul automatique : écart à une valeur"],["complet","Calcul automatique : cases remplies"],["rythme","Calcul automatique : décrochage du rythme"],["reperes","Calcul automatique : repères du thème"],["grille","Calcul automatique : tableau à double entrée"]],"Correction","data-rerender")}${cfg}</div>`}
@@ -2272,7 +2345,7 @@ function vModele(){const E=modeleEdit,M=E.draft,sb=SB(),pubDate=(()=>{const p=E.
       <div class="stack" style="gap:10px;margin-top:10px">${S.champs.map((f,fi)=>mFieldEd(M,si,fi,f)).join("")}</div>
       <div style="margin-top:10px">${vBlocs(si)}</div></section>`).join("")+`<button class="btn" data-act="mAddSec">+ Ajouter une partie</button>`;
   if(E.tab==="seance")body=(M.gabarit?ffEdCard(M):"")+verEdCard(M)+body;
-  if(E.tab==="criteres")body=`<p class="hint" style="margin:0">Chaque critère a 4 degrés. Choisissez s'il est corrigé automatiquement à partir d'une case, ou par l'autoévaluation de l'élève.${M.criteres.length?"":" Aucun critère : le carnet n'est pas noté."}</p>`+M.criteres.map((c,ci)=>mCritEd(M,ci,c)).join("")+`<button class="btn" data-act="mAddCrit">+ Ajouter un critère</button>
+  if(E.tab==="criteres")body=mResume(M)+`<p class="hint" style="margin:0">Chaque critère a 4 degrés. Choisissez s'il est corrigé automatiquement à partir d'une case, ou par l'autoévaluation de l'élève.${M.criteres.length?"":" Aucun critère : le carnet n'est pas noté."}</p>`+M.criteres.map((c,ci)=>mCritEd(M,ci,c)).join("")+`<button class="btn" data-act="mAddCrit">+ Ajouter un critère</button>
     <details class="card madv"><summary>Barème AFL1 (note sur ${M.bareme.afl1.max}, proportionnelle par défaut)</summary><div style="margin-top:10px">${mIn("bareme.afl1.max",M.bareme.afl1.max,'data-mt="num" inputmode="numeric" style="max-width:120px"',"Note maximale")}
     <p class="hint">Table de conversion (facultative) : à partir de tant de points, la note vaut… Sans table, la note est proportionnelle aux points.</p>
     ${M.bareme.afl1.table.map((r,ri)=>`<div class="mcol">${mIn(`bareme.afl1.table.${ri}.pts`,r.pts,'data-mt="num" inputmode="decimal"',"Points ≥")}${mIn(`bareme.afl1.table.${ri}.note`,r.note,'data-mt="num" inputmode="decimal"',"Note")}<button class="btn ghost small" data-act="mDelRow" data-ri="${ri}" aria-label="Retirer">✕</button></div>`).join("")}<button class="btn small" data-act="mAddRow">+ Ligne</button></div></details>`;
@@ -2308,13 +2381,13 @@ async function iaGenerer(){const fv=id=>{const x=$(id);return x&&x.files?x.files
   if(mode==="phrase"&&consignes.length<8){err.textContent="Décrivez votre carnet en une ou deux phrases.";return}
   if((f1&&f1.size>15e6)||(f2&&f2.size>15e6)){err.textContent="Fichier trop lourd (15 Mo maximum chacun).";return}
   iaBusy=true;render();
-  try{const ia=await import("./ia.js?v=2026.11.30-8");const fichiers=[];
+  try{const ia=await import("./ia.js?v=2026.11.30-9");const fichiers=[];
     if(f1)fichiers.push({role:"referentiel",mime:f1.type||"application/pdf",base64:await fileToB64(f1)});
     if(f2)fichiers.push({role:"fiche",mime:f2.type||"application/pdf",base64:await fileToB64(f2)});
     let m;if(mode==="fidele"){const r=await ia.genererFicheFidele({fichiers,consignes,cle:IAKEY});m=r&&r.modele?r.modele:r;if(!r||!r.gabarit||!r.gabarit.html)throw new Error("Réponse de l'IA illisible.");m.gabarit=r.gabarit;if(r.versions&&!m.versions)m.versions=r.versions;m.partage=m.partage==="groupe"?"groupe":"coach";
       try{const pr=/pdf/i.test(f2.type)||/\.pdf$/i.test(f2.name)?await pdfParts(f2,()=>{}):{type:"images",parts:await imageParts(f2)};m.gabarit.ficheId=await fb.addFiche({profId:me.uid,activite:dossier?dossier.id:"",titre:"Fiche d'origine · "+String(m.titre||f2.name).slice(0,60),type:pr.type,origine:true},pr.parts)}catch(x){console.warn("fiche d'origine",x)}}
     else m=await ia.genererModele({fichiers,texte:texte.slice(0,60000),consignes,cle:IAKEY,mode});iaBusy=false;dosGen=false;startEditor({modele:null,brouillon:iaGrilleAfl(m)});toast("Ébauche prête : modifiez-la en bac à sable, puis publiez")}
-  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.30-8");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
+  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.30-9");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
 /* Après l'IA : un tableau à double entrée que rien ne lit donne la note de l'AFL1 (jamais une autoévaluation) — 2026.11.21-16 */
 function iaInfo(t){openModal(`<h3>✨ Ce que l'IA a fait</h3><p>${esc(t)}</p><p class="hint">Vérifiez dans l'aperçu, puis publiez. « ↶ Annuler » revient à la version d'avant.</p><div class="row"><span class="spacer"></span><button class="btn primary" data-mact="close">OK</button></div>`)}
 function iaGrilleAfl(m){if(!m||!Array.isArray(m.sections)||!Array.isArray(m.criteres))return m;
@@ -2325,8 +2398,8 @@ async function iaModifier(){const ta=$("#ia-req");if(ta)iaDraft=ta.value;const r
   const fl=iaFile||($("#ia-file")&&$("#ia-file").files[0])||null;if(fl&&fl.size>15e6){err.textContent="Fichier trop lourd (15 Mo maximum).";return}
   let fichiers=[];try{if(fl)fichiers=[{mime:fl.type||"application/pdf",base64:await fileToB64(fl)}]}catch(x){}
   iaBusy=true;rerenderKeep();
-  try{const ia=await import("./ia.js?v=2026.11.30-8");const g0=modeleEdit.draft.gabarit;const m=await ia.modifierModele(normModele(modeleEdit.draft),req,IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
-  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.30-8");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
+  try{const ia=await import("./ia.js?v=2026.11.30-9");const g0=modeleEdit.draft.gabarit;const dg=mDiag(normModele(modeleEdit.draft));const m=await ia.modifierModele(normModele(modeleEdit.draft),req+(dg.length?"\n\nCONSTATS AUTOMATIQUES DE L'APPLI (à corriger si la demande s'y rapporte) :\n- "+dg.join("\n- "):""),IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
+  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.30-9");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
 async function saveModele(quiet){const E=modeleEdit,M=normModele(E.draft);E.draft=M;
   try{if(E.id)await fb.updateModele(E.id,{titre:M.titre,ca:M.ca,brouillon:M,statut:E.statut});
     else if(E.fixedId){await fb.setModele(E.fixedId,{profId:me.uid,titre:M.titre,ca:M.ca,brouillon:M,modele:E.pub||null,statut:E.statut});E.id=E.fixedId}
@@ -2356,6 +2429,8 @@ function mClick(a,b){if(a==="mBlank"){startEditor({modele:null,brouillon:blankMo
     case"mDelCol":mutDraft(M=>M.sections[si].champs[fi].colonnes.splice(ci,1));return true;
     case"mAddCrit":mutDraft(M=>M.criteres.push({id:newId("k"),afl:"AFL1",label:"Nouveau critère",descripteurs:["","","",""],points:[1,2,3,4],calcul:{type:"autoeval"}}));return true;
     case"mDelCrit":mutDraft(M=>M.criteres.splice(ci,1));return true;
+    case"mCritFrom":{const k=critFromCase(modeleEdit.draft,b.dataset.q);if(!k)return true;modeleEdit.tab="criteres";mutDraft(M=>M.criteres.push(k));mGoCrit(k.id);toast("Critère créé : réglez l'AFL, les descripteurs et les seuils");return true}
+    case"mGoCrit":if(modeleEdit.tab!=="criteres"){modeleEdit.tab="criteres";setPreview();render()}mGoCrit(b.dataset.k);return true;
     case"mAddTheme":mutDraft(M=>M.themes.push({id:newId("t"),label:"Thème",desc:""}));return true;
     case"mDelTheme":mutDraft(M=>M.themes.splice(+b.dataset.ti,1));return true;
     case"mAddRow":mutDraft(M=>M.bareme.afl1.table.push({pts:0,note:0}));return true;
@@ -2572,7 +2647,7 @@ function vDossierEleve(){const d=dossier,its=dossierItems.filter(x=>x.t==="fiche
   <div class="dos-h"><button class="dos-back" data-nav="acts" aria-label="Retour">${IC.chev}</button><div><h1>Carnet d'entraînement</h1><p>EPS${k?" · Bac":""}</p></div><span class="spacer"></span><button class="dos-st" data-act="dosTab" data-t="res" aria-label="Mes résultats">${IC.bars}</button></div>
   ${vVueBanner(true)}
   <div class="dos-seg" role="tablist"><button role="tab" data-act="dosTab" data-t="act" aria-selected="${dosTab==="act"}"><span>${IC.cal}</span>Mes activités</button><button role="tab" data-act="dosTab" data-t="res" aria-selected="${dosTab==="res"}"><span>${IC.trophy}</span>Mes résultats</button></div>
-  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.30-8" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
+  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.30-9" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
   ${dosTab==="res"?qResItems(its)+coResItems(its)+(carnets.length||its.some(x=>x.kind==="co")?carnets.map(x=>`<div class="dl-it carnet"><span class="dl-ic">${IC.trophy}</span><div class="dl-t"><b>${esc(x.titre)}</b><small>Bilan et note de ton carnet</small></div><button class="dl-go" data-act="openBilan" data-a="${x.id}">Voir ${IC.arrow}</button></div>`).join(""):`<section class="ec-empty">Pas encore de carnet dans cette activité.</section>`)
     :(its.length?its.map(item).join(""):`<section class="ec-empty">Ton enseignant n'a encore rien déposé dans cette activité.</section>`)}</div>`}
 /* --- Prof : dossiers --- */
@@ -3096,7 +3171,7 @@ function vEcDocs(){const ds=actsDossiers||[],groups={};ds.forEach(d=>{const k=CA
   const visible=x=>x.t==="fiche"||(x.t==="qcm"?(VUE&&qNorm(x.q).mode!=="examen")||(qNorm(x.q).mode!=="examen"&&qOuvertPour(eleveClasse,x.id))||qRepsDos[x.id]:x.pub);
   if(!ds.length)return`<section class="ec-empty">Ton enseignant n'a pas encore ouvert d'activité pour ta classe.</section>`;
   return Object.keys(CA_FR).concat([""]).filter(k=>groups[k]).map(k=>`<button class="ec-ca" data-act="ecFold" data-k="${k}" aria-expanded="${!ecFold[k]}" style="--c:${CA_COL[k]}"><span class="ec-cab">${k||"+"}</span><span class="ec-cat">${esc(CA_FR[k]||"Autres activités")}</span><span class="ec-cach">${IC.chev}</span></button>
-    ${ecFold[k]?"":groups[k].map(d=>{const its=EC.items[d.id];return`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.30-8" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Mes résultats ›</span></span></button>
+    ${ecFold[k]?"":groups[k].map(d=>{const its=EC.items[d.id];return`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.30-9" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Mes résultats ›</span></span></button>
       <div class="ec-dls">${its?(its.filter(visible).map(x=>ecDocRow(d.id,x)).join("")||`<p class="ec-none">Aucun document pour l'instant.</p>`):`<p class="ec-none">Chargement des documents…</p>`}</div>`}).join("")}`).join("")}
 function ecPassees(){const cl=eleveClasse||{},t=today(),L=(cl.seancesPassees||[]).filter(x=>x&&x.date&&x.date<t).slice();
   const sj=cl.seanceJour;if(sj&&sj.date&&sj.date<t&&!L.some(x=>x.date===sj.date))L.push(sj);return L.sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
@@ -3243,7 +3318,7 @@ const SHELL_R=["home","enclasse","profilEl","conseils","actus","dossier","progre
 function isShell(){return!!(me&&me.role==="eleve"&&SHELL_R.includes(route.name))}
 function vVueBanner(alt){if(!VUE)return"";
   if(!isShell())return`<div class="vue-banner" role="status"><span>👁 Vue élève · ${esc(VUE.nom)}</span><span class="hint" style="color:#cbd5e1">rien n'est enregistré</span><button data-act="vueQuit">Quitter</button></div>`;
-  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.30-8" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
+  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.30-9" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
 
 
 /* --- Accueil élève fidèle à la maquette : icônes SVG maison --- */
@@ -3276,14 +3351,14 @@ Object.assign(IC,{
   trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 01-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 007.5 11M17 6h3v1.5a3.5 3.5 0 01-3.5 3.5M12 14v3M8.5 20.5h7M9.5 17h5v3.5h-5z"/></svg>',
   dumbbellH:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="1.5" y="9" width="2.6" height="6" rx="1"/><rect x="4.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="7.6" y="11" width="8.8" height="2" rx=".6"/><rect x="16.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="19.9" y="9" width="2.6" height="6" rx="1"/></svg>',
   crown:'<svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 30L7 9l8 12 5-16 5 16 9-12-2 20"/><path d="M15 5l1-3M24 4l2-3M33 6l3-2"/></svg>'});
-function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.30-8" alt=""></div>`}
+function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.30-9" alt=""></div>`}
 function vHome(){const P=H.pc,a=H.ac,r=scoreAct(a,P),nv=r?niveauDe(r.score,P):null,col=(v,s)=>P.couleurs[lvl3(+v||0,s)];
   const ring=(v,max,id,c1,c2,R,W)=>{const C=2*Math.PI*R,p=Math.max(0,Math.min(1,v/max)),S=2*R+W+4;return`<svg viewBox="0 0 ${S} ${S}" class="ring-svg" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="#1c2433" stroke-width="${W}"/><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="url(#${id})" stroke-width="${W}" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 ${S/2} ${S/2})"/></svg>`};
   const cur=a&&a.semaine===semaineId(),jours=cur?+a.jours||0:0,DS=defisH();DI=DS.length?((DI%DS.length)+DS.length)%DS.length:0;const dfi=DS[DI],defiOk=dfi&&defiFait(a,dfi);
   const [a0,...aRest]=H.actus,nvC=nv?nv.c:"#22c55e";
   const stat=(ic,v,l,c)=>`<div class="hs"><span class="hs-ic">${IC[ic]}</span><div><b style="${c?`color:${c}`:""}">${v}</b><small>${l}</small></div></div>`;
   return`<div class="shell-home home2">
-  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.30-8" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
+  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.30-9" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
     <div class="h2-txt"><div class="h2-date"><span>${esc(new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}).toUpperCase())}</span><i></i></div>
       <h1>Salut <em>${esc(me.pseudo||"toi")}</em> ! <span class="wave" aria-hidden="true">👋</span></h1><p>Prêt à bouger aujourd'hui ?</p></div></section>
   ${vgHomeCard()}
@@ -3760,7 +3835,7 @@ async function ccImport(f){if(!f)return;CC.busy="Lecture du document…";CC.msg=
     CC.imp={nom:f.name,sheets,si:0,sens:"ligne",h:0,map:{},ia};ccDetect();CC.busy=""}
   catch(e){console.error(e);CC.busy="";CC.imp=null;CC.msg=e.message||String(e);CC.msgErr=true}
   if(route.name==="coCfg")rerenderKeep()}
-async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.30-8");
+async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.30-9");
   try{const mime=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":"image/jpeg"),r=await ia.lireTableau({fichiers:[{mime,base64:await fileToB64(f)}],cle:IAKEY});
     return((r&&r.tableaux)||[]).map((t,i)=>({nom:t.nom||`Tableau ${i+1}`,rows:(t.lignes||[]).map(l=>(Array.isArray(l)?l:[]).map(x=>String(x??"")))}))}
   catch(e){throw new Error(ia.iaMessage(e))}}
@@ -4197,7 +4272,7 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";
     // Word + PDF en même temps : les pages partent comme simples documents (les schémas viennent du Word)
     if(docImgs.length&&pages.length){pages.splice(0).forEach(g=>fichiers.push({mime:"image/jpeg",base64:g.ia.split(",")[1]}))}
     prog("L'IA écrit les questions…");
-    const ia=await import("./ia.js?v=2026.11.30-8");
+    const ia=await import("./ia.js?v=2026.11.30-9");
     const r=await ia.genererQcm({fichiers,texte:txt,nb,consignes,cle:IAKEY,images:docImgs.slice(0,160).map(x=>({n:x.n,mime:"image/jpeg",base64:x.thumb.split(",")[1]})),pages:pages.map((g,k)=>({p:k+1,mime:"image/jpeg",base64:g.ia.split(",")[1]}))});
     prog("Préparation des schémas…");
     const idOf={},ref=async x=>{if(x==null||x===""||x===false)return"";
@@ -4221,7 +4296,7 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";
     const aRanger=QE.ia.garder!==false?files.filter(f=>!isDocx(f)):[];QE.ia={busy:false,err:"",nb,files:aRanger.length||files.every(isDocx)?[]:files,garder:QE.ia.garder};
     toast(auto?`${add.length} questions en ${nParts} parties : une banque de questions est prête (un QCM par partie). Vérifiez puis enregistrez`:`${add.length} question${add.length>1?"s":""} ajoutée${add.length>1?"s":""}${nImg?` (${nImg} schéma${nImg>1?"s":""})`:""} : vérifiez-les puis enregistrez`);if(route.name==="qcmEd")rerenderKeep();
     if(aRanger.length)qeRangerFiches(aRanger)}
-  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.30-8");m=ia.iaMessage(e)}catch(x){}err(m)}}
+  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.30-9");m=ia.iaMessage(e)}catch(x){}err(m)}}
 async function qeRangerFiches(files){const added=[];let ordre=dossierItems.filter(x=>x.t==="fiche").reduce((m,x)=>Math.max(m,(x.f&&x.f.ordre)||0),0);
   try{for(const f of files){const t=f.name.replace(/\.[a-z0-9]+$/i,"").slice(0,80)||"Document";
       const r=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)?await pdfParts(f,()=>{}):{type:"images",parts:await imageParts(f)};
@@ -4620,13 +4695,40 @@ const ffCoul=o=>{const n=String(o).toLowerCase().normalize("NFD").replace(/[\u03
 function ffTiles(f,v,id,k,L){return`<div class="ff-tiles" role="radiogroup">${(f.options||[]).map((o,i)=>{const c=ffCoul(o),on=v===o;
   return`<label class="ff-tile${on?" on":""}${c?" coul":""}${c==="#374151"?" fonce":""}"${c?` style="background:${c}"`:""}><input type="radio" name="${id}" id="${id}-${i}" data-k="${k}" value="${esc(o)}" data-rerender ${on?"checked":""} ${L?"disabled":""}><span class="ff-box" aria-hidden="true">${on?"✓":""}</span><span class="ff-opt">${esc(o)}</span></label>`}).join("")}</div>`}
 // Carte de l'éditeur (onglet Page)
+/* 2026.11.30-8 : placer les cases à la main dans la copie fidèle (sans IA).
+   On touche une case (pastille), puis la cellule où la mettre ; toucher une autre pastille les échange. */
+let FFM={on:false,sel:null};
+const FFM_T="td,th,li,p,dd,div:empty,span:empty";
+function ffmDoc(html){const d=new DOMParser().parseFromString(`<div id="ffr">${ffSanitize(html)}</div>`,"text/html");return d.getElementById("ffr")}
+const ffmTargets=root=>[...root.querySelectorAll(FFM_T)].filter(e=>!e.hasAttribute("data-f")&&!e.closest("[data-f]"));
+function ffmView(M){const root=ffmDoc(M.gabarit.html),lab=q=>{const f=gField(M,q);return f?f.label:"(case supprimée)"};
+  ffmTargets(root).forEach((e,k)=>{e.setAttribute("data-act","ffMT");e.setAttribute("data-ti",k);e.setAttribute("data-ffm","1")});
+  const placed=new Set();root.querySelectorAll("[data-f]").forEach(e=>{const q=e.getAttribute("data-f");placed.add(q);const b=root.ownerDocument.createElement("span");
+    b.className="ffm-k"+(FFM.sel===q?" on":"")+(gField(M,q)?"":" bad");b.setAttribute("data-act","ffMK");b.setAttribute("data-q",q);b.textContent=lab(q);e.replaceWith(b)});
+  const out=[];M.sections.forEach(S=>S.champs.forEach(f=>{const q=S.id+"."+f.id;if(!placed.has(q)&&f.type!=="resume")out.push(`<span class="ffm-k${FFM.sel===q?" on":""}" data-act="ffMK" data-q="${esc(q)}">${esc(f.label)}</span>`)}));
+  return`<div class="ffm-help">${FFM.sel?`<b>« ${esc(lab(FFM.sel))} »</b> : touchez la cellule où la placer, ou une autre case pour les échanger. <button class="btn ghost small" data-act="ffMOut">Sortir de la fiche</button> <button class="btn ghost small" data-act="ffMK" data-q="${esc(FFM.sel)}">Annuler</button>`:"Touchez une case (pastille), puis la cellule de la fiche où elle doit aller."}</div>
+    <style>${ffPrep(M.gabarit).css}</style><div class="ff-scroll"><div class="ff-fiche ffm">${root.innerHTML}</div></div>
+    <div class="ffm-out"><span class="hint">Cases hors de la fiche (affichées en dessous) :</span> ${out.join(" ")||'<span class="hint">aucune</span>'}</div>`}
+function ffmApply(fn){mutDraft(M=>{const root=ffmDoc(M.gabarit.html);fn(root,M);M.gabarit={...M.gabarit,html:root.innerHTML}})}
+function ffmClick(a,b){if(!modeleEdit||!modeleEdit.draft.gabarit)return true;
+  if(a==="ffMOn"){FFM={on:!FFM.on,sel:null};rerenderKeep();return true}
+  if(a==="ffMK"){const q=b.dataset.q;if(!FFM.sel||FFM.sel===q){FFM.sel=FFM.sel===q?null:q;rerenderKeep();return true}
+    const x=FFM.sel;FFM.sel=null;ffmApply(root=>{const A=[...root.querySelectorAll("[data-f]")].filter(e=>e.getAttribute("data-f")===x),B=[...root.querySelectorAll("[data-f]")].filter(e=>e.getAttribute("data-f")===q);
+      if(A.length){A.forEach(e=>e.setAttribute("data-f",q));B.forEach(e=>e.setAttribute("data-f",x))}else B.forEach(e=>{e.setAttribute("data-f",x)})});toast("Cases échangées");return true}
+  if(a==="ffMT"){if(!FFM.sel){toast("Touchez d'abord une case (pastille)");return true}const x=FFM.sel,ti=+b.dataset.ti;FFM.sel=null;
+    ffmApply((root,M)=>{root.querySelectorAll("[data-f]").forEach(e=>{if(e.getAttribute("data-f")===x)e.remove()});const t=ffmTargets(root)[ti];if(!t)return;
+      const sp=root.ownerDocument.createElement("span");sp.setAttribute("data-f",x);sp.textContent=(gField(M,x)||{}).label||"";t.appendChild(sp)});toast("Case placée");return true}
+  if(a==="ffMOut"){const x=FFM.sel;FFM.sel=null;if(x)ffmApply(root=>root.querySelectorAll("[data-f]").forEach(e=>{if(e.getAttribute("data-f")===x)e.remove()}));return true}
+  return true}
 function ffEdCard(M){const P=ffPrep(M.gabarit),all=[];M.sections.forEach(S=>S.champs.forEach(f=>all.push(S.id+"."+f.id)));const manq=all.filter(p=>!P.paths.includes(p)).length;
   return`<section class="card stack" style="gap:8px;border:2px solid #5b5bd6"><div class="sec-h"><h3>🖼️ Copie fidèle de votre fiche</h3></div>
-    <p class="hint" style="margin:0">La page garde la mise en page de votre fiche papier. Les cases ci-dessous (types, coach, calculs) se placent dans la fiche ; leur intitulé sert d'aide. ${manq?`${manq} case${manq>1?"s":""} ne figure${manq>1?"nt":""} pas dans la fiche : elle${manq>1?"s":""} s'affiche${manq>1?"nt":""} en dessous.`:""} Pour changer la mise en page, utilisez « Modifier en parlant à l'IA ».</p>
-    <div class="row">${M.gabarit.ficheId?`<button class="btn small" data-act="ffOrig">📄 Voir la fiche d'origine</button>`:""}<button class="btn small" data-act="mTab" data-t="apercu">▶ Voir la fiche cliquable</button><button class="btn ghost small danger" data-act="ffDrop">Retirer la mise en page</button></div></section>`}
+    <p class="hint" style="margin:0">La page garde la mise en page de votre fiche papier. Les cases ci-dessous (types, coach, calculs) se placent dans la fiche ; leur intitulé sert d'aide. ${manq?`${manq} case${manq>1?"s":""} ne figure${manq>1?"nt":""} pas dans la fiche : elle${manq>1?"s":""} s'affiche${manq>1?"nt":""} en dessous.`:""} Pour placer une case ailleurs : « ✋ Placer les cases ». Pour changer le dessin de la fiche (lignes, colonnes, titres), utilisez « Modifier en parlant à l'IA ».</p>
+    ${FFM.on?ffmView(M):""}
+    <div class="row">${M.gabarit.ficheId?`<button class="btn small" data-act="ffOrig">📄 Voir la fiche d'origine</button>`:""}<button class="btn small" data-act="mTab" data-t="apercu">▶ Voir la fiche cliquable</button><button class="btn small${FFM.on?" primary":""}" data-act="ffMOn">${FFM.on?"✓ Terminer le placement":"✋ Placer les cases"}</button><button class="btn ghost small danger" data-act="ffDrop">Retirer la mise en page</button></div></section>`}
 async function ffOrig(){const id=MOD&&MOD.gabarit&&MOD.gabarit.ficheId||modeleEdit&&modeleEdit.draft.gabarit&&modeleEdit.draft.gabarit.ficheId;if(!id)return;
   try{const f=await fb.getFiche(id);if(!f)throw{code:"not-found"};await loadFicheData(f);openModal(`<h3>Fiche d'origine</h3><div style="max-height:70vh;overflow:auto">${vFicheViewer(f)}</div><button class="btn" data-mact="close">Fermer</button>`)}catch(e){toast(authMsg(e))}}
 function ffClick(a,b){
+  if(/^ffM[A-Z]/.test(a))return ffmClick(a,b);
   if(a==="ffOrig"){ffOrig();return true}
   if(a==="ffDrop"&&modeleEdit){confirmBox("Retirer la mise en page ?","Le carnet garde ses cases, mais s'affichera comme un carnet classique (une partie sous l'autre).","Retirer",()=>{closeModal();mutDraft(M=>{delete M.gabarit})},true);return true}
   if(a==="ffVer"){verSet(b.dataset.n);return true}
