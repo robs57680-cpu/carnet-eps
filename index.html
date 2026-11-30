@@ -10,6 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+/* 2026.11.30-13 : pas de zoom au double toucher, partout (le pincement reste possible) */
+html,body,*{touch-action:manipulation}
 :root{
   /* Salle de cross training : sol caoutchouc, craie, couleurs des disques bumper pour les degrés (rouge D1, jaune D2, bleu D3, vert D4). Une colonne d'outil, chrono collant pendant le WOD. */
   --paper:#ffffff; --panel:#ffffff; --panel2:#f3f4f5; --ink:#161a1d; --muted:#5d666d; --line:#d5d9dc;

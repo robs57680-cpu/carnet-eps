@@ -2,7 +2,7 @@
 import * as fb from "./fb.js?v=2026.11.30-12";
 import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.30-12";
 import { qrSvg } from "./qr.js?v=2026.11.30-12";
-const APP_VERSION="2026.11.30-12";
+const APP_VERSION="2026.11.30-13";
 
 /* ---------- Référentiel (paramètres par défaut, modifiables dans l'onglet Prof) ---------- */
 const DEF_SETTINGS={tol:5,themes:{
@@ -5404,12 +5404,14 @@ function fnGrilleHTML(N,c){const G=N.grille;
   return`<div class="scroll"><table class="grille"><thead><tr><th class="gc">${esc(G.lignes.titre)} ↓ · Degré →</th>${[1,2,3,4].map(d=>`<th${c.d1.d===d?' class="on"':""}>D${d}</th>`).join("")}</tr></thead>
   <tbody>${axS(G.lignes).map(r=>`<tr><th${c.r===r?' class="on"':""}>${esc(gAxLab(G.lignes,r))}</th>${[0,1,2,3].map(k=>{const v=gCell(G,r,k);return`<td class="${c.r===r&&c.d1.d===k+1?"hit":""}">${v==null?"":fmtN(v)}</td>`}).join("")}</tr>`).join("")}</tbody></table></div>`}
 function vFnBox(){if(!FE||!FE.note||!FE.S)return"";return me.role==="eleve"?vFnEleve():vFnProf()}
-function vFnEleve(){const N=FE.note,S=FE.S,ae=FE.ae||{};if(!(S.poules||[]).some(p=>p.joueurs.includes(me.uid)))return"";
+function vFnEleve(){const N=FE.note,S=FE.S,ae=FE.ae||{},J=(S.poules||[]).flatMap(p=>p.joueurs);
+  /* Vue élève (aperçu prof) : le faux élève n'est pas dans la feuille, on prend les points du 1er joueur pour montrer le calcul */
+  const U=J.includes(me.uid)?me.uid:VUE?J[0]:null;if(!U)return"";
   const bloc=k=>{const sur=k==="afl1"?fnMax1(N):N[k].sur,mien=+ae[k]||0,pr=ae.prof&&+ae.prof[k];
     return`<div class="fn-afl"><div class="sec-h"><h3 style="flex:1">${FN_AFL[k]}${k==="afl1"?" · degré de maîtrise":""}</h3><span class="chip">sur ${fmtN(sur)}</span></div>
     ${k==="afl1"?`<p class="hint" style="margin:0">Ta note d'AFL1 croise tes points sur cette feuille (points marqués + bonus) et ton degré de maîtrise.</p>`:""}
     <div class="fn-degs">${N[k].degres.map((t,i)=>`<button class="fn-deg${mien===i+1?" on":""}" data-fn="deg" data-k="${k}" data-d="${i+1}" aria-pressed="${mien===i+1}"><b>Degré ${i+1}${pr===i+1?" · 👩‍🏫 ton prof":""}</b><span>${esc(t)}</span></button>`).join("")}</div></div>`};
-  let note="";if(FE.voir){const c=fnCalc(N,fnStats(S,FE.M,me.uid),ae),st=fnStats(S,FE.M,me.uid);
+  let note="";if(FE.voir){const c=fnCalc(N,fnStats(S,FE.M,U),ae),st=fnStats(S,FE.M,U);
     const lig=(k,v,sur,deg)=>`<div class="fn-l"><span>${FN_AFL[k]}${deg.d?` <small>degré ${deg.d}${deg.par==="prof"?" (retenu par ton prof)":" (ton choix)"}</small>`:` <small>choisis ton degré</small>`}</span><b>${fnN(v)} / ${fmtN(sur)}</b></div>`;
     note=`<div class="fn-note" role="region" aria-label="Ma note"><p class="hint" style="margin:0">${st.j} match${st.j>1?"s":""} joué${st.j>1?"s":""} · ${fmtN(st.pts)} point${st.pts>1?"s":""} marqué${st.pts>1?"s":""} + ${fmtN(st.bon)} bonus = <b>${fnN(c.x)}</b>${N.mode==="moyenne"?" par match":""}</p>
       ${fnGrilleHTML(N,c)}${lig("afl1",c.a1,c.mx,c.d1)}${lig("afl2",c.a2,N.afl2.sur,c.d2)}${lig("afl3",c.a3,N.afl3.sur,c.d3)}
@@ -5417,7 +5419,7 @@ function vFnEleve(){const N=FE.note,S=FE.S,ae=FE.ae||{};if(!(S.poules||[]).some(
       ${c.tot==null?`<p class="hint" style="margin:0">${st.j?"Choisis ton degré dans les trois AFL pour voir ta note complète.":"Ta note s'affichera dès que tu auras joué un match."}</p>`:""}
       <p class="hint" style="margin:0">Note calculée sur cette feuille de match. Elle n'est visible que sur ton compte.</p>
       <button class="btn ghost small" data-fn="cacher">Cacher ma note</button></div>`}
-  return`<section class="card stack fn-box" style="gap:12px"><h2 style="margin:0">Mon évaluation</h2><p class="hint" style="margin:0">Choisis le degré qui correspond à ce que tu fais vraiment. Ton prof t'évalue aussi : s'il choisit un degré, c'est le sien qui compte.</p>
+  return`<section class="card stack fn-box" style="gap:12px"><h2 style="margin:0">Mon évaluation</h2>${U!==me.uid?`<p class="hint" style="margin:0">👁️ Aperçu : calcul fait avec les points de ${esc(fmNom(U))}. Rien n'est enregistré.</p>`:""}<p class="hint" style="margin:0">Choisis le degré qui correspond à ce que tu fais vraiment. Ton prof t'évalue aussi : s'il choisit un degré, c'est le sien qui compte.</p>
     ${bloc("afl1")}${bloc("afl2")}${bloc("afl3")}${FE.voir?note:`<button class="btn primary big" data-fn="voir">👁️ Voir ma note</button>`}</section>`}
 function vFnProf(){const N=FE.note,S=FE.S,aes=FE.aes||{},J=(S.poules||[]).flatMap(p=>p.joueurs);if(!J.length)return"";
   const sel=(u,k,ae)=>{const p=ae&&ae.prof&&+ae.prof[k]||0,e=ae&&+ae[k]||0;return`<select data-fnp="${u}|${k}" aria-label="${FN_AFL[k]} : degré du prof pour ${esc(fmNom(u))}" ${VUE?"disabled":""}><option value="0">${e?`élève D${e}`:"–"}</option>${[1,2,3,4].map(d=>`<option value="${d}" ${p===d?"selected":""}>D${d}${e===d?" ✓":""}</option>`).join("")}</select>`};
@@ -5426,8 +5428,11 @@ function vFnProf(){const N=FE.note,S=FE.S,aes=FE.aes||{},J=(S.poules||[]).flatMa
     <div class="scroll"><table class="grille fn-t"><thead><tr><th>Élève</th><th>Pts + bonus</th><th>AFL1 degré</th><th>AFL1 /${fmtN(fnMax1(N))}</th><th>AFL2</th><th>AFL3</th><th>Total /${fmtN(fnMax1(N)+N.afl2.sur+N.afl3.sur)}</th></tr></thead><tbody>
     ${J.map(u=>{const ae=aes[u],st=fnStats(S,FE.M,u),c=fnCalc(N,st,ae);return`<tr><th>${esc(fmNom(u))}</th><td>${st.j?`${fnN(c.x)}<small> (${fmtN(st.pts)}+${fmtN(st.bon)})</small>`:"–"}</td><td>${sel(u,"afl1",ae)}</td><td>${fnN(c.a1)}</td><td>${sel(u,"afl2",ae)} ${fnN(c.a2)}</td><td>${sel(u,"afl3",ae)} ${fnN(c.a3)}</td><td><b>${fnN(c.tot)}</b></td></tr>`}).join("")}</tbody></table></div>
     <button class="btn ghost small" data-fn="recharger">↻ Actualiser les autoévaluations</button></details>`}
-async function fnSetDeg(k,d){const F=FE;if(!F||!F.note||apercuBloque())return;const ae=F.ae=F.ae||{};ae[k]=d;rerenderKeep();
-  try{await fb.setAutoeval(F.S.outilId+"__"+me.uid,{eleveUid:me.uid,profId:me.profId,classeId:me.classeId,outilId:F.S.outilId,dossierId:F.S.dossierId,[k]:d})}catch(e){toast(authMsg(e))}}
+/* 2026.11.30-13 : en vue élève (aperçu prof), le choix s'affiche et compte dans « Voir ma note » mais n'est pas enregistré ; en cas d'échec d'enregistrement, on revient au choix précédent */
+async function fnSetDeg(k,d){const F=FE;if(!F||!F.note)return;const ae=F.ae=F.ae||{},avant=ae[k];ae[k]=d;rerenderKeep();
+  if(VUE){if(!F.vueToast){F.vueToast=1;toast("Vue élève : tes choix s'affichent mais ne sont pas enregistrés")}return}
+  try{await fb.setAutoeval(F.S.outilId+"__"+me.uid,{eleveUid:me.uid,profId:me.profId,classeId:me.classeId||F.S.classeId,outilId:F.S.outilId,dossierId:F.S.dossierId,[k]:d})}
+  catch(e){console.warn("autoeval",e);if(FE===F){if(avant==null)delete ae[k];else ae[k]=avant;rerenderKeep()}toast("Ton choix n'a pas pu être enregistré : "+authMsg(e))}}
 async function fnSetProf(u,k,d){const F=FE;if(!F||!F.note||VUE)return;const aes=F.aes=F.aes||{},ae=aes[u]=aes[u]||{eleveUid:u};ae.prof={...(ae.prof||{}),[k]:d||null};
   try{await fb.setAutoeval(F.S.outilId+"__"+u,{eleveUid:u,profId:me.uid,classeId:F.S.classeId,outilId:F.S.outilId,dossierId:F.S.dossierId,prof:ae.prof});toast("Degré enregistré");rerenderKeep()}catch(e){toast(authMsg(e))}}
 /* --- Réglage du barème (éditeur d'activité) --- */
