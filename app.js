@@ -1,8 +1,8 @@
 // Carnet d'entraînement EPS : application (élève, prof, développeur)
-import * as fb from "./fb.js?v=2026.11.30-12";
-import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.11.30-12";
-import { qrSvg } from "./qr.js?v=2026.11.30-12";
-const APP_VERSION="2026.11.30-16";
+import * as fb from "./fb.js?v=2026.12.04-1";
+import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.12.04-1";
+import { qrSvg } from "./qr.js?v=2026.12.04-1";
+const APP_VERSION="2026.12.04-1";
 
 /* ---------- Référentiel (paramètres par défaut, modifiables dans l'onglet Prof) ---------- */
 const DEF_SETTINGS={tol:5,themes:{
@@ -502,7 +502,7 @@ async function printQr(ids,dejaVu){const L=ids?eleves.filter(e=>ids.includes(e.i
 /* 2026.11.27-3 : PDF généré dans l'appli (window.print() est ignoré sur beaucoup de téléphones, surtout appli sur l'écran d'accueil) */
 let qrPdfUrl=null;
 async function qrPrintNow(L){const rep=getReperes(classe.id);let blob;
-  try{const m=await import("./qrpdf.js?v=2026.11.30-12");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
+  try{const m=await import("./qrpdf.js?v=2026.12.04-1");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
   catch(x){console.error(x);toast("Impossible de créer le PDF : "+((x&&x.message)||x));return}
   const n=L.length,nom=`fiches-connexion-${slug(classe.nom)||"classe"}${n===1?"-"+L[0].numero:""}.pdf`,file=new File([blob],nom,{type:"application/pdf"});
   if(qrPdfUrl)URL.revokeObjectURL(qrPdfUrl);qrPdfUrl=URL.createObjectURL(blob);
@@ -576,7 +576,7 @@ function renderHeader(){
   else if(me&&me.role!=="eleve"&&!["loading","login"].includes(route.name)){const cur2=["classes","classe","suivi"].includes(route.name)?"classes":["modele","dossiers","dossierEd"].includes(route.name)?"modeles":route.name==="profAccueil"?"accueilEl":route.name;
     h=[["classes","Classes"],["modeles","Activités"],["accueilEl","Élèves"],["stock","Stock"],...(me.role==="dev"?[["dev","Dév."]]:[]),["compte","Compte"]].map(([v,l])=>`<button data-nav="${v}" aria-current="${cur2===v}">${l}</button>`).join("")}
   t.querySelector(".wrap").innerHTML=h;t.hidden=!h}
-function render(){DIFF=null;document.body.classList.toggle("vue",!!VUE);document.body.classList.toggle("wide",route.name==="modele"&&!!modeleEdit&&SB());document.body.classList.toggle("shell",isShell());document.body.classList.toggle("carnet",["carnet","coach"].includes(route.name)||(route.name==="modele"&&!!modeleEdit&&modeleEdit.tab==="apercu"));renderHeader();const m=$("#main");let h="";
+function render(){DIFF=null;document.body.classList.toggle("vue",!!VUE);document.body.classList.toggle("wide",route.name==="modele"&&!!modeleEdit&&SB());document.body.classList.toggle("shell",isShell());document.body.classList.toggle("dwiz",route.name==="dossierEd");document.body.classList.toggle("carnet",["carnet","coach"].includes(route.name)||(route.name==="modele"&&!!modeleEdit&&modeleEdit.tab==="apercu"));renderHeader();const m=$("#main");let h="";
   try{switch(route.name){
     case"loading":h=`<div class="center-msg"><div class="spinner"></div><p>${esc(route.msg||"Chargement…")}</p></div>`;break;
     case"setup":h=vSetup();break;
@@ -935,7 +935,8 @@ function onField(e){const el=e.target;
   if(el.dataset.a3!==undefined){if(e.type==="change")setAfl3(el.value?+el.value:null,+el.dataset.a3);return}
   if(el.dataset.set){if(route.name!=="suivi")return;const st=settings;if(el.dataset.set==="tol")st.tol=num(el.value)||5;else{const[t,p,i]=el.dataset.set.split(".");const v=num(el.value);if(!isNaN(v))st.themes[t][p][+i]=v}
     if(e.type==="change"){saveReglages();rerenderKeep()}return}
-  if(el.dataset.dos!==undefined){if(e.type==="change"){const v=el.value.trim();if(el.dataset.dos==="titre"&&!v)return;saveDossier({[el.dataset.dos]:v}).then(()=>{if(el.dataset.dos!=="desc")rerenderKeep()})}return}
+  if(el.dataset.dos!==undefined){if(e.type==="input"){if(el.dataset.dos==="desc"){const c=document.getElementById("dw-cnt");if(c)c.textContent=el.value.length+" / 500"}return}
+    if(e.type==="change"){const v=el.value.trim();if(el.dataset.dos==="titre"&&!v)return;saveDossier({[el.dataset.dos]:v}).then(()=>{const a=document.getElementById("dw-apercu");if(a)a.innerHTML=dwApercuHTML()})}return}
   if(el.dataset.pa!==undefined){if(e.type==="change"&&PA){paField(el.dataset.pa,el.type==="color"?el.value:el.value);if(el.type!=="color")rerenderKeep()}return}
   if(el.id==="sj-d"){if(e.type==="change"){SJ.d=el.value;rerenderKeep()}return}
   if(el.id==="sj-date"){if(e.type==="change"){const v=el.value&&el.value>=today()?el.value:today();SJ.date=v;const P=v!==today()&&(classe.seancesProg||{})[v];if(P)SJ.d=P.dossierId;rerenderKeep()}return}
@@ -976,7 +977,7 @@ main.addEventListener("submit",async e=>{e.preventDefault();const f=e.target;
   if(f.id==="gen-form"){if(!iaBusy)iaGenerer();return}
   if(f.id==="ia-key"){const v=$("#ik-val").value.trim(),err=$("#ik-err"),btn=f.querySelector("button[type=submit]");err.textContent="";if(!v){err.textContent="Collez votre clé.";return}
     btn.disabled=true;btn.textContent="Vérification…";
-    try{const ia=await import("./ia.js?v=2026.11.30-12");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
+    try{const ia=await import("./ia.js?v=2026.12.04-1");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
     catch(x){btn.disabled=false;btn.textContent="Vérifier et enregistrer";err.textContent=/40[013]|API key|API_KEY/i.test(String(x&&x.message))?"Cette clé est refusée par Google. Vérifiez qu'elle est complète.":/429|quota/i.test(String(x&&x.message))?"Clé valide mais quota déjà atteint aujourd'hui.":authMsg(x)}return}
   if(f.id==="new-prof"){createProf($("#np-email").value);return}
   if(f.id==="chg-pwd"){const a=$("#cp-1").value,b=$("#cp-2").value,err=$("#cp-err");if(a!==b){err.textContent="Les deux mots de passe sont différents.";return}
@@ -988,7 +989,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   const b=e.target.closest("[data-act]");if(!b)return;if(b.dataset.act==="openEleve"&&e.target.closest(".noclk"))return;
   const a=b.dataset.act,i=+b.dataset.i;
   if(a==="retryNow"){retryNow();return}
-  if(a==="iaStop"){import("./ia.js?v=2026.11.30-12").then(ia=>ia.annulerIA()).catch(()=>{});return}
+  if(a==="iaStop"){import("./ia.js?v=2026.12.04-1").then(ia=>ia.annulerIA()).catch(()=>{});return}
   if(/^(cr|mAddBloc|mPaste)/.test(a)&&crClick(a,b))return;
   if(/^(co|cc)[A-Z]/.test(a)&&coClick(a,b))return;
   if(/^cp[A-Z]/.test(a)&&cpClick(a,b))return;
@@ -1059,7 +1060,8 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   if(a==="saveModele"){saveModele();return}
   // Dossiers d'activité
   if(a==="openDossier"){openDossier(b.dataset.id);return}
-  if(a==="openDossierEd"){openDossierEd(b.dataset.id);return}
+  if(a==="openDossierEd"){DW=null;openDossierEd(b.dataset.id);return}
+  if(/^dw[A-Z]/.test(a)&&dwClick(a,b))return;
   if(a==="dosGen"){dosGen=dosGen?false:"ref";rerenderKeep();return}
   if(a==="dosAddCa5"){(async()=>{await dosAddCarnet(CA5_ID);openDossierEd(dossier.id)})();return}
   if(a==="dosUp"||a==="dosDown"){const it=[...(dossier.items||[])],j=i+(a==="dosUp"?-1:1);if(j<0||j>=it.length)return;[it[i],it[j]]=[it[j],it[i]];[dossierItems[i],dossierItems[j]]=[dossierItems[j],dossierItems[i]];dosItems(it);rerenderKeep();return}
@@ -2409,13 +2411,13 @@ async function iaGenerer(){const fv=id=>{const x=$(id);return x&&x.files?x.files
   if(mode==="phrase"&&consignes.length<8){err.textContent="Décrivez votre carnet en une ou deux phrases.";return}
   if((f1&&f1.size>15e6)||(f2&&f2.size>15e6)){err.textContent="Fichier trop lourd (15 Mo maximum chacun).";return}
   iaBusy=true;render();
-  try{const ia=await import("./ia.js?v=2026.11.30-12");const fichiers=[];
+  try{const ia=await import("./ia.js?v=2026.12.04-1");const fichiers=[];
     if(f1)fichiers.push({role:"referentiel",mime:f1.type||"application/pdf",base64:await fileToB64(f1)});
     if(f2)fichiers.push({role:"fiche",mime:f2.type||"application/pdf",base64:await fileToB64(f2)});
     let m;if(mode==="fidele"){const r=await ia.genererFicheFidele({fichiers,consignes,cle:IAKEY});m=r&&r.modele?r.modele:r;if(!r||!r.gabarit||!r.gabarit.html)throw new Error("Réponse de l'IA illisible.");m.gabarit=r.gabarit;if(r.versions&&!m.versions)m.versions=r.versions;m.partage=m.partage==="groupe"?"groupe":"coach";
       try{const pr=/pdf/i.test(f2.type)||/\.pdf$/i.test(f2.name)?await pdfParts(f2,()=>{}):{type:"images",parts:await imageParts(f2)};m.gabarit.ficheId=await fb.addFiche({profId:me.uid,activite:dossier?dossier.id:"",titre:"Fiche d'origine · "+String(m.titre||f2.name).slice(0,60),type:pr.type,origine:true},pr.parts)}catch(x){console.warn("fiche d'origine",x)}}
     else m=await ia.genererModele({fichiers,texte:texte.slice(0,60000),consignes,cle:IAKEY,mode});iaBusy=false;dosGen=false;startEditor({modele:null,brouillon:iaGrilleAfl(m)});toast("Ébauche prête : modifiez-la en bac à sable, puis publiez")}
-  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.30-12");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
+  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.04-1");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
 /* Après l'IA : un tableau à double entrée que rien ne lit donne la note de l'AFL1 (jamais une autoévaluation) — 2026.11.21-16 */
 function iaInfo(t){openModal(`<h3>✨ Ce que l'IA a fait</h3><p>${esc(t)}</p><p class="hint">Vérifiez dans l'aperçu, puis publiez. « ↶ Annuler » revient à la version d'avant.</p><div class="row"><span class="spacer"></span><button class="btn primary" data-mact="close">OK</button></div>`)}
 function iaGrilleAfl(m){if(!m||!Array.isArray(m.sections)||!Array.isArray(m.criteres))return m;
@@ -2426,8 +2428,8 @@ async function iaModifier(){const ta=$("#ia-req");if(ta)iaDraft=ta.value;const r
   const fl=iaFile||($("#ia-file")&&$("#ia-file").files[0])||null;if(fl&&fl.size>15e6){err.textContent="Fichier trop lourd (15 Mo maximum).";return}
   let fichiers=[];try{if(fl)fichiers=[{mime:fl.type||"application/pdf",base64:await fileToB64(fl)}]}catch(x){}
   iaBusy=true;rerenderKeep();
-  try{const ia=await import("./ia.js?v=2026.11.30-12");const g0=modeleEdit.draft.gabarit;const dg=mDiag(normModele(modeleEdit.draft));const m=await ia.modifierModele(normModele(modeleEdit.draft),req+(dg.length?"\n\nCONSTATS AUTOMATIQUES DE L'APPLI (à corriger si la demande s'y rapporte) :\n- "+dg.join("\n- "):""),IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
-  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.30-12");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
+  try{const ia=await import("./ia.js?v=2026.12.04-1");const g0=modeleEdit.draft.gabarit;const dg=mDiag(normModele(modeleEdit.draft));const m=await ia.modifierModele(normModele(modeleEdit.draft),req+(dg.length?"\n\nCONSTATS AUTOMATIQUES DE L'APPLI (à corriger si la demande s'y rapporte) :\n- "+dg.join("\n- "):""),IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
+  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.04-1");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
 async function saveModele(quiet){const E=modeleEdit,M=normModele(E.draft);E.draft=M;
   try{if(E.id)await fb.updateModele(E.id,{titre:M.titre,ca:M.ca,brouillon:M,statut:E.statut});
     else if(E.fixedId){await fb.setModele(E.fixedId,{profId:me.uid,titre:M.titre,ca:M.ca,brouillon:M,modele:E.pub||null,statut:E.statut});E.id=E.fixedId}
@@ -2675,7 +2677,7 @@ function vDossierEleve(){const d=dossier,its=dossierItems.filter(x=>x.t==="fiche
   <div class="dos-h"><button class="dos-back" data-nav="acts" aria-label="Retour">${IC.chev}</button><div><h1>Carnet d'entraînement</h1><p>EPS${k?" · Bac":""}</p></div><span class="spacer"></span><button class="dos-st" data-act="dosTab" data-t="res" aria-label="Mes résultats">${IC.bars}</button></div>
   ${vVueBanner(true)}
   <div class="dos-seg" role="tablist"><button role="tab" data-act="dosTab" data-t="act" aria-selected="${dosTab==="act"}"><span>${IC.cal}</span>Mes activités</button><button role="tab" data-act="dosTab" data-t="res" aria-selected="${dosTab==="res"}"><span>${IC.trophy}</span>Mes résultats</button></div>
-  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.11.30-12" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
+  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.12.04-1" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
   ${dosTab==="res"?qResItems(its)+coResItems(its)+(carnets.length||its.some(x=>x.kind==="co")?carnets.map(x=>`<div class="dl-it carnet"><span class="dl-ic">${IC.trophy}</span><div class="dl-t"><b>${esc(x.titre)}</b><small>Bilan et note de ton carnet</small></div><button class="dl-go" data-act="openBilan" data-a="${x.id}">Voir ${IC.arrow}</button></div>`).join(""):`<section class="ec-empty">Pas encore de carnet dans cette activité.</section>`)
     :(its.length?its.map(item).join(""):`<section class="ec-empty">Ton enseignant n'a encore rien déposé dans cette activité.</section>`)}</div>`}
 /* --- Prof : dossiers --- */
@@ -2692,39 +2694,142 @@ async function openDossiers(){RETRY=()=>openDossiers();go("loading");try{await m
 function vDossiers(){return`<div class="stack"><h2>Mes activités</h2>
   <p class="hint" style="margin:-6px 0 0">Chaque activité est un dossier : vous y rangez les carnets (carnet d'entraînement, feuille de poule…) et les fiches ressources (consignes, référentiel…). Vous l'activez ensuite pour vos classes.</p>
   ${dossiers.length?`<div class="grid-cards">${dossiers.map(d=>`<button class="class-card" data-act="openDossierEd" data-id="${d.id}"><span class="act-ca">${esc(d.ca||"")}</span><span class="cc-n" style="font-size:1.3rem">${esc(d.titre)}</span><span class="hint">${(d.items||[]).filter(x=>x.t==="carnet").length} carnet(s) · ${(d.items||[]).filter(x=>x.t==="fiche").length} fiche(s)</span><span class="chip">${classes.filter(c=>(c.dossiers||[]).includes(d.id)).map(c=>esc(c.nom)).join(", ")||"Aucune classe"}</span></button>`).join("")}</div>`:""}
-  <form class="card" id="new-dossier"><div class="sec-h"><h3>Nouvelle activité</h3></div><div class="grid2"><label class="f">Nom<input id="nd-t" required maxlength="60" placeholder="ex. Acrosport"></label><label class="f">Champ d'apprentissage<select id="nd-ca">${["","CA1","CA2","CA3","CA4","CA5"].map(x=>`<option>${x}</option>`).join("")}</select></label></div>
-  <button class="btn primary" type="submit" style="margin-top:10px">Créer l'activité</button></form></div>`}
+  <button class="btn primary big" data-act="dwNew">＋ Créer une activité</button></div>`}
 async function openDossierEd(id){RETRY=()=>openDossierEd(id);shareOpen=false;go("loading");try{await loadClasses();const d=await fb.getDossier(id);if(!d)throw{code:"not-found"};dossier=d;dossierCtx={id};dosGen=false;CR=null;
   dossierItems=await itemsOf(d,me.uid);fiches=dossierItems.filter(x=>x.t==="fiche").map(x=>x.f);ficheOpen=null;go("dossierEd")}catch(e){go("error",{msg:authMsg(e)})}}
-function vDossierEd(){const d=dossier,its=dossierItems;
-  const st=x=>x.id===CA5_ID?(x.doc?(x.doc.statut==="brouillon"?"Bac à sable · version publiée en ligne":"Publié · votre version"):"Publié · version d'origine"):x.pub?(x.statut==="brouillon"?"Bac à sable · version publiée en ligne":"Publié"):"Bac à sable · pas encore visible";
-  const rows=its.map((x,i)=>`<div class="doc-row${x.t==="fiche"&&ficheOpen===x.id?" open":""}"><div class="row" style="gap:6px;flex-wrap:nowrap">
-    ${x.t==="banque"?`<button class="doc-item" data-act="qOpenBq" data-id="${x.id}" style="flex:1"><span class="di-ic">📚</span><span class="di-t"><strong>${esc(x.titre)}</strong><span class="hint">Banque de questions · ${(x.b.questions||[]).length} question${(x.b.questions||[]).length>1?"s":""} · invisible des élèves</span></span><span class="chip">Modifier →</span></button>`:x.t==="qcm"?`<button class="doc-item" data-act="qOpenEd" data-id="${x.id}" style="flex:1"><span class="di-ic">📝</span><span class="di-t"><strong>${esc(x.titre)}</strong><span class="hint">QCM ${qNorm(x.q).mode==="examen"?"examen":"entraînement"} · ${x.q.questions.length} question${x.q.questions.length>1?"s":""} · ${x.q.afl} · noté sur ${fmtN(qNorm(x.q).sur)}${x.q.banque?" · 📚 banque":""}</span></span><span class="chip">Modifier →</span></button>`:x.t==="outil"?`<div class="doc-item outil" style="flex:1;cursor:default"><span class="di-ic">${OUTILS[x.kind].ic}</span><span class="di-t"><input data-outil-titre="${x.id}" value="${esc(x.titre)}" maxlength="40" aria-label="Nom de l'outil"><span class="hint">${OUTILS[x.kind].nom} · séances${x.kind==="co"?"":" et réglages"} : Classes › la classe › Activités</span></span>${x.kind==="co"?`<button class="chip cc-go" data-act="ccOpen" data-id="${x.id}">Cartons et correction →</button>`:""}${x.kind==="feuille"?`<button class="chip cc-go" data-fn="open" data-id="${x.id}">🎯 Note /20${x.note&&x.note.on!==false?" ✓":""} →</button>`:""}</div>`:x.t==="carnet"?`<button class="doc-item carnet" data-act="openModele" data-id="${x.id}" style="flex:1"><span class="di-ic">📒</span><span class="di-t"><strong>${esc(x.titre)}</strong><span class="hint">${st(x)}</span></span><span class="chip">Modifier →</span></button>`
-      :`<button class="doc-item" data-act="showFiche" data-id="${x.id}" style="flex:1"><span class="di-ic">${ficheIcon(x.f)}</span><span class="di-t"><strong>${esc(x.titre)}</strong><span class="hint">Fiche${x.f.type==="pdf"?" PDF":x.f.type==="texte"?" texte":` · ${x.f.nb} page${x.f.nb>1?"s":""}`}</span></span><span class="chip">${ficheOpen===x.id?"Fermer":"Voir"}</span></button>`}
+/* ====== 2026.12.04-1 : création d'activité en 3 étapes (Construire · Préparer · Diffuser) ====== */
+let DW=null;
+const DW_CA=[["","Choisir…"],["CA1","CA1 – Réaliser une performance motrice maximale"],["CA2","CA2 – Adapter ses déplacements à des environnements variés"],["CA3","CA3 – S'exprimer devant les autres"],["CA4","CA4 – Conduire et maîtriser un affrontement"],["CA5","CA5 – Se développer et s'entretenir"]];
+const DW_SV=(p,c)=>`<svg class="ic" viewBox="0 0 48 48" fill="none" stroke="${c||"#1e2a5a"}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const DW_IC={
+  obs:DW_SV('<rect x="9" y="8" width="30" height="34" rx="5"/><rect x="18" y="5" width="12" height="6" rx="2" fill="#fff"/><path d="M15 21l2 2 3-4M24 21h9M15 31l2 2 3-4M24 31h9"/>'),
+  ref:DW_SV('<path d="M6 11c6-2 12-1 18 3 6-4 12-5 18-3v26c-6-2-12-1-18 3-6-4-12-5-18-3z"/><path d="M24 14v26M12 18h7M12 24h7M29 18h7M29 24h7"/>',"#2b4fa3"),
+  qcm:DW_SV('<path d="M18 36c-5 0-8-3-8-7 0-2 1-4 3-5-1-5 3-9 8-8 2-3 7-3 9 0 5-1 9 3 8 8 2 1 3 3 3 5 0 4-3 7-8 7z"/><path d="M24 14v22M18 22c3 0 4 2 6 2M30 22c-3 0-4 2-6 2M19 30c3 0 3-2 5-2M29 30c-3 0-3-2-5-2"/>',"#6d28d9"),
+  car:DW_SV('<path d="M11 8h20a3 3 0 013 3v10M11 8a3 3 0 00-3 3v26a3 3 0 003 3h20a3 3 0 003-3v-6"/><path d="M15 17h12M15 23h8M15 29h6M40 20L28 32l-4 1 1-4 12-12z"/>',"#0f766e"),
+  out:DW_SV('<path d="M30 8a9 9 0 00-8 12L8 34a4 4 0 006 6l14-14a9 9 0 0012-8l-6 6-6-2-2-6z"/>',"#ea7a1a"),
+  doc:'<svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 14a3 3 0 013-3h10l4 5h18a3 3 0 013 3v17a3 3 0 01-3 3H8a3 3 0 01-3-3z" fill="#1e2a5a"/></svg>'};
+const DW_CATS={
+  obs:{t:"Fiches d'observation",s:"Évaluer vos élèves",l:"Évaluer les élèves pendant la séance",bg:"#fde8d0"},
+  ref:{t:"Référentiel",s:"Relier aux compétences",l:"Relier les compétences et critères d'évaluation",bg:"#dce8fb"},
+  qcm:{t:"QCM et connaissances",s:"Faire apprendre",l:"Faire apprendre et vérifier les connaissances",bg:"#e8dcfa"},
+  car:{t:"Carnets de suivi",s:"Suivre la progression",l:"Suivre la progression des élèves",bg:"#d4f0e3"},
+  out:{t:"Outils pédagogiques",s:"Utiliser des outils",l:"Utiliser des outils pendant les séances",bg:"#fdebd3"},
+  doc:{t:"Documents complémentaires",s:"Partager des ressources",l:"Ressources consultables par les élèves",bg:"#e6e9ee"}};
+const DW_CH_L='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+const DW_CH_R='<svg class="dw-chv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+const DW_ILL='<svg viewBox="0 0 120 110" aria-hidden="true"><rect width="120" height="110" rx="22" fill="#e3ecff"/><ellipse cx="58" cy="60" rx="46" ry="38" fill="#c9daff" opacity=".7"/><path d="M92 20l6-8M98 30l9-3M86 16l1-9" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/><circle cx="44" cy="46" r="24" fill="#f07c22"/><path d="M20 46h48M44 22v48M28 29c9 8 9 26 0 34M60 29c-9 8-9 26 0 34" stroke="#3b1d0b" stroke-width="2" fill="none"/><circle cx="74" cy="66" r="21" fill="#fff" stroke="#14213d" stroke-width="2.4"/><path d="M74 58l7 5-3 8h-8l-3-8z" fill="#14213d"/><path d="M74 58v-8M81 63l7-3M78 71l4 7M70 71l-4 7M67 63l-7-3" stroke="#14213d" stroke-width="1.8"/><path d="M60 52l-4 4 1 6M88 52l4 4-1 6M66 84l8 3 8-3" stroke="#14213d" stroke-width="1.8" fill="none"/><circle cx="50" cy="82" r="11" fill="#d9e636" stroke="#fff" stroke-width="2"/><path d="M41 76c5 3 5 9 1 13M59 76c-5 3-5 9-1 13" stroke="#fff" stroke-width="1.8" fill="none"/></svg>';
+const DW_LAPTOP='<svg viewBox="0 0 100 60" aria-hidden="true"><rect x="18" y="4" width="64" height="40" rx="5" fill="#1e2a5a"/><rect x="23" y="9" width="54" height="30" rx="2" fill="#e8f7ef"/><circle cx="50" cy="24" r="9" fill="#34c37a"/><path d="M45 24l4 4 7-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 48h84l-6 7H14z" fill="#1e2a5a"/></svg>';
+const dwNom=()=>dossier.titre==="Nouvelle activité"?"":(dossier.titre||"");
+function dwCatOf(x){if(x.t==="qcm"||x.t==="banque")return"qcm";if(x.t==="outil")return"out";
+  if(x.t==="fiche")return/r[ée]f[ée]rentiel|comp[ée]tence|attendu|crit[èe]re/i.test(x.titre||"")?"ref":"doc";
+  if(x.t==="carnet"){if(x.id===CA5_ID)return"car";let M=null;try{M=x.M||normModele(x.doc.modele||x.doc.brouillon)}catch(e){}
+    if(!M)return"car";if(M.gabarit)return"obs";const tab=M.sections.some(S=>S.champs.some(f=>f.type==="passages"||f.type==="tableau"));return M.partage==="coach"&&!tab?"obs":"car"}
+  return"doc"}
+const dwVisK=x=>x.t==="banque"?"prof":x.t==="carnet"?((x.pub||x.id===CA5_ID)?"ok":"config"):"ok";
+const dwVis=x=>{const k=dwVisK(x);return k==="ok"?'<span class="dw-vis ok">👁 Consultable par les élèves</span>':k==="prof"?'<span class="dw-vis prof">🔒 Réservé à l\'enseignant</span>':'<span class="dw-vis config">⚙️ À configurer (bac à sable)</span>'};
+const dwPret=()=>!!dwNom()&&dossierItems.length>0;
+function dwApercuHTML(){if(dwPret())return`<div class="dw-ok"><span class="ck">✓</span><div><b>Votre activité est prête à être diffusée !</b><small>Vous pourrez encore la modifier à la dernière étape.</small></div>${DW_LAPTOP}</div>`;
+  const m=[];if(!dwNom())m.push("le nom de l'activité");if(!dossierItems.length)m.push("au moins un contenu");
+  return`<div class="dw-ko"><span style="font-size:1.6rem">📝</span><div><b>Il manque encore : ${m.join(" et ")}</b><small>Votre brouillon est enregistré automatiquement.</small></div></div>`}
+function dwRecapHTML(){const d=dossier,n={},v={ok:0,prof:0,config:0};Object.keys(DW_CATS).forEach(k=>n[k]=0);dossierItems.forEach(x=>{n[dwCatOf(x)]++;v[dwVisK(x)]++});
+  const cl=classes.filter(c=>(c.dossiers||[]).includes(d.id)).map(c=>c.nom);
+  return`<ul class="dw-rc"><li><b>Nom</b> : ${esc(dwNom()||"à renseigner")}</li><li><b>Champ</b> : ${esc(d.ca||"non choisi")}</li>
+    ${Object.entries(DW_CATS).map(([k,c])=>`<li>${esc(c.t)} : <b>${n[k]}</b></li>`).join("")}
+    <li>👁 ${v.ok} consultable${v.ok>1?"s":""} · 🔒 ${v.prof} réservé${v.prof>1?"s":""} · ⚙️ ${v.config} à configurer</li>
+    <li>Classes : ${cl.length?esc(cl.join(", ")):"aucune pour l'instant"}</li><li>Stock : ${d.stockId?"partagée":"non partagée"}</li></ul>`}
+function dwRow(x,i){const st=x.id===CA5_ID?(x.doc?(x.doc.statut==="brouillon"?"Bac à sable · version publiée en ligne":"Publié · votre version"):"Publié · version d'origine"):x.pub?(x.statut==="brouillon"?"Bac à sable · version publiée en ligne":"Publié"):"Bac à sable · pas encore visible";
+  return`<div class="doc-row${x.t==="fiche"&&ficheOpen===x.id?" open":""}"><div class="row" style="gap:6px;flex-wrap:nowrap">
+    ${x.t==="banque"?`<button class="doc-item" data-act="qOpenBq" data-id="${x.id}" style="flex:1"><span class="di-ic">📚</span><span class="di-t"><strong>${esc(x.titre)}</strong><span class="hint">Banque de questions · ${(x.b.questions||[]).length} question${(x.b.questions||[]).length>1?"s":""} · invisible des élèves</span></span><span class="chip">Modifier →</span></button>`
+    :x.t==="qcm"?`<button class="doc-item" data-act="qOpenEd" data-id="${x.id}" style="flex:1"><span class="di-ic">📝</span><span class="di-t"><strong>${esc(x.titre)}</strong><span class="hint">QCM ${qNorm(x.q).mode==="examen"?"examen":"entraînement"} · ${x.q.questions.length} question${x.q.questions.length>1?"s":""} · ${x.q.afl} · noté sur ${fmtN(qNorm(x.q).sur)}${x.q.banque?" · 📚 banque":""}</span></span><span class="chip">Modifier →</span></button>`
+    :x.t==="outil"?`<div class="doc-item outil" style="flex:1;cursor:default"><span class="di-ic">${OUTILS[x.kind].ic}</span><span class="di-t"><input data-outil-titre="${x.id}" value="${esc(x.titre)}" maxlength="40" aria-label="Nom de l'outil"><span class="hint">${OUTILS[x.kind].nom} · séances${x.kind==="co"?"":" et réglages"} : Classes › la classe › Activités</span></span>${x.kind==="co"?`<button class="chip cc-go" data-act="ccOpen" data-id="${x.id}">Cartons et correction →</button>`:""}${x.kind==="feuille"?`<button class="chip cc-go" data-fn="open" data-id="${x.id}">🎯 Note /20${x.note&&x.note.on!==false?" ✓":""} →</button>`:""}</div>`
+    :x.t==="carnet"?`<button class="doc-item carnet" data-act="openModele" data-id="${x.id}" style="flex:1"><span class="di-ic">📒</span><span class="di-t"><strong>${esc(x.titre)}</strong><span class="hint">${st}</span></span><span class="chip">Modifier →</span></button>`
+    :`<button class="doc-item" data-act="showFiche" data-id="${x.id}" style="flex:1"><span class="di-ic">${ficheIcon(x.f)}</span><span class="di-t"><strong>${esc(x.titre)}</strong><span class="hint">Fiche${x.f.type==="pdf"?" PDF":x.f.type==="texte"?" texte":` · ${x.f.nb} page${x.f.nb>1?"s":""}`}</span></span><span class="chip">${ficheOpen===x.id?"Fermer":"Voir"}</span></button>`}
     <div class="stack" style="gap:2px"><button class="btn ghost small" data-act="dosUp" data-i="${i}" aria-label="Monter">↑</button><button class="btn ghost small" data-act="dosDown" data-i="${i}" aria-label="Descendre">↓</button></div><button class="btn ghost small danger" data-act="dosDel" data-i="${i}" aria-label="Retirer">✕</button></div>
-    ${x.t==="fiche"&&ficheOpen===x.id?`<div class="fiche-b"><label class="f">Titre<input data-fiche-titre="${x.id}" value="${esc(x.titre)}" maxlength="80"></label>${vFicheViewer(x.f)}</div>`:""}</div>`).join("");
-  const hasCa5=its.some(x=>x.id===CA5_ID);
-  return`<div class="stack"><div class="row"><button class="btn ghost small" data-nav="modeles">← Mes activités</button><span class="spacer"></span><button class="btn small" data-fn="dup">📑 Dupliquer</button><button class="btn danger small" data-act="dosDelete">Supprimer l'activité</button></div>
-  <section class="class-hero"><span class="eyebrow">${esc(d.ca||"Activité")}</span><h2>${esc(d.titre)}</h2></section>
-  <section class="card"><div class="grid2"><label class="f">Nom<input data-dos="titre" value="${esc(d.titre)}" maxlength="60"></label><label class="f">Champ d'apprentissage<select data-dos="ca">${["","CA1","CA2","CA3","CA4","CA5"].map(x=>`<option ${d.ca===x?"selected":""}>${x}</option>`).join("")}</select></label></div>
-    <label class="f" style="margin-top:8px">Présentation pour les élèves (facultatif)<textarea data-dos="desc" rows="2">${esc(d.desc||"")}</textarea></label></section>
-  <section class="card"><div class="sec-h"><h3>Documents de l'activité</h3><span class="hint">Ce que l'élève trouve dans le dossier</span></div>
-    ${rows?`<div class="docs">${rows}</div>`:'<p class="hint" style="margin:0">Le dossier est vide : ajoutez un carnet ou une fiche ci-dessous.</p>'}</section>
-  ${vCreer(hasCa5)}
-  <section class="card stack" style="gap:8px"><h3>Ajouter un QCM</h3><p class="hint" style="margin:0">Questions à choix multiples corrigées automatiquement, en mode entraînement (autant d'essais que l'élève veut) ou examen (une seule fois, surveillé) ; la note peut compter dans un AFL du carnet. À partir d'un document (PDF, Word, photo), l'IA reprend ou écrit les questions, avec leurs schémas : vous les modifiez avant de publier. Un document en plusieurs parties devient une <b>banque de questions</b> qui crée plusieurs QCM.</p>
-    <div class="row"><label class="btn primary" style="cursor:pointer">📄 QCM à partir d'un document<input type="file" id="dos-qcm-pdf" accept="application/pdf,image/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden></label><button class="btn" data-act="qOpenEd">📝 Nouveau QCM vide</button></div>
-    <div class="row"><label class="btn" style="cursor:pointer">📚 Banque de questions (plusieurs QCM)<input type="file" id="dos-bq-file" accept="application/pdf,image/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden></label>${dossierItems.some(x=>x.t==="qcm"||x.t==="banque")?`<button class="btn" data-act="qCompose">📝 Examen composé à partir des QCM</button>`:""}</div></section>
-  <section class="card stack" style="gap:8px"><h3>Ajouter un outil</h3><p class="hint" style="margin:0">Feuille de match : poules de 3 à 8 joueurs sur 1 à 4 terrains, scores reportés par les élèves arbitres. Scoreur : compteur de points avec bonus et chrono. Course d'orientation : formats de course, cartons de contrôle corrigés automatiquement, chrono.</p>
-    <div class="row"><button class="btn" data-act="dosAddOutil" data-k="feuille">🏆 Feuille de match</button><button class="btn" data-act="dosAddOutil" data-k="scoreur">⏱️ Scoreur</button><button class="btn" data-act="dosAddOutil" data-k="co">🧭 Course d'orientation</button></div></section>
-  <form class="card stack" id="fiche-form" style="gap:10px"><h3>Ajouter une fiche</h3>
-    <label class="f">Fichier (PDF ou photo : consignes, fiche technique, référentiel…)<input type="file" id="fi-file" accept="application/pdf,image/*" multiple></label>
-    <details><summary class="hint">Ou écrire une fiche texte</summary><textarea id="fi-texte" placeholder="Contenu de la fiche"></textarea></details>
-    <label class="f">Titre (facultatif)<input id="fi-titre" maxlength="80" placeholder="ex. Référentiel d'évaluation, Fiche technique du thruster"></label>
-    <div class="err" id="fi-err"></div><div class="hint" id="fi-prog">${esc(ficheBusy)}</div>
-    <button class="btn primary" type="submit" ${ficheBusy?"disabled":""}>${ficheBusy?"Dépôt en cours…":"Déposer"}</button>
-    <p class="hint" style="margin:0">Les PDF sont transformés en images page par page pour s'afficher tels quels sur les téléphones.</p></form>
-  <section class="card"><div class="sec-h"><h3>Activer pour mes classes</h3></div>${classes.map(c=>`<label class="row" style="gap:8px;font-weight:600"><input type="checkbox" data-doscls="${c.id}" ${(c.dossiers||[]).includes(d.id)?"checked":""} style="width:20px;height:20px"> ${esc(c.nom)}</label>`).join("")||'<p class="hint">Aucune classe.</p>'}
-    <p class="hint" style="margin:6px 0 0">Les élèves voient les carnets publiés et toutes les fiches.</p></section>${vShareBox()}</div>`}
+    <div class="dw-visrow">${dwVis(x)}</div>
+    ${x.t==="fiche"&&ficheOpen===x.id?`<div class="fiche-b"><label class="f">Titre<input data-fiche-titre="${x.id}" value="${esc(x.titre)}" maxlength="80"></label>${vFicheViewer(x.f)}</div>`:""}</div>`}
+function dwFicheForm(presets){return`<form class="stack" id="fiche-form" style="gap:10px"><h3>Ajouter un document</h3>
+  <div class="dw-chips">${presets.map(p=>`<button type="button" class="dw-chip" data-act="dwTitre" data-v="${esc(p)}">${esc(p)}</button>`).join("")}</div>
+  <label class="f">Fichier (PDF ou photo)<input type="file" id="fi-file" accept="application/pdf,image/*" multiple></label>
+  <details><summary class="hint">Ou écrire une fiche texte</summary><textarea id="fi-texte" placeholder="Contenu de la fiche"></textarea></details>
+  <label class="f">Titre (facultatif)<input id="fi-titre" maxlength="80" placeholder="ex. Référentiel d'évaluation, Fiche technique du thruster"></label>
+  <div class="err" id="fi-err"></div><div class="hint" id="fi-prog">${esc(ficheBusy)}</div>
+  <button class="btn primary" type="submit" ${ficheBusy?"disabled":""}>${ficheBusy?"Dépôt en cours…":"Déposer"}</button>
+  <p class="hint" style="margin:0">Les PDF sont transformés en images page par page pour s'afficher tels quels sur les téléphones.</p></form>`}
+function dwCatBody(k,hasCa5){
+  const opt=(ic,t,s,at)=>`<button type="button" class="dw-opt" ${at}><span class="dw-oi">${ic}</span><span class="dw-ot"><b>${t}</b><small>${s}</small></span>${DW_CH_R}</button>`;
+  const fileOpt=(ic,t,s,id)=>`<label class="dw-opt" style="cursor:pointer"><span class="dw-oi">${ic}</span><span class="dw-ot"><b>${t}</b><small>${s}</small></span>${DW_CH_R}<input type="file" id="${id}" accept="application/pdf,image/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden></label>`;
+  if(k==="obs")return opt("🖼️","Fiche d'observation cliquable","Même design que votre fiche papier, remplie par un camarade",'data-act="crIA" data-m="fidele"')
+    +opt("⚖️","Fiche de juge","Co-évaluation : une note par critère",'data-act="crTpl" data-k="juge"')
+    +opt("👀","Nouvelle fiche d'observation","Critères oui / non, compteurs, chrono",'data-act="crTpl" data-k="observation"')
+    +opt("📄","Fiche vierge personnalisable","Partir de zéro, bloc par bloc",'data-act="crTpl" data-k="vierge"')
+    +opt("📷","À partir de ma fiche papier","Photo ou PDF : l'IA la reproduit",'data-act="crIA" data-m="photo"')
+    +opt("💬","La décrire en une phrase","L'IA prépare une ébauche",'data-act="crIA" data-m="phrase"');
+  if(k==="ref")return opt("📑","Carnet corrigé à partir du référentiel","L'IA lit votre PDF ou photo et prépare critères et barème",'data-act="crIA" data-m="ref"')
+    +`<h3>Déposer le référentiel (consultable par les élèves)</h3>`+dwFicheForm(["Référentiel d'activité","Compétences visées (référentiel)","Attendus de fin de cycle (référentiel)","Critères d'évaluation (référentiel)"]);
+  if(k==="qcm")return fileOpt("📄","QCM à partir d'un document","PDF, Word ou photo : l'IA écrit ou reprend les questions","dos-qcm-pdf")
+    +opt("📝","Nouveau QCM","Partir d'un QCM vide",'data-act="qOpenEd"')
+    +fileOpt("📚","Banque de questions","Plusieurs QCM à partir d'un document en parties","dos-bq-file")
+    +(dossierItems.some(x=>x.t==="qcm"||x.t==="banque")?opt("🧩","Examen composé","Reprendre des questions de vos autres QCM",'data-act="qCompose"'):"");
+  if(k==="car")return opt("🏋️","Carnet de musculation","Séries, charges, répétitions, ressenti",'data-act="crTpl" data-k="muscu"')
+    +opt("🏃","Carnet de course","Temps visé, temps de passage, régularité",'data-act="crTpl" data-k="course"')
+    +opt("🤸","Progression technique","Éléments et niveau d'acquisition",'data-act="crTpl" data-k="technique"')
+    +opt("📄","Carnet vierge","Partir de zéro",'data-act="crTpl" data-k="vierge"')
+    +(hasCa5?"":opt("🔥","Cross training CA5","Le carnet complet, prêt à l'emploi",'data-act="dosAddCa5"'))
+    +opt("💬","Le décrire en une phrase","L'IA prépare une ébauche",'data-act="crIA" data-m="phrase"');
+  if(k==="out")return opt("🏆","Feuille de match","Poules de 3 à 8 joueurs, scores reportés par les arbitres",'data-act="dosAddOutil" data-k="feuille"')
+    +opt("⏱️","Scoreur","Points, bonus et chrono",'data-act="dosAddOutil" data-k="scoreur"')
+    +opt("🧭","Course d'orientation","Formats, cartons corrigés automatiquement, chrono",'data-act="dosAddOutil" data-k="co"');
+  return dwFicheForm(["Consignes","Fiche technique","Schéma","Document personnel"])}
+function vDossierEd(){const d=dossier;if(!DW||DW.id!==d.id)DW={id:d.id,step:1,cat:null,creating:false};
+  const st=DW.step,hasCa5=dossierItems.some(x=>x.id===CA5_ID),tipOff=!!load("dwTipOff");
+  const steps=[["Construire","mon activité"],["Préparer","mes supports"],["Diffuser","mon activité"]];
+  const tips=["Construisez votre activité en ajoutant une fiche d'observation, des ressources et des outils pédagogiques.","Vérifiez vos supports : touchez-en un pour le modifier. Les pastilles indiquent ce que voient les élèves.","Choisissez les classes qui verront l'activité, puis partagez-la avec vos collègues si vous le souhaitez."];
+  const head=`<div class="dw-top"><button class="dw-back" data-act="dwBack" aria-label="Retour">${DW_CH_L}</button><h1>${DW.creating?"Créer une activité":"Modifier l'activité"}</h1><button class="dw-help" data-act="dwHelp" aria-label="Aide">?</button></div>
+  <div class="dw-steps">${steps.map(([a,b],i)=>`<button class="dw-s${st===i+1?" on":""}${st>i+1?" ok":""}" data-act="dwStep" data-s="${i+1}"><i>${st>i+1?"✓":i+1}</i><span>${a}<br>${b}</span></button>`).join("")}</div>
+  ${tipOff?"":`<div class="dw-tip"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 33c-3-2-5-6-5-10a12 12 0 1124 0c0 4-2 8-5 10v4H17z"/><path d="M18 42h12M24 4v3M6 14l3 2M42 14l-3 2"/></svg><p>${tips[st-1]}</p><button data-act="dwTip" aria-label="Masquer">✕</button></div>`}`;
+  let body="";
+  if(st===1&&DW.cat){const k=DW.cat,C=DW_CATS[k],L=dossierItems.map((x,i)=>[x,i]).filter(([x])=>dwCatOf(x)===k);
+    body=`<button class="dw-link" data-act="dwCatBack">‹ Retour aux contenus</button>
+    <section class="dw-card"><h2>${DW_IC[k]}<span>${esc(C.t)}</span></h2><p class="dw-sub">${esc(C.l)}</p>
+      ${(CR||dosGen)?vCreer(hasCa5):dwCatBody(k,hasCa5)}</section>
+    ${L.length?`<section class="dw-card"><h3>Déjà dans l'activité (${L.length})</h3><div class="docs">${L.map(([x,i])=>dwRow(x,i)).join("")}</div></section>`:""}`}
+  else if(st===1)body=`<section class="dw-card"><h2><b class="dw-n">1</b>Informations principales</h2>
+    <div class="dw-info"><div class="dw-ill">${DW_ILL}</div><div class="dw-fields">
+      <label class="dw-f"><span class="dw-l">Nom de l'activité <em>*</em></span><input data-dos="titre" maxlength="60" placeholder="Ex : Basket – CA3" value="${esc(dwNom())}"></label>
+      <label class="dw-f"><span class="dw-l">Champ d'apprentissage</span><select data-dos="ca">${DW_CA.map(([v,l])=>`<option value="${v}" ${(d.ca||"")===v?"selected":""}>${esc(l)}</option>`).join("")}</select></label>
+      <label class="dw-f"><span class="dw-l">Présentation <small>(optionnelle)</small></span><textarea data-dos="desc" maxlength="500" placeholder="Décrivez brièvement votre activité…">${esc(d.desc||"")}</textarea></label>
+      <div class="dw-cnt" id="dw-cnt">${(d.desc||"").length} / 500</div></div></div></section>
+    <section class="dw-card"><h2><b class="dw-n">2</b>Ajouter vos contenus</h2><p class="dw-sub">Sélectionnez les éléments que vous souhaitez intégrer à votre activité.</p>
+      <div class="dw-cats">${Object.entries(DW_CATS).map(([k,C])=>{const n=dossierItems.filter(x=>dwCatOf(x)===k).length;return`<button class="dw-cat" style="--bg:${C.bg}" data-act="dwCat" data-k="${k}">${n?`<span class="dw-badge">${n}</span>`:""}${DW_CH_R}${DW_IC[k]}<b>${esc(C.t)}</b><small>${esc(C.s)}</small></button>`}).join("")}</div></section>
+    <section class="dw-card"><div class="dw-aph"><h2><b class="dw-n">3</b>Aperçu de votre activité</h2><button class="dw-recap" data-act="dwRecap">👁 Voir le récapitulatif</button></div><div id="dw-apercu">${dwApercuHTML()}</div></section>`;
+  else if(st===2){const G=Object.entries(DW_CATS).map(([k,C])=>[k,C,dossierItems.map((x,i)=>[x,i]).filter(([x])=>dwCatOf(x)===k)]).filter(g=>g[2].length);
+    body=`<section class="dw-card"><h2><b class="dw-n">2</b>Préparer mes supports</h2>
+      <div class="dw-legend"><span class="dw-vis ok">👁 Consultable par les élèves</span><span class="dw-vis prof">🔒 Réservé à l'enseignant</span><span class="dw-vis config">⚙️ À configurer</span></div>
+      ${G.length?G.map(([k,C,L])=>`<h3 class="dw-gh">${esc(C.t)} (${L.length})</h3><div class="docs">${L.map(([x,i])=>dwRow(x,i)).join("")}</div>`).join(""):`<p class="dw-sub">Aucun contenu pour l'instant.</p><button class="dw-next" data-act="dwStep" data-s="1" style="height:48px">Ajouter des contenus</button>`}</section>`}
+  else body=`<section class="dw-card"><h2><b class="dw-n">3</b>Récapitulatif</h2>${dwRecapHTML()}</section>
+    <section class="dw-card"><h2>Activer pour mes classes</h2>${classes.map(c=>`<label class="row" style="gap:10px;font-weight:700"><input type="checkbox" data-doscls="${c.id}" ${(c.dossiers||[]).includes(d.id)?"checked":""} style="width:22px;height:22px"> ${esc(c.nom)}</label>`).join("")||'<p class="dw-sub">Aucune classe.</p>'}
+      <p class="dw-sub" style="font-size:.88rem">Les élèves voient les carnets publiés et toutes les fiches.</p></section>
+    ${vShareBox()}
+    <section class="dw-card"><h3>Autres actions</h3><div class="row"><button class="btn small" data-fn="dup">📑 Dupliquer</button><button class="btn danger small" data-act="dosDelete">Supprimer l'activité</button></div></section>`;
+  const bar=DW.cat?"":`<div class="dw-bar"><button class="dw-draft" data-act="dwDraft">💾 Enregistrer un brouillon</button><button class="dw-next" data-act="dwNext">${st===3?"Terminer ✓":"Suivant →"}</button></div>`;
+  return`<div class="dw">${head}${body}${bar}</div>`}
+async function dosNew(){go("loading");try{const id=await fb.createDossier({profId:me.uid,titre:"Nouvelle activité",ca:"",desc:"",items:[]});DW={id,step:1,cat:null,creating:true};await openDossierEd(id)}catch(e){go("error",{msg:authMsg(e)})}}
+function dwClick(a,b){
+  if(a==="dwNew"){dosNew();return true}
+  if(!DW||!dossier)return true;
+  const re=()=>{render();window.scrollTo(0,0)};
+  if(a==="dwStep"){const s=+b.dataset.s;if(s>1&&!dwNom()){toast("Donnez d'abord un nom à votre activité");return true}DW.step=s;DW.cat=null;CR=null;dosGen=false;re();return true}
+  if(a==="dwNext"){if(!dwNom()){toast("Donnez d'abord un nom à votre activité");return true}
+    if(DW.step>=3){toast("Activité enregistrée");openDossiers();return true}DW.step++;DW.cat=null;re();return true}
+  if(a==="dwBack"){if(DW.cat){DW.cat=null;CR=null;dosGen=false;re()}else if(DW.step>1){DW.step--;re()}else{if(DW.creating&&!dwNom()&&!dossierItems.length&&!(dossier.items||[]).length)fb.deleteDossier(dossier.id).catch(()=>{}).then(openDossiers);else openDossiers()}return true}
+  if(a==="dwCat"){DW.cat=b.dataset.k;CR=null;dosGen=false;re();return true}
+  if(a==="dwCatBack"){DW.cat=null;CR=null;dosGen=false;re();return true}
+  if(a==="dwDraft"){if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();setTimeout(()=>{toast("Brouillon enregistré");openDossiers()},300);return true}
+  if(a==="dwTip"){store("dwTipOff",1);rerenderKeep();return true}
+  if(a==="dwTitre"){const i=$("#fi-titre");if(i){i.value=b.dataset.v;i.focus()}return true}
+  if(a==="dwRecap"){openModal(`<h3>Récapitulatif de l'activité</h3>${dwRecapHTML()}<button class="btn primary" data-mact="close">Fermer</button>`);return true}
+  if(a==="dwHelp"){openModal(`<h3>Comment ça marche ?</h3><p><b>1. Construire</b> : nom, champ d'apprentissage, puis ajoutez des contenus (fiches d'observation, référentiel, QCM, carnets, outils, documents).</p><p><b>2. Préparer</b> : vérifiez chaque support et configurez ceux qui sont encore en bac à sable.</p><p><b>3. Diffuser</b> : activez l'activité pour vos classes et partagez-la dans le stock.</p><p class="hint">Tout est enregistré automatiquement : « Enregistrer un brouillon » vous ramène simplement à la liste.</p><button class="btn primary" data-mact="close">Compris</button>`);return true}
+  return true}
 function vGenForm(mode){mode=mode||"ref";const ft=`<p class="hint" style="margin:0">${IAKEY?"Gemini avec votre clé personnelle.":"Gemini, quota gratuit partagé. Votre propre quota : ajoutez votre clé dans « Compte »."} Comptez 30 secondes à 2 minutes. Vous vérifiez ensuite tout en bac à sable avant de publier.</p>`;
   const go=`<div class="err" id="gen-err"></div><button class="btn primary big" type="submit" ${iaBusy?"disabled":""}>${iaBusy?"L'IA prépare votre carnet…":"✨ Créer l'ébauche avec l'IA"}</button>${iaBusy?`<button type="button" class="btn ghost small" data-act="iaStop" style="margin-top:6px">✕ Annuler</button><p class="hint" style="margin:4px 0 0">Cela peut prendre 1 à 3 minutes (4 minutes au plus).</p>`:""}`;
   if(mode==="photo")return`<form class="stack" id="gen-form" data-mode="photo" style="gap:10px">
@@ -3199,7 +3304,7 @@ function vEcDocs(){const ds=actsDossiers||[],groups={};ds.forEach(d=>{const k=CA
   const visible=x=>x.t==="fiche"||(x.t==="qcm"?(VUE&&qNorm(x.q).mode!=="examen")||(qNorm(x.q).mode!=="examen"&&qOuvertPour(eleveClasse,x.id))||qRepsDos[x.id]:x.pub);
   if(!ds.length)return`<section class="ec-empty">Ton enseignant n'a pas encore ouvert d'activité pour ta classe.</section>`;
   return Object.keys(CA_FR).concat([""]).filter(k=>groups[k]).map(k=>`<button class="ec-ca" data-act="ecFold" data-k="${k}" aria-expanded="${!ecFold[k]}" style="--c:${CA_COL[k]}"><span class="ec-cab">${k||"+"}</span><span class="ec-cat">${esc(CA_FR[k]||"Autres activités")}</span><span class="ec-cach">${IC.chev}</span></button>
-    ${ecFold[k]?"":groups[k].map(d=>{const its=EC.items[d.id];return`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.11.30-12" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Mes résultats ›</span></span></button>
+    ${ecFold[k]?"":groups[k].map(d=>{const its=EC.items[d.id];return`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.12.04-1" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Mes résultats ›</span></span></button>
       <div class="ec-dls">${its?(its.filter(visible).map(x=>ecDocRow(d.id,x)).join("")||`<p class="ec-none">Aucun document pour l'instant.</p>`):`<p class="ec-none">Chargement des documents…</p>`}</div>`}).join("")}`).join("")}
 function ecPassees(){const cl=eleveClasse||{},t=today(),L=(cl.seancesPassees||[]).filter(x=>x&&x.date&&x.date<t).slice();
   const sj=cl.seanceJour;if(sj&&sj.date&&sj.date<t&&!L.some(x=>x.date===sj.date))L.push(sj);return L.sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
@@ -3380,7 +3485,7 @@ const SHELL_R=["home","enclasse","profilEl","conseils","actus","dossier","progre
 function isShell(){return!!(me&&me.role==="eleve"&&SHELL_R.includes(route.name))}
 function vVueBanner(alt){if(!VUE)return"";
   if(!isShell())return`<div class="vue-banner" role="status"><span>👁 Vue élève · ${esc(VUE.nom)}</span><span class="hint" style="color:#cbd5e1">rien n'est enregistré</span><button data-act="vueQuit">Quitter</button></div>`;
-  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.11.30-12" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
+  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.12.04-1" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
 
 
 /* --- Accueil élève fidèle à la maquette : icônes SVG maison --- */
@@ -3413,14 +3518,14 @@ Object.assign(IC,{
   trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 01-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 007.5 11M17 6h3v1.5a3.5 3.5 0 01-3.5 3.5M12 14v3M8.5 20.5h7M9.5 17h5v3.5h-5z"/></svg>',
   dumbbellH:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="1.5" y="9" width="2.6" height="6" rx="1"/><rect x="4.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="7.6" y="11" width="8.8" height="2" rx=".6"/><rect x="16.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="19.9" y="9" width="2.6" height="6" rx="1"/></svg>',
   crown:'<svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 30L7 9l8 12 5-16 5 16 9-12-2 20"/><path d="M15 5l1-3M24 4l2-3M33 6l3-2"/></svg>'});
-function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.11.30-12" alt=""></div>`}
+function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.12.04-1" alt=""></div>`}
 function vHome(){const P=H.pc,a=H.ac,r=scoreAct(a,P),nv=r?niveauDe(r.score,P):null,col=(v,s)=>P.couleurs[lvl3(+v||0,s)];
   const ring=(v,max,id,c1,c2,R,W)=>{const C=2*Math.PI*R,p=Math.max(0,Math.min(1,v/max)),S=2*R+W+4;return`<svg viewBox="0 0 ${S} ${S}" class="ring-svg" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="#1c2433" stroke-width="${W}"/><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="url(#${id})" stroke-width="${W}" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 ${S/2} ${S/2})"/></svg>`};
   const cur=a&&a.semaine===semaineId(),jours=cur?+a.jours||0:0,DS=defisH();DI=DS.length?((DI%DS.length)+DS.length)%DS.length:0;const dfi=DS[DI],defiOk=dfi&&defiFait(a,dfi);
   const [a0,...aRest]=H.actus,nvC=nv?nv.c:"#22c55e";
   const stat=(ic,v,l,c)=>`<div class="hs"><span class="hs-ic">${IC[ic]}</span><div><b style="${c?`color:${c}`:""}">${v}</b><small>${l}</small></div></div>`;
   return`<div class="shell-home home2">
-  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.11.30-12" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
+  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.12.04-1" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
     <div class="h2-txt"><div class="h2-date"><span>${esc(new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}).toUpperCase())}</span><i></i></div>
       <h1>Salut <em>${esc(me.pseudo||"toi")}</em> ! <span class="wave" aria-hidden="true">👋</span></h1><p>Prêt à bouger aujourd'hui ?</p></div></section>
   ${vgHomeCard()}
@@ -3897,7 +4002,7 @@ async function ccImport(f){if(!f)return;CC.busy="Lecture du document…";CC.msg=
     CC.imp={nom:f.name,sheets,si:0,sens:"ligne",h:0,map:{},ia};ccDetect();CC.busy=""}
   catch(e){console.error(e);CC.busy="";CC.imp=null;CC.msg=e.message||String(e);CC.msgErr=true}
   if(route.name==="coCfg")rerenderKeep()}
-async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.11.30-12");
+async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.12.04-1");
   try{const mime=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":"image/jpeg"),r=await ia.lireTableau({fichiers:[{mime,base64:await fileToB64(f)}],cle:IAKEY});
     return((r&&r.tableaux)||[]).map((t,i)=>({nom:t.nom||`Tableau ${i+1}`,rows:(t.lignes||[]).map(l=>(Array.isArray(l)?l:[]).map(x=>String(x??"")))}))}
   catch(e){throw new Error(ia.iaMessage(e))}}
@@ -4334,7 +4439,7 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";
     // Word + PDF en même temps : les pages partent comme simples documents (les schémas viennent du Word)
     if(docImgs.length&&pages.length){pages.splice(0).forEach(g=>fichiers.push({mime:"image/jpeg",base64:g.ia.split(",")[1]}))}
     prog("L'IA écrit les questions…");
-    const ia=await import("./ia.js?v=2026.11.30-12");
+    const ia=await import("./ia.js?v=2026.12.04-1");
     const r=await ia.genererQcm({fichiers,texte:txt,nb,consignes,cle:IAKEY,images:docImgs.slice(0,160).map(x=>({n:x.n,mime:"image/jpeg",base64:x.thumb.split(",")[1]})),pages:pages.map((g,k)=>({p:k+1,mime:"image/jpeg",base64:g.ia.split(",")[1]}))});
     prog("Préparation des schémas…");
     const idOf={},ref=async x=>{if(x==null||x===""||x===false)return"";
@@ -4358,7 +4463,7 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";
     const aRanger=QE.ia.garder!==false?files.filter(f=>!isDocx(f)):[];QE.ia={busy:false,err:"",nb,files:aRanger.length||files.every(isDocx)?[]:files,garder:QE.ia.garder};
     toast(auto?`${add.length} questions en ${nParts} parties : une banque de questions est prête (un QCM par partie). Vérifiez puis enregistrez`:`${add.length} question${add.length>1?"s":""} ajoutée${add.length>1?"s":""}${nImg?` (${nImg} schéma${nImg>1?"s":""})`:""} : vérifiez-les puis enregistrez`);if(route.name==="qcmEd")rerenderKeep();
     if(aRanger.length)qeRangerFiches(aRanger)}
-  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.11.30-12");m=ia.iaMessage(e)}catch(x){}err(m)}}
+  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.04-1");m=ia.iaMessage(e)}catch(x){}err(m)}}
 async function qeRangerFiches(files){const added=[];let ordre=dossierItems.filter(x=>x.t==="fiche").reduce((m,x)=>Math.max(m,(x.f&&x.f.ordre)||0),0);
   try{for(const f of files){const t=f.name.replace(/\.[a-z0-9]+$/i,"").slice(0,80)||"Document";
       const r=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)?await pdfParts(f,()=>{}):{type:"images",parts:await imageParts(f)};
@@ -5502,7 +5607,7 @@ function fnField(t){if(!FN)return;const N=FN.n;
   if(t.dataset.fnc){const[r,c]=t.dataset.fnc.split("|").map(Number),v=parseFloat(String(t.value).replace(",","."));const row=N.grille.notes[r];if(row){row.v[c]=Number.isFinite(v)?v:null;fnTotUpd()}return}
   if(t.dataset.fnd){const[k,i]=t.dataset.fnd.split("|");N[k].degres[+i]=t.value.slice(0,400)}}
 function fnTotUpd(){const el=$("#fn-tot");if(!el||!FN)return;const N=FN.n,mx=fnMax1(N),tot=mx+N.afl2.sur+N.afl3.sur;el.className=tot===20?"hint":"err";el.textContent=`Total : AFL1 ${fmtN(mx)} + AFL2 ${fmtN(N.afl2.sur)} + AFL3 ${fmtN(N.afl3.sur)} = ${fmtN(tot)} points${tot===20?"":" (la note sera aussi ramenée sur 20)"}.`}
-async function fnIA(f){if(!FN||!f)return;FN.busy="L'IA lit votre référentiel (30 secondes à 2 minutes)…";FN.err="";fnRedraw();const ia=await import("./ia.js?v=2026.11.30-12");
+async function fnIA(f){if(!FN||!f)return;FN.busy="L'IA lit votre référentiel (30 secondes à 2 minutes)…";FN.err="";fnRedraw();const ia=await import("./ia.js?v=2026.12.04-1");
   try{const mime=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":"image/jpeg"),r=await ia.lireBaremeMatch({fichiers:[{mime,base64:await fileToB64(f)}],cle:IAKEY});if(!FN)return;
     const a=(r&&r.afl1)||{};FN.n=fnNorm({on:true,mode:a.mode,grille:{lignes:{...(a.lignes||{}),titre:"Points (marqués + bonus)"},notes:a.notes},afl1:{degres:a.degres},afl2:r.afl2,afl3:r.afl3});
     FN.busy="";toast("Référentiel lu : vérifiez le tableau et les degrés")}

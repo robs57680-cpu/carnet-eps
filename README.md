@@ -80,3 +80,9 @@ Si l'écran « Carnets des élèves » affiche une erreur d'index, ouvrez la con
 - En base : seulement des identifiants ou des noms chiffrés (clé de la classe). À l'écran, nomL(login) affiche le nom déchiffré : coach, observateur, séances à coacher, membres du groupe, arbitre, auteur d'une feuille.
 - Joueurs écrits à la main sur une feuille de match : nom chiffré (noms[x_…].nomC) ; « Invité n » si la classe n'a pas de clé.
 - Le prof crée la clé de la classe dès l'ouverture de la classe.
+
+## 2026.12.04-1 — Création d'activité en 3 étapes
+- L'écran d'une activité devient un assistant : 1. Construire (nom, champ, présentation, 6 cartes de contenus, aperçu) · 2. Préparer (supports rangés par catégorie, pastilles 👁 consultable / 🔒 réservé au prof / ⚙️ à configurer) · 3. Diffuser (récapitulatif, classes, stock, dupliquer, supprimer).
+- « ＋ Créer une activité » crée le dossier « Nouvelle activité » (nom vide à l'écran, obligatoire pour avancer) ; il est supprimé si on revient en arrière sans rien y mettre.
+- En-tête et onglets de l'appli masqués sur cet écran (barre de retour propre à l'assistant).
+- Aucun nouveau champ en base : règles Firestore inchangées.
