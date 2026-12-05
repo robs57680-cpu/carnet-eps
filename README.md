@@ -86,3 +86,14 @@ Si l'écran « Carnets des élèves » affiche une erreur d'index, ouvrez la con
 - « ＋ Créer une activité » crée le dossier « Nouvelle activité » (nom vide à l'écran, obligatoire pour avancer) ; il est supprimé si on revient en arrière sans rien y mettre.
 - En-tête et onglets de l'appli masqués sur cet écran (barre de retour propre à l'assistant).
 - Aucun nouveau champ en base : règles Firestore inchangées.
+
+## 2026.12.05-3 — Connexion, pause, un écran, évaluation sur feuille de match, fiche expliquée
+- Identifiants : police qui distingue 1 / l / I (appli et fiches PDF en Helvetica gras espacé) ; nouveaux mots de passe sans « l » ni « 1 » ; à la connexion, un « l » tapé dans une partie chiffrée est lu « 1 ».
+- QR code : le paramètre des mises à jour (`&t=`) entrait en conflit avec le jeton du QR → renommé `&u=` ; jeton gardé 2 min si la page se recharge ; 3 essais si le réseau est lent ; bouton « 📷 Scanner mon QR code » sur la page de connexion (BarcodeDetector, sinon jsQR depuis jsDelivr, ou photo).
+- Mises à jour : rechargement seulement si le site répond (évite la page « pas de connexion » de Chrome quand un onglet en arrière-plan se recharge hors réseau).
+- QCM d'entraînement : toujours ouverts aux classes qui ont l'activité (l'appli du prof les ajoute à `qcmsPub`).
+- Prof : noms (repères) partout à la place des pseudos, sinon « N° x ».
+- En séance : ⏸ Pause (écran plein chez les élèves, message facultatif) ; 📊 note de la leçon activée/désactivée (`seanceJour.noteOff`).
+- Feuille de match : 📱 mode un écran (toute la feuille sur une tablette, appli bloquée, code de sortie facultatif) ; feuille terminée → « 🎯 En faire l'évaluation » : tableau cliquable degrés AFL (autoévaluation en contour, degré du prof en plein), note /20, nom → sa poule, export CSV.
+- Carnets : 🖼️ fiche expliquée par l'IA (exemple rempli + flèches), PDF, image, ajout aux documents du cycle.
+- Règles Firestore inchangées.

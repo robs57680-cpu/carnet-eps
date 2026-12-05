@@ -50,11 +50,12 @@ export function fichesPdf(fiches) {
       txt("F2", ns, x, y, fit(nom, tw, ns, true)); y -= 16;
       txt("F1", 10.5, x, y, "Classe : "); txt("F2", 10.5, x + widthPt("Classe : ", 10.5), y, fit(f.classe, tw - widthPt("Classe : ", 10.5), 10.5, true)); y -= 16;
       txt("F1", 10.5, x, y, "Pseudo :"); y -= 14;
-      let cs = 12; while (cs > 8 && String(f.pseudo).length * 0.6 * cs > tw) cs -= 0.5;
-      txt("F3", cs, x, y, f.pseudo); y -= 16;
+      // 2026.12.05-3 : Helvetica gras espacé (le « 1 » a son crochet, le « l » est un simple trait) au lieu de Courier où ils se ressemblent
+      const ident = (s, size) => { s = String(s); let k = size; const sp = () => k * 0.12; while (k > 8 && widthPt(s, k, true) + sp() * s.length > tw) k -= 0.5;
+        c += `BT /F2 ${k} Tf ${sp().toFixed(2)} Tc ${x.toFixed(2)} ${y.toFixed(2)} Td ${pdfStr(s)} Tj 0 Tc ET\n`; };
+      ident(f.pseudo, 13); y -= 16;
       txt("F1", 10.5, x, y, "Mot de passe :"); y -= 14;
-      let ms = 12; while (ms > 8 && String(f.mdp).length * 0.6 * ms > tw) ms -= 0.5;
-      txt("F3", ms, x, y, f.mdp);
+      ident(f.mdp, 13);
       // Consigne en bas + filet
       const yb = PH - Y0 - (row + 1) * CH + 4 * MM;
       c += `0.85 w ${x.toFixed(2)} ${(yb + 21).toFixed(2)} m ${(x + inner).toFixed(2)} ${(yb + 21).toFixed(2)} l S\n`;

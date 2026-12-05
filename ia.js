@@ -327,7 +327,7 @@ Réponds uniquement en JSON : {"afl1":{"lignes":{"titre":"Points","seuils":[0,20
   return call(parts, cle);
 }
 
-/** 2026.12.05-2 : explique au prof comment fonctionne son activité (rôle de chaque document, qui le remplit,
+/** 2026.12.05-3 : explique au prof comment fonctionne son activité (rôle de chaque document, qui le remplit,
  *  à quoi il est relié, s'il donne une note), à partir des FAITS calculés par l'appli — l'IA ne doit rien inventer. */
 export async function expliquerActivite({ faits, cle }) {
   const parts = [{ text: `Tu es conseiller pédagogique en EPS (France). Un enseignant a construit une activité dans l'appli « Carnet d'entraînement EPS ». Voici, en JSON, la description EXACTE de son dossier, calculée par l'appli (documents, qui les remplit, où les élèves les trouvent, ce à quoi ils sont reliés, s'ils donnent une note, ce qu'il reste à faire).
@@ -341,5 +341,20 @@ RÈGLES STRICTES :
 Réponds uniquement en JSON : {"resume":"3 à 5 phrases : à quoi sert chaque document et comment ils s'enchaînent","deroule":["étape vue par l'élève, dans l'ordre d'une leçon puis du cycle"],"elements":[{"titre":"…","explication":"…"}],"note":"2 ou 3 phrases : comment se construit la note (AFL1, AFL2, AFL3), ou pourquoi elle ne peut pas encore être calculée","attention":["…"]}
 FAITS :
 ${JSON.stringify(faits)}` }];
+  return call(parts, cle);
+}
+
+// 2026.12.05-3 : fiche expliquée — exemple de fiche remplie + bulles d'explication reliées aux cases
+export async function expliquerFiche({ fiche, consignes, cle }) {
+  const parts = [{ text: `Tu es enseignant d'EPS (France). Voici, en JSON, la liste EXACTE des cases d'une fiche que les élèves remplissent dans l'appli « Carnet d'entraînement EPS » (fiche d'entraînement ou d'observation). Chaque case a un "id", une "section", un "label" et un "type".
+But : préparer une affiche à projeter au tableau qui montre la fiche REMPLIE PAR UN ÉLÈVE FICTIF, avec des flèches qui partent des cases importantes vers une courte explication.
+RÈGLES STRICTES :
+- "exemple" : pour CHAQUE id fourni, une valeur réaliste et courte (au plus 40 caractères) comme l'écrirait un élève de lycée. Temps au format 1'30. Nombres sans unité si le label donne déjà l'unité. Case à cocher : "✓" ou "". Choix / échelle : une des options fournies. Pseudo : "Léa". Tableaux / passages / exercices : une ligne d'exemple courte (ex. "Tour 1 : 1'05 · Tour 2 : 1'02").
+- "bulles" : 4 à 8 bulles maximum, une par case importante (celles où les élèves se trompent ou qui donnent la note). "id" = id d'une case fournie, "texte" = 1 phrase de 25 mots au plus, tutoiement, concrète : quoi écrire, quand, avec qui ou pourquoi.
+- "titre" : titre court de l'affiche. "consigne" : une phrase d'introduction pour la classe.
+- N'invente aucune case. Aucun nom réel d'élève (utilise seulement le pseudo fictif « Léa » et « Tom » pour un camarade).
+${consignes ? "DEMANDE DE L'ENSEIGNANT : " + consignes + "\n" : ""}Réponds uniquement en JSON : {"titre":"…","consigne":"…","exemple":{"id":"valeur"},"bulles":[{"id":"…","texte":"…"}]}
+CASES :
+${JSON.stringify(fiche)}` }];
   return call(parts, cle);
 }
