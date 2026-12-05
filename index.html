@@ -668,7 +668,7 @@ body.shell{background:#080b13}
 .bnav button[aria-current="true"]::after{content:"";position:absolute;bottom:0;left:32%;right:32%;height:2px;border-radius:2px;background:#22d3ee}
 
 /* ---------- Espace élève v15 : En classe, activité, Vue élève, Progrès (maquettes) ---------- */
-body.shell::before{content:"";position:fixed;left:0;right:0;bottom:0;height:min(48vh,420px);background:url(bg-deco.jpg?v=2026.12.04-1) center bottom/cover no-repeat;pointer-events:none;z-index:0;opacity:.95}
+body.shell::before{content:"";position:fixed;left:0;right:0;bottom:0;height:min(48vh,420px);background:url(bg-deco.jpg?v=2026.12.05-1) center bottom/cover no-repeat;pointer-events:none;z-index:0;opacity:.95}
 body.shell main{position:relative;z-index:1}
 .bnav{z-index:12}
 .bnav.four{grid-template-columns:repeat(4,1fr)}
@@ -1266,6 +1266,26 @@ tr.cxq-0 td{opacity:.55}
 .fn-cell{width:56px;text-align:center;padding:4px}
 .fn-prof summary{cursor:pointer}.fn-t select{height:30px;font-size:.8rem;padding:0 4px}.fn-t td small{color:var(--muted)}
 table.grille td.hit{background:var(--accent);color:#fff;font-weight:800}
+/* 2026.12.05-1 : assistant guidé (Créer · Modifier · Analyser) */
+.dw-ia{border:1.5px solid #cfd8ea;background:#fff;color:#4b5875;border-radius:999px;padding:7px 12px;font:inherit;font-weight:800;font-size:.85rem;cursor:pointer;white-space:nowrap}
+.dw-ia.on{background:linear-gradient(135deg,#7c3aed,#2563eb);border-color:transparent;color:#fff}
+.dw-crumb{font-size:.82rem;color:#5b6886;margin-top:-6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dw-q0{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dw-q0b{display:grid;justify-items:center;gap:2px;border:1.5px solid #e1e6f0;background:#f6f8fc;border-radius:16px;padding:14px 6px;font:inherit;color:#14213d;cursor:pointer;text-align:center}
+.dw-q0b span{font-size:1.7rem}.dw-q0b small{color:#4b5875;font-size:.78rem}.dw-q0b.on{border-color:#1d4ed8;background:#eaf1ff}.dw-q0b:disabled{opacity:.45;cursor:not-allowed}
+.dw-chip.on{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.dw-idk{justify-self:start;border:0;background:none;color:#1d4ed8;font:inherit;font-weight:700;cursor:pointer;padding:4px 0}
+.dw-prop{background:#f3efff;border:1.5px solid #d9ccff;border-radius:14px;padding:10px 12px;display:grid;gap:8px}
+.dw-sug{margin:0;background:#fff8e6;border:1.5px solid #fde2a7;border-radius:12px;padding:10px 12px;font-size:.92rem}
+.dw-el{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;padding:8px 0;border-top:1px solid #eef1f7}
+.dw-el>span{font-size:1.4rem;grid-row:span 2}.dw-el b{min-width:0;overflow-wrap:anywhere}
+.dw-stt{font-size:.8rem;font-weight:700}.dw-stt.ok{color:#15803d}.dw-stt.lien{color:#c2410c}.dw-stt.fin{color:#b45309}
+.dw-new{border-color:#86efac;background:#f0fdf4}
+.dw-chk{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #eef1f7}.dw-chk p{margin:0;font-size:.92rem}
+.dw-gauge{height:12px;border-radius:999px;background:#eef1f7;overflow:hidden}.dw-gauge i{display:block;height:100%;border-radius:999px}
+.dw-sch>div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #eef1f7;font-size:.92rem}.dw-sch>div.lien b{color:#c2410c}.dw-sch b{white-space:nowrap}
+.dw-bar.one{grid-template-columns:1fr}
+@media (max-width:420px){.dw-q0b small{display:none}.dw-chk{grid-template-columns:auto 1fr}.dw-chk .btn{grid-column:2;justify-self:start}}
 /* 2026.12.04-1 : création d'activité en 3 étapes */
 .dw{max-width:620px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;color:#14213d;font-family:var(--font-body)}
 .dw h1,.dw h2,.dw h3{font-family:var(--font-body);text-transform:none;letter-spacing:0}
@@ -1352,6 +1372,6 @@ body.dwiz,body.dwiz main{background:#f6f8fd}body.dwiz main{padding-top:max(14px,
 <div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
 <div id="toast" class="toast" hidden></div>
 <div id="print"></div>
-<script type="module" src="app.js?v=2026.12.04-1"></script>
+<script type="module" src="app.js?v=2026.12.05-1"></script>
 </body>
 </html>
