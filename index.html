@@ -668,7 +668,7 @@ body.shell{background:#080b13}
 .bnav button[aria-current="true"]::after{content:"";position:absolute;bottom:0;left:32%;right:32%;height:2px;border-radius:2px;background:#22d3ee}
 
 /* ---------- Espace élève v15 : En classe, activité, Vue élève, Progrès (maquettes) ---------- */
-body.shell::before{content:"";position:fixed;left:0;right:0;bottom:0;height:min(48vh,420px);background:url(bg-deco.jpg?v=2026.12.05-1) center bottom/cover no-repeat;pointer-events:none;z-index:0;opacity:.95}
+body.shell::before{content:"";position:fixed;left:0;right:0;bottom:0;height:min(48vh,420px);background:url(bg-deco.jpg?v=2026.12.05-2) center bottom/cover no-repeat;pointer-events:none;z-index:0;opacity:.95}
 body.shell main{position:relative;z-index:1}
 .bnav{z-index:12}
 .bnav.four{grid-template-columns:repeat(4,1fr)}
@@ -1266,6 +1266,16 @@ tr.cxq-0 td{opacity:.55}
 .fn-cell{width:56px;text-align:center;padding:4px}
 .fn-prof summary{cursor:pointer}.fn-t select{height:30px;font-size:.8rem;padding:0 4px}.fn-t td small{color:var(--muted)}
 table.grille td.hit{background:var(--accent);color:#fff;font-weight:800}
+/* 2026.12.05-2 : analyse — usage des documents */
+.dw-use{border:1px solid #e3e8f2;border-radius:14px;margin-top:8px;background:#fff}.dw-use summary{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px 12px;cursor:pointer;list-style:none}.dw-use summary::-webkit-details-marker{display:none}
+.dw-ui{font-size:1.3rem}.dw-ut b{display:block;font-size:.95rem}.dw-ut small{color:#64748b;font-size:.8rem}
+.dw-un{font-size:.8rem;font-weight:700;white-space:nowrap}.dw-un.oui{color:#15803d}.dw-un.part{color:#b45309}.dw-un.non{color:#64748b}dd.dw-un{white-space:normal;font-size:.9rem}
+.dw-use dl{margin:0;padding:0 12px 12px;display:grid;grid-template-columns:minmax(90px,auto) 1fr;gap:6px 12px;font-size:.9rem}.dw-use dt{font-weight:700;color:#475569}.dw-use dd{margin:0}.dw-use dd ul{margin:0;padding-left:16px}
+.dw-uia{margin:0 12px 10px;padding:8px 10px;background:#f5f3ff;border-radius:10px;font-size:.9rem}
+.dw-ex{background:#f5f3ff;border-radius:12px;padding:10px 12px;font-size:.93rem}.dw-ex h4{margin:10px 0 4px;font-size:.92rem}.dw-ex p{margin:0 0 6px}.dw-ex ol,.dw-ex ul{margin:0 0 6px;padding-left:20px}
+.dw-nb{padding:8px 0;border-top:1px solid #eef1f7}.dw-nb h4{margin:0 0 4px}.dw-nb h4 small{font-weight:400;color:#64748b}.dw-nb p{margin:2px 0;font-size:.9rem}
+.dw-nr{margin:4px 0;font-size:.9rem}.dw-nr.r{color:#b91c1c}.dw-nr.o{color:#b45309}
+@media (max-width:420px){.dw-use dl{grid-template-columns:1fr}.dw-use dt{margin-top:4px}}
 /* 2026.12.05-1 : assistant guidé (Créer · Modifier · Analyser) */
 .dw-ia{border:1.5px solid #cfd8ea;background:#fff;color:#4b5875;border-radius:999px;padding:7px 12px;font:inherit;font-weight:800;font-size:.85rem;cursor:pointer;white-space:nowrap}
 .dw-ia.on{background:linear-gradient(135deg,#7c3aed,#2563eb);border-color:transparent;color:#fff}
@@ -1372,6 +1382,6 @@ body.dwiz,body.dwiz main{background:#f6f8fd}body.dwiz main{padding-top:max(14px,
 <div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
 <div id="toast" class="toast" hidden></div>
 <div id="print"></div>
-<script type="module" src="app.js?v=2026.12.05-1"></script>
+<script type="module" src="app.js?v=2026.12.05-2"></script>
 </body>
 </html>

@@ -326,3 +326,20 @@ Réponds uniquement en JSON : {"afl1":{"lignes":{"titre":"Points","seuils":[0,20
   for (const f of fichiers || []) parts.push({ inlineData: { mimeType: f.mime, data: f.base64 } });
   return call(parts, cle);
 }
+
+/** 2026.12.05-2 : explique au prof comment fonctionne son activité (rôle de chaque document, qui le remplit,
+ *  à quoi il est relié, s'il donne une note), à partir des FAITS calculés par l'appli — l'IA ne doit rien inventer. */
+export async function expliquerActivite({ faits, cle }) {
+  const parts = [{ text: `Tu es conseiller pédagogique en EPS (France). Un enseignant a construit une activité dans l'appli « Carnet d'entraînement EPS ». Voici, en JSON, la description EXACTE de son dossier, calculée par l'appli (documents, qui les remplit, où les élèves les trouvent, ce à quoi ils sont reliés, s'ils donnent une note, ce qu'il reste à faire).
+Explique-lui clairement comment l'activité fonctionne pour ses élèves et pour lui.
+RÈGLES STRICTES :
+- Utilise UNIQUEMENT les faits fournis. N'invente aucun document, aucun réglage, aucun barème, aucune note. Si une information manque ou si un lien n'existe pas, dis-le simplement.
+- Vouvoie l'enseignant. Phrases courtes et concrètes. Pas de jargon informatique (jamais « champ », « JSON », « id », « booléen »). Aucun nom d'élève.
+- Rappel de l'appli : l'AFL1 n'est jamais autoévaluée, elle se lit dans un tableau à double entrée ; l'AFL2 et l'AFL3 peuvent être autoévaluées par l'élève. Côté élève, « En classe » a 4 onglets : Leçon du jour, Documents du cycle, Leçons passées, Mon évaluation. Côté prof, la classe a 3 onglets : Préparer, En séance, Corriger.
+- "elements" : un objet par document, "titre" recopié EXACTEMENT, "explication" en 1 ou 2 phrases (rempli par qui, quand, relié à quoi, donne une note ou non, et à quoi il sert dans le cycle).
+- "attention" : seulement des problèmes réels visibles dans les faits (document relié à rien, AFL sans source, plusieurs documents pour la même AFL, document en bac à sable, référentiel déposé qui ne calcule rien…), chacun avec ce qu'il faut faire. Liste vide s'il n'y en a pas.
+Réponds uniquement en JSON : {"resume":"3 à 5 phrases : à quoi sert chaque document et comment ils s'enchaînent","deroule":["étape vue par l'élève, dans l'ordre d'une leçon puis du cycle"],"elements":[{"titre":"…","explication":"…"}],"note":"2 ou 3 phrases : comment se construit la note (AFL1, AFL2, AFL3), ou pourquoi elle ne peut pas encore être calculée","attention":["…"]}
+FAITS :
+${JSON.stringify(faits)}` }];
+  return call(parts, cle);
+}
