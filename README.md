@@ -97,3 +97,10 @@ Si l'écran « Carnets des élèves » affiche une erreur d'index, ouvrez la con
 - Feuille de match : 📱 mode un écran (toute la feuille sur une tablette, appli bloquée, code de sortie facultatif) ; feuille terminée → « 🎯 En faire l'évaluation » : tableau cliquable degrés AFL (autoévaluation en contour, degré du prof en plein), note /20, nom → sa poule, export CSV.
 - Carnets : 🖼️ fiche expliquée par l'IA (exemple rempli + flèches), PDF, image, ajout aux documents du cycle.
 - Règles Firestore inchangées.
+
+## 2026.12.07-8 — Time cap auto, noms toujours visibles, bandeau observateur, écran allumé, poule privée
+- HYROX / time cap : temps d'arrivée inférieur au time cap (lu dans la case « Time cap 15' ») → « 0 — parcours terminé » se coche seul (gAutoCap : à la saisie, à « Arrivée », à la validation, à la correction).
+- Noms : toujours visibles par les élèves de la classe (réglage supprimé). Poussés à l'ouverture de la classe par le prof (nvAuto), seuls les noms changés sont réécrits ; un appareil sans les noms (autre navigateur) n'efface plus jamais ceux déjà en ligne. Liste de classe élève rechargée si un nom n'a pas pu être déchiffré (loadRoster).
+- Observateur : bandeau orange en haut de l'appli « X t'a choisi en tant qu'observateur » + « Observer → » (coachings suivis en direct : fb.watchCoachings), sans bouton fermer ; il disparaît quand le temps d'arrivée (ou toutes les cases observateur) est rempli, ou quand la page est validée / l'observateur retiré. Ouverture de la page réessayée une fois. Chrono proposé dès qu'il y a une case de temps.
+- Chrono lancé : l'écran du téléphone ne se met plus en veille (Wake Lock API).
+- Feuille de poule partagée : un élève joueur/arbitre ne voit que sa poule (pas d'onglets) et ne peut ni arbitrer ni saisir un score ailleurs ; un élève hors poule la consulte en lecture seule (sauf groupes libres ou feuille qu'il a préparée).

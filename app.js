@@ -1,8 +1,8 @@
 // Carnet d'entraînement EPS : application (élève, prof, développeur)
-import * as fb from "./fb.js?v=2026.12.07-7";
-import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.12.07-7";
-import { qrSvg } from "./qr.js?v=2026.12.07-7";
-const APP_VERSION="2026.12.07-7";
+import * as fb from "./fb.js?v=2026.12.07-8";
+import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.12.07-8";
+import { qrSvg } from "./qr.js?v=2026.12.07-8";
+const APP_VERSION="2026.12.07-8";
 
 /* ---------- Référentiel (paramètres par défaut, modifiables dans l'onglet Prof) ---------- */
 const DEF_SETTINGS={tol:5,themes:{
@@ -126,7 +126,18 @@ function gAutoFin(M,s){if(!M||!M.sections||!s||!s.valeurs)return false;let ch=fa
     else if(f.type==="passages"&&Array.isArray(v))v.forEach(x=>T.push(num(x&&x.passage)))})});
   const m=Math.max(-1,...T.filter(x=>x>0));
   fins.forEach(([o,id])=>{if(m>0){o[id]=fmtT(Math.floor(m));ch=true}});
-  rowFin.forEach(([r,id,own])=>{const x=own>0?own:m;if(x>0){r[id]=fmtT(Math.floor(x));ch=true}});return ch}
+  rowFin.forEach(([r,id,own])=>{const x=own>0?own:m;if(x>0){r[id]=fmtT(Math.floor(x));ch=true}});if(gAutoCap(M,s))ch=true;return ch}
+/* 2026.12.07-8 : time cap : temps d'arrivée < time cap (ex. 11:03 < 15') → la case « 0 — parcours terminé » se coche toute seule. */
+function gAutoCap(M,s){if(!M||!M.sections||!s||!s.valeurs)return false;let fin=-1,ch=false;
+  M.sections.forEach(S=>{const o=s.valeurs[S.id]||{};S.champs.forEach(f=>{const v=o[f.id];
+    if(f.type==="temps"&&obsFinal(f)){const t=parseT(v);if(t>0)fin=Math.max(fin,t)}
+    else if(f.type==="tableau"&&Array.isArray(v))(f.colonnes||[]).filter(c=>c.type==="temps"&&obsFinal(c)).forEach(c=>v.forEach(r=>{const t=r?parseT(r[c.id]):NaN;if(t>0)fin=Math.max(fin,t)}))})});
+  if(!(fin>0))return false;
+  M.sections.forEach(S=>{const o=s.valeurs[S.id]=s.valeurs[S.id]||{};S.champs.forEach(f=>{if(f.type!=="choix")return;const op=f.options||[];if(op.length<2)return;
+    const txt=[f.label,f.aide,f.desc,op[0]].filter(Boolean).join(" ");
+    if(!(/time\s*-?\s*cap/i.test(txt)||(/termin|fini/i.test(op[0])&&op.slice(1).some(x=>/exo|atelier/i.test(x)))))return;
+    const mm=txt.match(/(\d+(?:[.,]\d+)?)\s*(?:'|’|′|min)/i);if(!mm)return;const cap=parseFloat(mm[1].replace(",","."))*60;
+    if(cap>0&&fin<cap&&!String(o[f.id]??"").trim()){o[f.id]=op[0];ch=true}})});return ch}
 function chronoBar(obs){const runBtn=chrono.run?`<button class="btn stop" data-act="chStop">Arrêt</button>`:`<button class="btn go" data-act="chGo">${elapsed()>0?"Reprendre":"Départ"}</button>`;
   return`<div class="chrono${obs?" obs":""}" aria-label="Chronomètre"><span class="v chrono-v">${fmtC(elapsed())}</span>${obs?`<button class="btn adj" data-act="chAdj" data-d="-1" aria-label="Reculer d'une seconde">−1</button><button class="btn adj" data-act="chAdj" data-d="1" aria-label="Avancer d'une seconde">+1</button>`:""}${runBtn}<button class="btn rz" data-act="chReset" ${chrono.run?"disabled":""}>${obs?"↺":"Réinit."}</button></div>`}
 
@@ -554,7 +565,7 @@ async function printQr(ids,dejaVu){const L=ids?eleves.filter(e=>ids.includes(e.i
 /* 2026.11.27-3 : PDF généré dans l'appli (window.print() est ignoré sur beaucoup de téléphones, surtout appli sur l'écran d'accueil) */
 let qrPdfUrl=null;
 async function qrPrintNow(L){const rep=getReperes(classe.id);let blob;
-  try{const m=await import("./qrpdf.js?v=2026.12.07-7");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
+  try{const m=await import("./qrpdf.js?v=2026.12.07-8");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
   catch(x){console.error(x);toast("Impossible de créer le PDF : "+((x&&x.message)||x));return}
   const n=L.length,nom=`fiches-connexion-${slug(classe.nom)||"classe"}${n===1?"-"+L[0].numero:""}.pdf`,file=new File([blob],nom,{type:"application/pdf"});
   if(qrPdfUrl)URL.revokeObjectURL(qrPdfUrl);qrPdfUrl=URL.createObjectURL(blob);
@@ -669,7 +680,7 @@ function render(){DIFF=null;document.body.classList.toggle("vue",!!VUE);document
     case"dev":h=vDev();break;
     case"compte":h=vCompte();break;
   }}catch(e){console.error(e);h=(isShell()&&["dossier","enclasse","progres"].includes(route.name)?vVueBanner():"")+`<div class="card center-card"><h2>Erreur d'affichage</h2><p>${esc(e.message)}</p>${isShell()?`<button class="btn primary" data-act="shTab" data-t="home">← Retour à l'accueil</button>`:""}</div>`+(isShell()?vBottomNav():"")}
-  m.innerHTML=(isShell()&&["dossier","enclasse","progres"].includes(route.name)?"":vVueBanner())+h;syncWatch();tutoInject()}
+  m.innerHTML=(isShell()&&["dossier","enclasse","progres"].includes(route.name)?"":vVueBanner())+h;syncWatch();tutoInject();obsBand();wlSync()}
 function syncWatch(){const s=curS&&data?curS():null;
   const lv=!!(s&&route.name==="carnet"&&RO&&!CORR&&LIVEP&&LIVEP===carnetId+"__"+s.id);
   const want=s&&(lv||(route.name==="coach"&&COACH)||(route.name==="carnet"&&!RO&&!COACH&&!CORR&&(s.coachUid||isGroupe())&&!s.valide))?`${carnetId}/${s.id}`:null;
@@ -715,11 +726,12 @@ async function openActs(){RETRY=()=>openActs();dossierCtx=null;COACH=false;coach
   try{eleveSessions=sessEleve(await fb.listSessionsActives(me.classeId,me.profId))}catch(e){eleveSessions=[]}
   ecReset();try{await ecExamLoad(eleveClasse)}catch(e){console.warn(e)}go(actsDossiers?"enclasse":"acts")}
 let actsDossiers=null;
+const OC_RETRY={};
 async function openCoach(id){RETRY=()=>openCoach(id);const c=coachings.find(x=>x.id===id);if(!c)return;go("loading",{msg:"Ouverture de la séance…"});
   try{const sd=await fb.getSeance(c.carnetId,c.sid);if(!sd)throw{code:"not-found"};
     if(c.activite===CA5_ID){MOD=(await ca5Modele(me.profId)).M;ca5Convert(sd)}else{const d=await fb.getModele(c.activite);if(!d)throw{code:"not-found"};MOD=normModele(d.modele||d.brouillon)}gEnsure(MOD,sd);
     COACH=true;RO=false;coachCtx=c;carnetId=c.carnetId;data={profil:blankProfil(),seances:[sd]};cur=sd.id;syncState="ok";chrono.key=null;go("coach")}
-  catch(e){console.error(e);toast(e&&e.code==="permission-denied"||e.code==="not-found"?"Cette séance n'est plus disponible : l'élève t'a retiré ou l'a supprimée.":authMsg(e));
+  catch(e){console.error(e);if(e&&(e.code==="permission-denied"||e.code==="not-found")&&!OC_RETRY[id]){OC_RETRY[id]=1;setTimeout(()=>openCoach(id),1500);return}toast(e&&e.code==="permission-denied"||e.code==="not-found"?"Cette séance n'est plus disponible : l'élève t'a retiré ou l'a supprimée.":authMsg(e));
     openActs()}}
 /* 2026.11.30-2 : un carnet tout juste créé peut ne pas être encore connu du serveur → refus passager : on réessaie. */
 async function seancesSur(cid){for(let i=0;;i++){try{return await fb.listSeances(cid)}catch(e){if(!(e&&e.code==="permission-denied")||i>=2)throw e;await new Promise(r=>setTimeout(r,1200*(i+1)))}}}
@@ -758,7 +770,7 @@ function vClasses(){const year=(()=>{const d=new Date(),y=d.getFullYear();return
     <button class="btn primary" type="submit" style="margin-top:10px">Créer la classe</button></form></div>`}
 let classeDossiers=null;
 async function openClasse(id,tab){RETRY=()=>openClasse(id,tab);go("loading");try{await migrerDossiers();const pDos=fb.listDossiers(me.uid),pEl=fb.listEleves(id);pDos.catch(()=>{});pEl.catch(()=>{});
-    classe=await fb.getClasse(id)||classes.find(c=>c.id===id);const[cd,ds,el]=await Promise.all([loadClasseActs(classe),pDos,pEl]);classeDossiers=cd;classeActs=classeDossiers?[]:await loadActs(classe);dossiers=ds.sort((a,b)=>String(a.titre).localeCompare(String(b.titre),"fr"));eleves=el.sort((a,b)=>(a.numero||0)-(b.numero||0));if(classe.nomsVisibles&&!classe.cleNoms&&classe.profId===me.uid)nvPush(true).catch(x=>console.warn("chiffrement des noms",x));else if(!classe.cleNoms&&classe.profId===me.uid)cleNomsClasse(classe.id,true).catch(x=>console.warn("clé des noms",x));classeTab=(SILENT&&classeTab)||tab||(lecOn(classe)?"seance":(classeTab==="correction"?"correction":"activites"));if(classeTab==="vigie")classeTab="seance";if(classeTab==="correction"){await openCorrTab();return}if(classeTab==="seance")await cxfLoad();go("classe")}catch(e){go("error",{msg:authMsg(e)})}}
+    classe=await fb.getClasse(id)||classes.find(c=>c.id===id);const[cd,ds,el]=await Promise.all([loadClasseActs(classe),pDos,pEl]);classeDossiers=cd;classeActs=classeDossiers?[]:await loadActs(classe);dossiers=ds.sort((a,b)=>String(a.titre).localeCompare(String(b.titre),"fr"));eleves=el.sort((a,b)=>(a.numero||0)-(b.numero||0));if(classe.profId===me.uid)nvAuto(classe).catch(x=>console.warn("noms visibles",x));classeTab=(SILENT&&classeTab)||tab||(lecOn(classe)?"seance":(classeTab==="correction"?"correction":"activites"));if(classeTab==="vigie")classeTab="seance";if(classeTab==="correction"){await openCorrTab();return}if(classeTab==="seance")await cxfLoad();go("classe")}catch(e){go("error",{msg:authMsg(e)})}}
 function vClasse(){const c=classe,rep=getReperes(c.id);
   const tabs=`<div class="seg2 cl-tabs">${[["activites","🗂 Préparer"],["seance",lecOn(c)?'<span class="live-dot" aria-hidden="true"></span> En séance':"▶️ En séance"],["correction","✏️ Corriger"]].map(([k,l])=>`<button data-act="classeTab" data-t="${k}" aria-current="${classeTab===k||(k==="activites"&&classeTab==="eleves")}">${l}</button>`).join("")}</div>`;
   let body="";
@@ -775,7 +787,7 @@ function vClasse(){const c=classe,rep=getReperes(c.id);
     ${eleves.length?`<div class="scroll"><table class="ids"><thead><tr><th>N°</th><th>Identifiant</th><th>Mot de passe</th><th>Nom (cet appareil)</th><th>Fiche de connexion</th><th>Connexion</th><th></th></tr></thead><tbody>${eleves.map(e=>`<tr><td>${e.numero}</td><td><code>${esc(e.login)}</code></td><td><code>${esc(e.password)}</code></td><td><input id="rep-${e.id}" data-repere="${e.id}" value="${esc(rep[e.id]||"")}" maxlength="40" style="min-width:140px"></td><td style="white-space:nowrap"><button class="btn ghost small" data-act="printQr1" data-id="${e.id}">🖨 Fiche</button> <button class="btn ghost small" data-act="regenQr" data-id="${e.id}">Régénérer le QR code</button></td><td id="vc-${e.id}" class="vc-td">${vcChip(e)}</td><td><button class="btn ghost small" data-act="delEleve" data-id="${e.id}" aria-label="Supprimer le compte">✕</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="hint">Aucun élève dans cette classe.</p>`}
     <form id="add-eleves" class="row" style="margin-top:12px;align-items:end"><label class="f" style="width:150px">Nombre de comptes<input id="ae-n" type="number" min="1" max="40" value="${eleves.length?1:30}"></label><button class="btn primary" type="submit">Créer les comptes</button></form>
     <div id="ae-prog" class="hint" style="margin-top:8px"></div></section>
-    ${eleves.length?vNomsCard()+vNomsVisCard():""}
+    ${eleves.length?vNomsCard():""}
     ${eleves.length?"":`<button class="btn danger small" data-act="delClasse">Supprimer la classe</button>`}`;
   return`<div class="stack"><div class="row"><button class="btn ghost small" data-nav="classes">← Mes classes</button><span class="spacer"></span><button class="btn small" data-act="vueEleve">👁 Vue élève</button></div>
   <div class="class-hero"><span class="eyebrow">${esc(c.annee||"")}</span><h2>${esc(c.nom)}</h2></div>${tabs}${body}</div>`}
@@ -1027,7 +1039,9 @@ function onField(e){const el=e.target;
   if(el.dataset.actcls!==undefined){if(e.type==="change")toggleActivite(el.dataset.actcls,el.checked);return}
   if(!el.dataset.k||RO||(route.name!=="carnet"&&route.name!=="modele"&&!(route.name==="coach"&&COACH)))return;
   if(/^seances\.\d+\./.test(el.dataset.k)){const si=+el.dataset.k.split(".")[1];if(data.seances[si]&&data.seances[si].valide)return}
-  const v=el.dataset.t==="bool"?el.checked:el.value;setPath(data,el.dataset.k,v);save();
+  const v=el.dataset.t==="bool"?el.checked:el.value;setPath(data,el.dataset.k,v);
+  if(e.type==="change"&&MOD&&MOD.sections&&/^seances\.\d+\./.test(el.dataset.k)){const sx=data.seances[+el.dataset.k.split(".")[1]];if(sx&&gAutoCap(MOD,sx)){save();rerenderKeep();return}}
+  save();
   if(e.type==="change"&&(el.dataset.rerender!==undefined||el.dataset.k.startsWith("profil.repartition")))rerenderKeep()}
 main.addEventListener("input",onField);main.addEventListener("change",onField);
 main.addEventListener("submit",async e=>{e.preventDefault();const f=e.target;
@@ -1046,7 +1060,7 @@ main.addEventListener("submit",async e=>{e.preventDefault();const f=e.target;
   if(f.id==="gen-form"){if(!iaBusy)iaGenerer();return}
   if(f.id==="ia-key"){const v=$("#ik-val").value.trim(),err=$("#ik-err"),btn=f.querySelector("button[type=submit]");err.textContent="";if(!v){err.textContent="Collez votre clé.";return}
     btn.disabled=true;btn.textContent="Vérification…";
-    try{const ia=await import("./ia.js?v=2026.12.07-7");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
+    try{const ia=await import("./ia.js?v=2026.12.07-8");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
     catch(x){btn.disabled=false;btn.textContent="Vérifier et enregistrer";err.textContent=/40[013]|API key|API_KEY/i.test(String(x&&x.message))?"Cette clé est refusée par Google. Vérifiez qu'elle est complète.":/429|quota/i.test(String(x&&x.message))?"Clé valide mais quota déjà atteint aujourd'hui.":authMsg(x)}return}
   if(f.id==="new-prof"){createProf($("#np-email").value);return}
   if(f.id==="chg-pwd"){const a=$("#cp-1").value,b=$("#cp-2").value,err=$("#cp-err");if(a!==b){err.textContent="Les deux mots de passe sont différents.";return}
@@ -1058,7 +1072,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   const b=e.target.closest("[data-act]");if(!b)return;if(b.dataset.act==="openEleve"&&e.target.closest(".noclk"))return;
   const a=b.dataset.act,i=+b.dataset.i;
   if(a==="retryNow"){retryNow();return}
-  if(a==="iaStop"){import("./ia.js?v=2026.12.07-7").then(ia=>ia.annulerIA()).catch(()=>{});return}
+  if(a==="iaStop"){import("./ia.js?v=2026.12.07-8").then(ia=>ia.annulerIA()).catch(()=>{});return}
   if(/^(cr|mAddBloc|mPaste)/.test(a)&&crClick(a,b))return;
   if(/^(co|cc)[A-Z]/.test(a)&&coClick(a,b))return;
   if(/^cp[A-Z]/.test(a)&&cpClick(a,b))return;
@@ -1196,7 +1210,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   if(a==="openOutil"){const x=dossierItems.find(y=>y.id===b.dataset.id);if(x)ouvrirOutilEleve(x);return}
   if(a==="feuilleBack"){const bk=FE&&FE.back;if(matchUnsub){matchUnsub();matchUnsub=null}FE=null;if(bk){bk();return}if(dossierCtx)openDossier(dossierCtx.id);else openActs();return}
   if(a==="scoreLibre"){openScoreur({cfg:FE?cfgFor({},null,FE.S):OP?cfgFor(OP.item,OP.cls,null):CFG_DEF,reglable:!!(FE&&FE.local)});return}
-  if(a==="arbitrer"){if(!FE)return;const pi=+b.dataset.pi,x=b.dataset.a,y=b.dataset.b,leg=+b.dataset.leg||0;openScoreur({a:fmNom(x),b:fmNom(y),cfg:cfgFor({},null,FE.S),ctx:{sid:FE.S.id,key:mKey(pi,x,y,leg),a:x,b:y,pi,leg}});return}
+  if(a==="arbitrer"){if(!FE)return;if(fmMaPoule(FE.S)>=0&&+b.dataset.pi!==fmMaPoule(FE.S)){toast("Tu ne peux arbitrer que dans ta poule");return}const pi=+b.dataset.pi,x=b.dataset.a,y=b.dataset.b,leg=+b.dataset.leg||0;openScoreur({a:fmNom(x),b:fmNom(y),cfg:cfgFor({},null,FE.S),ctx:{sid:FE.S.id,key:mKey(pi,x,y,leg),a:x,b:y,pi,leg}});return}
   if(a==="openOutilProf"){openOutilProf(classe.id,b.dataset.d,b.dataset.o);return}
   if(a==="opBack"){if(matchUnsub){matchUnsub();matchUnsub=null}FE=null;const c=OP.cls.id;OP=null;openClasse(c,"activites");return}
   if(a==="opAuto"||a==="opMix"){opAuto(a==="opMix");return}
@@ -1257,7 +1271,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   if(a==="delCoach"){delCoach(s);return}
   if(a==="addWu"){s.echauffement.exos.push({nom:"",duree:"",cat:"mobilite"});save();rerenderKeep();return}
   if(a==="delWu"){s.echauffement.exos.splice(i,1);save();rerenderKeep();return}
-  if(a==="chGo"){chrono.run=true;chrono.start=Date.now();chPersist();rerenderKeep();return}
+  if(a==="chGo"){chrono.run=true;chrono.start=Date.now();chPersist();wlSync(true);rerenderKeep();return}
   if(a==="chStop"){chrono.acc+=Date.now()-chrono.start;chrono.run=false;chPersist();rerenderKeep();return}
   if(a==="chReset"){const z=()=>{chrono.acc=0;chrono.run=false;chPersist();rerenderKeep()};if(elapsed()>30)confirmBox("Remettre le chrono à zéro ?","Les temps déjà notés restent sur la fiche.","Remettre à zéro",()=>{closeModal();z()},true);else z();return}
   if(a==="chAdj"){chAdj(+b.dataset.d||0);const t=fmtC(elapsed());document.querySelectorAll("#chrono-v,.chrono-v").forEach(el=>el.textContent=t);return}
@@ -1371,7 +1385,9 @@ function gDatalist(M,s){if(!M.rm)return"";const names=new Set();(data.profil.rms
 const blankExo=t=>({nom:"",type:t||"gym",reps:"",charge:"",niveau:""});
 const coachPaths=M=>M.sections.flatMap(S=>S.champs.filter(f=>f.coach).map(f=>S.id+"."+f.id));
 function gCoachField(M,s){return coachPaths(M)[0]||C_TOURS}
-function gCoach(s,prev){const M=MOD,ob=!s.valide&&obsHasTime(M);OBSBAR=ob;
+/* 2026.12.07-8 : chrono toujours proposé à l'observateur dès que la page a une case de temps (même si elle n'est pas cochée « coach ») */
+const hasTimeAny=M=>!!(M&&M.sections&&M.sections.some(S=>S.champs.some(f=>f.type==="temps"||(f.type==="tableau"&&(f.colonnes||[]).some(c=>c.type==="temps")))));
+function gCoach(s,prev){const M=MOD,ob=!s.valide&&(obsHasTime(M)||hasTimeAny(M));OBSBAR=ob;
   if(ob){if(COACH&&!SBXOBS&&carnetId)chBind(carnetId+"__"+s.id,s,true,carnetId,s.id);else chBind("sbx:"+s.id,s,false)}
   try{const h=gCoach0(s,prev);return ob?h.replace("<!--OBSBAR-->",chronoBar(true)+(chrono.run||elapsed()>0?"":`<p class="hint obs-tip" style="margin:-4px 0 0">⏱️ Lance ton chrono en même temps que le chrono général (−1 / +1 pour te recaler), puis touche « Passage » dans chaque case de temps. Si tu quittes la page, il continue de tourner.</p>`)):h}finally{OBSBAR=false}}
 function gCoach0(s,prev){const M=MOD;gEnsure(M,s);if(!prev)gAutoPseudo(M,s);const base="seances.0.valeurs",th=M.themes.find(t=>t.id===s.theme),V=!!s.valide;
@@ -2492,13 +2508,13 @@ async function iaGenerer(){const fv=id=>{const x=$(id);return x&&x.files?x.files
   if(mode==="phrase"&&consignes.length<8){err.textContent="Décrivez votre carnet en une ou deux phrases.";return}
   if((f1&&f1.size>15e6)||(f2&&f2.size>15e6)){err.textContent="Fichier trop lourd (15 Mo maximum chacun).";return}
   iaBusy=true;render();
-  try{const ia=await import("./ia.js?v=2026.12.07-7");const fichiers=[];
+  try{const ia=await import("./ia.js?v=2026.12.07-8");const fichiers=[];
     if(f1)fichiers.push({role:"referentiel",mime:f1.type||"application/pdf",base64:await fileToB64(f1)});
     if(f2)fichiers.push({role:"fiche",mime:f2.type||"application/pdf",base64:await fileToB64(f2)});
     let m;if(mode==="fidele"){const r=await ia.genererFicheFidele({fichiers,consignes,cle:IAKEY});m=r&&r.modele?r.modele:r;if(!r||!r.gabarit||!r.gabarit.html)throw new Error("Réponse de l'IA illisible.");m.gabarit=r.gabarit;if(r.versions&&!m.versions)m.versions=r.versions;m.partage=m.partage==="groupe"?"groupe":"coach";
       try{const pr=/pdf/i.test(f2.type)||/\.pdf$/i.test(f2.name)?await pdfParts(f2,()=>{}):{type:"images",parts:await imageParts(f2)};m.gabarit.ficheId=await fb.addFiche({profId:me.uid,activite:dossier?dossier.id:"",titre:"Fiche d'origine · "+String(m.titre||f2.name).slice(0,60),type:pr.type,origine:true},pr.parts)}catch(x){console.warn("fiche d'origine",x)}}
     else m=await ia.genererModele({fichiers,texte:texte.slice(0,60000),consignes,cle:IAKEY,mode});iaBusy=false;dosGen=false;startEditor({modele:null,brouillon:iaGrilleAfl(m)});toast("Ébauche prête : modifiez-la en bac à sable, puis publiez")}
-  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-7");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
+  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-8");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
 /* Après l'IA : un tableau à double entrée que rien ne lit donne la note de l'AFL1 (jamais une autoévaluation) — 2026.11.21-16 */
 function iaInfo(t){openModal(`<h3>✨ Ce que l'IA a fait</h3><p>${esc(t)}</p><p class="hint">Vérifiez dans l'aperçu, puis publiez. « ↶ Annuler » revient à la version d'avant.</p><div class="row"><span class="spacer"></span><button class="btn primary" data-mact="close">OK</button></div>`)}
 function iaGrilleAfl(m){if(!m||!Array.isArray(m.sections)||!Array.isArray(m.criteres))return m;
@@ -2509,8 +2525,8 @@ async function iaModifier(){const ta=$("#ia-req");if(ta)iaDraft=ta.value;const r
   const fl=iaFile||($("#ia-file")&&$("#ia-file").files[0])||null;if(fl&&fl.size>15e6){err.textContent="Fichier trop lourd (15 Mo maximum).";return}
   let fichiers=[];try{if(fl)fichiers=[{mime:fl.type||"application/pdf",base64:await fileToB64(fl)}]}catch(x){}
   iaBusy=true;rerenderKeep();
-  try{const ia=await import("./ia.js?v=2026.12.07-7");const g0=modeleEdit.draft.gabarit;const dg=mDiag(normModele(modeleEdit.draft));const m=await ia.modifierModele(normModele(modeleEdit.draft),req+(dg.length?"\n\nCONSTATS AUTOMATIQUES DE L'APPLI (à corriger si la demande s'y rapporte) :\n- "+dg.join("\n- "):""),IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
-  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-7");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
+  try{const ia=await import("./ia.js?v=2026.12.07-8");const g0=modeleEdit.draft.gabarit;const dg=mDiag(normModele(modeleEdit.draft));const m=await ia.modifierModele(normModele(modeleEdit.draft),req+(dg.length?"\n\nCONSTATS AUTOMATIQUES DE L'APPLI (à corriger si la demande s'y rapporte) :\n- "+dg.join("\n- "):""),IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
+  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-8");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
 async function saveModele(quiet){const E=modeleEdit,M=normModele(E.draft);E.draft=M;
   try{if(E.id)await fb.updateModele(E.id,{titre:M.titre,ca:M.ca,brouillon:M,statut:E.statut});
     else if(E.fixedId){await fb.setModele(E.fixedId,{profId:me.uid,titre:M.titre,ca:M.ca,brouillon:M,modele:E.pub||null,statut:E.statut});E.id=E.fixedId}
@@ -2582,7 +2598,7 @@ function gClick(a,b,s){const sec=b.dataset.sec,fid=b.dataset.f,i=+b.dataset.i;
     if(b.dataset.fin){const t=Math.floor(elapsed());
       confirmBox("Temps final ?",`Noter <strong>${fmtT(t)}</strong> comme temps final et arrêter le chrono ?`,"Oui, arrêter",()=>{closeModal();
         if(chrono.run){chrono.acc+=Date.now()-chrono.start;chrono.run=false;chPersist()}
-        setPath(data,k,fmtT(t));save();rerenderKeep()});return true}
+        setPath(data,k,fmtT(t));gAutoCap(MOD,s);save();rerenderKeep()});return true}
     setPath(data,k,fmtT(Math.floor(elapsed())));save();rerenderKeep();return true}
   if(a==="gCnt"){s.valeurs[sec][fid]=Math.max(0,(num(s.valeurs[sec][fid])||0)+(+b.dataset.d));save();rerenderKeep();return true}
   if(a==="gAddRow"){const f=gField(MOD,sec+"."+fid);s.valeurs[sec][fid].push(f.type==="exercices"?blankExo("gym"):Object.fromEntries(f.colonnes.map(c=>[c.id,""])));save();rerenderKeep();return true}
@@ -2758,7 +2774,7 @@ function vDossierEleve(){const d=dossier,its=dossierItems.filter(x=>x.t==="fiche
   <div class="dos-h"><button class="dos-back" data-nav="acts" aria-label="Retour">${IC.chev}</button><div><h1>Carnet d'entraînement</h1><p>EPS${k?" · Bac":""}</p></div><span class="spacer"></span><button class="dos-st" data-act="dosTab" data-t="res" aria-label="Mes résultats">${IC.bars}</button></div>
   ${vVueBanner(true)}
   <div class="dos-seg" role="tablist"><button role="tab" data-act="dosTab" data-t="act" aria-selected="${dosTab==="act"}"><span>${IC.cal}</span>Mes activités</button><button role="tab" data-act="dosTab" data-t="res" aria-selected="${dosTab==="res"}"><span>${IC.trophy}</span>Mes résultats</button></div>
-  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.12.07-7" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
+  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.12.07-8" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
   ${dosTab==="res"?qResItems(its)+coResItems(its)+(carnets.length||its.some(x=>x.kind==="co")?carnets.map(x=>`<div class="dl-it carnet"><span class="dl-ic">${IC.trophy}</span><div class="dl-t"><b>${esc(x.titre)}</b><small>Bilan et note de ton carnet</small></div><button class="dl-go" data-act="openBilan" data-a="${x.id}">Voir ${IC.arrow}</button></div>`).join(""):`<section class="ec-empty">Pas encore de carnet dans cette activité.</section>`)
     :(its.length?its.map(item).join(""):`<section class="ec-empty">Ton enseignant n'a encore rien déposé dans cette activité.</section>`)}</div>`}
 /* --- Prof : dossiers --- */
@@ -2999,8 +3015,8 @@ function dwFaits(){const d=dossier,L=dossierItems.map(dwUse);
 const dwHash=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return String(h)};
 function dwExplGet(){const F=dwFaits(),k=dwHash(JSON.stringify(F)),c=load("dwExpl_"+dossier.id);return{F,k,r:c&&c.k===k?c.r:null,old:c&&c.k!==k?c.r:null}}
 async function dwExpliquer(){if(!DW||DW.explBusy)return;const{F,k}=dwExplGet();DW.explBusy=true;DW.explErr="";rerenderKeep();
-  try{const ia=await import("./ia.js?v=2026.12.07-7");const r=await ia.expliquerActivite({faits:F,cle:IAKEY});lsSet("dwExpl_"+dossier.id,{k,r});DW.explBusy=false;rerenderKeep()}
-  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-7");m=ia.iaMessage(e)}catch(x){}DW.explBusy=false;DW.explErr=m;rerenderKeep()}}
+  try{const ia=await import("./ia.js?v=2026.12.07-8");const r=await ia.expliquerActivite({faits:F,cle:IAKEY});lsSet("dwExpl_"+dossier.id,{k,r});DW.explBusy=false;rerenderKeep()}
+  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-8");m=ia.iaMessage(e)}catch(x){}DW.explBusy=false;DW.explErr=m;rerenderKeep()}}
 function dwExplHTML(){const ia=DWIA(),E=dwExplGet(),r=E.r;
   if(!ia)return`<p class="hint" style="margin:0 0 8px">Passez l'IA sur ON pour qu'elle rédige une explication complète de l'activité (déroulé pour l'élève, construction de la note, points d'attention). La fiche de chaque document ci-dessous est toujours affichée.</p>`;
   if(DW.explBusy)return`<div class="dw-prop">✨ L'IA lit le dossier (10 à 30 secondes)…<div class="row"><button class="btn small" data-act="iaStop">Annuler</button></div></div>`;
@@ -3289,7 +3305,11 @@ async function fmDesinscrire(u){if(!FE)return;const S=FE.S,pi=S.poules.findIndex
   const joue=S.poules[pi].joueurs.includes(u)&&Object.values(FE.M).some(d=>d&&d.pi===pi&&(d.a===u||d.b===u)&&d.sa!=null&&d.sb!=null);
   if(joue){toast("Ce joueur a déjà un score : effacez d'abord ses scores pour le retirer");return}
   try{await matchSet(S.id,"j_"+u,{pi:-1,t:new Date().toISOString()});toast("Joueur retiré")}catch(e){toast(authMsg(e))}}
+/* 2026.12.07-8 : sur une feuille partagée, un élève ne voit et ne modifie QUE sa poule (joueur ou arbitre de la poule). -1 = pas de restriction. */
+function fmMaPoule(S){if(!me||me.role!=="eleve"||!S||!S.poules||S.id==="local"||(FE&&FE.local&&FE.S===S))return-1;
+  let m=S.poules.findIndex(p=>(p.joueurs||[]).includes(me.uid));if(m<0)m=S.poules.findIndex(p=>fmArbs(p).includes(me.uid));return m}
 function vFeuille(S,M,edit){if(!S.poules||!S.poules.length)return`<section class="card"><p class="hint" style="margin:0">Aucune poule sur cette feuille.</p></section>`;
+  const mp=fmMaPoule(S);if(mp>=0)FM_PI[S.id||"x"]=mp;else if(me&&me.role==="eleve"&&S.id!=="local"&&!(FE&&FE.local&&FE.S===S)&&!S.groupesLibres&&S.par!==me.uid)edit=false;
   const pi=fmPi(S),P=S.poules[pi],cfg=cfgFor({},null,S),T=fmTer(S,M,pi),ar=arOf(S,M,pi),pl=planning(P.joueurs,T,ar),cl=classement(P.joueurs,pi,M,ar);
   const nb=pl.length,faits=pl.filter(x=>scoresOf(M,pi,x.a,x.b,x.leg)).length,nrot=nb?pl[nb-1].rot:0,ev=cfg.bonusMode==="eval"&&cfg.bonus.length,myPi=S.poules.findIndex(p=>p.joueurs.includes(me.uid));
   const rots=[];pl.forEach(x=>{(rots[x.rot-1]=rots[x.rot-1]||[]).push(x)});
@@ -3304,7 +3324,7 @@ function vFeuille(S,M,edit){if(!S.poules||!S.poules.length)return`<section class
   return`${bandeau}<section class="fm2" aria-label="${esc(P.nom)}">
   <div class="fm2-h"><span class="fm2-ic">${FM_IC.paddle}</span><div class="fm2-ht"><h2>${esc(P.nom)}</h2><p>${faits} / ${nb} match${nb>1?"s":""}</p><div class="fm2-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${nb}" aria-valuenow="${faits}"><i style="width:${nb?Math.round(100*faits/nb):0}%"></i></div></div></div>
   <div class="fm2-body">
-    ${S.poules.length>1?`<div class="fm2-tabs" role="tablist" aria-label="Poules">${S.poules.map((p,i)=>`<button role="tab" aria-selected="${i===pi}" class="${i===pi?"on":""}" data-fm2="poule" data-pi="${i}">${esc(p.nom)}${i===myPi?' <span aria-label="ma poule">★</span>':""}</button>`).join("")}</div>`:""}
+    ${S.poules.length>1&&mp<0?`<div class="fm2-tabs" role="tablist" aria-label="Poules">${S.poules.map((p,i)=>`<button role="tab" aria-selected="${i===pi}" class="${i===pi?"on":""}" data-fm2="poule" data-pi="${i}">${esc(p.nom)}${i===myPi?' <span aria-label="ma poule">★</span>':""}</button>`).join("")}</div>`:""}
     <div class="fm2-tools"><label class="fm2-tb" for="fm2t-${pi}">${FM_IC.grid}<span>Terrains</span></label>
       <span class="fm2-sel"><select id="fm2t-${pi}" data-ter="${pi}" ${edit?"":"disabled"} aria-label="Nombre de terrains">${[1,2,3,4].map(n=>`<option value="${n}" ${n===T?"selected":""}>${n} terrain${n>1?"s":""}</option>`).join("")}</select>${FM_IC.down}</span>
       <span class="fm2-info">${FM_IC.people}<span>${P.joueurs.length} joueurs · ${nrot} rotation${nrot>1?"s":""}</span></span></div>
@@ -3441,7 +3461,7 @@ const grpLibres=dr=>dr&&dr.mode==="eleves";
 function poulesOf(dr){const P=Array.from({length:dr.nbP},(_,i)=>({nom:`Poule ${i+1}`,joueurs:[],arbitres:[]}));if(grpLibres(dr))return P.map(p=>({nom:p.nom,joueurs:[]}));const ab=dr.arb||{};
   OP.eleves.forEach(e=>{const p=dr.aff[e.id],q=ab[e.id];if(p>=1&&p<=dr.nbP)P[p-1].joueurs.push(e.id);else if(q>=1&&q<=dr.nbP)P[q-1].arbitres.push(e.id)});return P}
 const dansPoule=(poules,uid)=>poules.some(p=>p.joueurs.includes(uid)||(p.arbitres||[]).includes(uid));
-/* 2026.12.07-7 : nombre de poules modifiable dans une séance déjà ouverte (ajout de poules vides, retrait des dernières poules vides) */
+/* 2026.12.07-8 : nombre de poules modifiable dans une séance déjà ouverte (ajout de poules vides, retrait des dernières poules vides) */
 function vNbPSess(S){const n=(S.poules||[]).length;return`<div class="row" style="align-items:end"><label class="f" style="max-width:180px">Nombre de poules<select id="sess-nbp">${Array.from({length:10},(_,i)=>i+1).map(k=>`<option value="${k}" ${k===n?"selected":""}>${k} poule${k>1?"s":""}</option>`).join("")}</select></label><span class="hint" style="flex:1;min-width:180px">${S.groupesLibres?"Les nouvelles poules apparaissent vides : les élèves s'y inscrivent.":"Les nouvelles poules sont vides : ouvrez-les sur la feuille et utilisez « + Placer un joueur ici » (un joueur qui a déjà un score ne peut pas changer de poule). On ne peut retirer qu'une poule vide."}</span></div>`}
 async function fmPlacer(u,pi){if(!FE||!FE.S||FE.S.id==="local"||FE.S.groupesLibres)return;const S=FE.S;if(!S.poules[pi])return;if(S.poules[pi].joueurs.length>=8){toast("Poule complète (8 joueurs)");return}
   const raw=S.poules.map((p,i)=>({...p,joueurs:(p.joueurs||[]).filter(x=>x!==u),arbitres:((S._arb0&&S._arb0[i])||[]).filter(x=>x!==u)}));raw[pi].joueurs.push(u);
@@ -3632,7 +3652,7 @@ function vEcDocs(){const ds=actsDossiers||[],groups={};ds.forEach(d=>{const k=CA
   const visible=x=>x.t==="fiche"||(x.t==="qcm"?(VUE&&qNorm(x.q).mode!=="examen")||(qNorm(x.q).mode!=="examen"&&qOuvertPour(eleveClasse,x.id))||qRepsDos[x.id]:x.pub);
   if(!ds.length)return`<section class="ec-empty">Ton enseignant n'a pas encore ouvert d'activité pour ta classe.</section>`;
   return Object.keys(CA_FR).concat([""]).filter(k=>groups[k]).map(k=>`<button class="ec-ca" data-act="ecFold" data-k="${k}" aria-expanded="${!ecFold[k]}" style="--c:${CA_COL[k]}"><span class="ec-cab">${k||"+"}</span><span class="ec-cat">${esc(CA_FR[k]||"Autres activités")}</span><span class="ec-cach">${IC.chev}</span></button>
-    ${ecFold[k]?"":groups[k].map(d=>{const its=EC.items[d.id];return`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.12.07-7" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Mes résultats ›</span></span></button>
+    ${ecFold[k]?"":groups[k].map(d=>{const its=EC.items[d.id];return`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.12.07-8" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Mes résultats ›</span></span></button>
       <div class="ec-dls">${its?(its.filter(visible).map(x=>ecDocRow(d.id,x)).join("")||`<p class="ec-none">Aucun document pour l'instant.</p>`):`<p class="ec-none">Chargement des documents…</p>`}</div>`}).join("")}`).join("")}
 function ecPassees(){const cl=eleveClasse||{},t=today(),L=(cl.seancesPassees||[]).filter(x=>x&&x.date&&x.date<t).slice();
   const sj=cl.seanceJour;if(sj&&sj.date&&sj.date<t&&!L.some(x=>x.date===sj.date))L.push(sj);return L.sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
@@ -3793,8 +3813,12 @@ let SJ={};
 
 /* ---------- Liste des élèves de la classe (choix du coach et des membres d'un groupe) ---------- */
 var ROSTER=null,rosterKey="";
-async function loadRoster(){const k=me.profId+"|"+me.classeId;if(ROSTER&&rosterKey===k)return ROSTER;
-  try{const L=await fb.listLoginsClasse(me.profId,me.classeId);ROSTER=(await Promise.all(L.map(async x=>({login:x.id,uid:x.uid,pseudo:(await nomDechiffre(x.nom,me.classeId))||x.pseudo||"",ps:x.pseudo||"",avatar:x.avatar||""})))).sort((a,b)=>a.login.localeCompare(b.login,"fr",{numeric:true}));rosterKey=k}catch(e){console.warn(e);ROSTER=[]}
+/* 2026.12.07-8 : liste rechargée si un nom n'a pas pu être déchiffré ou si la lecture a échoué (ex. Chrome : liste demandée avant la fin de la connexion) — avant, l'échec restait en mémoire et les noms ne s'affichaient jamais. */
+let ROSTER_TRY=0;
+async function loadRoster(){if(!me||!me.profId||!me.classeId)return ROSTER||[];const k=me.profId+"|"+me.classeId;if(ROSTER&&rosterKey===k)return ROSTER;
+  let rate=false;
+  try{const L=await fb.listLoginsClasse(me.profId,me.classeId);ROSTER=(await Promise.all(L.map(async x=>{const d=await nomDechiffre(x.nom,me.classeId);if(x.nom&&!d)rate=true;return{login:x.id,uid:x.uid,pseudo:d||x.pseudo||"",ps:x.pseudo||"",avatar:x.avatar||""}}))).sort((a,b)=>a.login.localeCompare(b.login,"fr",{numeric:true}));rosterKey=k}catch(e){console.warn(e);ROSTER=ROSTER||[];rate=true}
+  if(rate&&ROSTER_TRY<4){ROSTER_TRY++;rosterKey="";setTimeout(()=>{delete CLE_NOMS[me.classeId];loadRoster().then(()=>rerenderKeep()).catch(()=>{})},2500*ROSTER_TRY)}else if(!rate)ROSTER_TRY=0;
   return ROSTER}
 const rosterLabel=x=>x.pseudo?`${esc(x.pseudo)} <span class="hint">${esc(x.login)}</span>`:`<code>${esc(x.login)}</code>`;
 function rosterSelect(id,exclude,ph){const L=(ROSTER||[]).filter(x=>!exclude.includes(x.login)&&x.login!==me.login);
@@ -3813,7 +3837,7 @@ const SHELL_R=["home","enclasse","profilEl","conseils","actus","dossier","progre
 function isShell(){return!!(me&&me.role==="eleve"&&SHELL_R.includes(route.name))}
 function vVueBanner(alt){if(!VUE)return"";
   if(!isShell())return`<div class="vue-banner" role="status"><span>👁 Vue élève · ${esc(VUE.nom)}</span><span class="hint" style="color:#cbd5e1">rien n'est enregistré</span><button data-act="vueQuit">Quitter</button></div>`;
-  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.12.07-7" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
+  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.12.07-8" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
 
 
 /* --- Accueil élève fidèle à la maquette : icônes SVG maison --- */
@@ -3846,14 +3870,14 @@ Object.assign(IC,{
   trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 01-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 007.5 11M17 6h3v1.5a3.5 3.5 0 01-3.5 3.5M12 14v3M8.5 20.5h7M9.5 17h5v3.5h-5z"/></svg>',
   dumbbellH:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="1.5" y="9" width="2.6" height="6" rx="1"/><rect x="4.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="7.6" y="11" width="8.8" height="2" rx=".6"/><rect x="16.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="19.9" y="9" width="2.6" height="6" rx="1"/></svg>',
   crown:'<svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 30L7 9l8 12 5-16 5 16 9-12-2 20"/><path d="M15 5l1-3M24 4l2-3M33 6l3-2"/></svg>'});
-function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.12.07-7" alt=""></div>`}
+function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.12.07-8" alt=""></div>`}
 function vHome(){const P=H.pc,a=H.ac,r=scoreAct(a,P),nv=r?niveauDe(r.score,P):null,col=(v,s)=>P.couleurs[lvl3(+v||0,s)];
   const ring=(v,max,id,c1,c2,R,W)=>{const C=2*Math.PI*R,p=Math.max(0,Math.min(1,v/max)),S=2*R+W+4;return`<svg viewBox="0 0 ${S} ${S}" class="ring-svg" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="#1c2433" stroke-width="${W}"/><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="url(#${id})" stroke-width="${W}" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 ${S/2} ${S/2})"/></svg>`};
   const cur=a&&a.semaine===semaineId(),jours=cur?+a.jours||0:0,DS=defisH();DI=DS.length?((DI%DS.length)+DS.length)%DS.length:0;const dfi=DS[DI],defiOk=dfi&&defiFait(a,dfi);
   const [a0,...aRest]=H.actus,nvC=nv?nv.c:"#22c55e";
   const stat=(ic,v,l,c)=>`<div class="hs"><span class="hs-ic">${IC[ic]}</span><div><b style="${c?`color:${c}`:""}">${v}</b><small>${l}</small></div></div>`;
   return`<div class="shell-home home2">
-  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.12.07-7" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
+  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.12.07-8" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
     <div class="h2-txt"><div class="h2-date"><span>${esc(new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}).toUpperCase())}</span><i></i></div>
       <h1>Salut <em>${esc(me.pseudo||"toi")}</em> ! <span class="wave" aria-hidden="true">👋</span></h1><p>Prêt à bouger aujourd'hui ?</p></div></section>
   ${vgHomeCard()}
@@ -4332,7 +4356,7 @@ async function ccImport(f){if(!f)return;CC.busy="Lecture du document…";CC.msg=
     CC.imp={nom:f.name,sheets,si:0,sens:"ligne",h:0,map:{},ia};ccDetect();CC.busy=""}
   catch(e){console.error(e);CC.busy="";CC.imp=null;CC.msg=e.message||String(e);CC.msgErr=true}
   if(route.name==="coCfg")rerenderKeep()}
-async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.12.07-7");
+async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.12.07-8");
   try{const mime=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":"image/jpeg"),r=await ia.lireTableau({fichiers:[{mime,base64:await fileToB64(f)}],cle:IAKEY});
     return((r&&r.tableaux)||[]).map((t,i)=>({nom:t.nom||`Tableau ${i+1}`,rows:(t.lignes||[]).map(l=>(Array.isArray(l)?l:[]).map(x=>String(x??"")))}))}
   catch(e){throw new Error(ia.iaMessage(e))}}
@@ -4769,7 +4793,7 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";
     // Word + PDF en même temps : les pages partent comme simples documents (les schémas viennent du Word)
     if(docImgs.length&&pages.length){pages.splice(0).forEach(g=>fichiers.push({mime:"image/jpeg",base64:g.ia.split(",")[1]}))}
     prog("L'IA écrit les questions…");
-    const ia=await import("./ia.js?v=2026.12.07-7");
+    const ia=await import("./ia.js?v=2026.12.07-8");
     const r=await ia.genererQcm({fichiers,texte:txt,nb,consignes,cle:IAKEY,images:docImgs.slice(0,160).map(x=>({n:x.n,mime:"image/jpeg",base64:x.thumb.split(",")[1]})),pages:pages.map((g,k)=>({p:k+1,mime:"image/jpeg",base64:g.ia.split(",")[1]}))});
     prog("Préparation des schémas…");
     const idOf={},ref=async x=>{if(x==null||x===""||x===false)return"";
@@ -4793,7 +4817,7 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";
     const aRanger=QE.ia.garder!==false?files.filter(f=>!isDocx(f)):[];QE.ia={busy:false,err:"",nb,files:aRanger.length||files.every(isDocx)?[]:files,garder:QE.ia.garder};
     toast(auto?`${add.length} questions en ${nParts} parties : une banque de questions est prête (un QCM par partie). Vérifiez puis enregistrez`:`${add.length} question${add.length>1?"s":""} ajoutée${add.length>1?"s":""}${nImg?` (${nImg} schéma${nImg>1?"s":""})`:""} : vérifiez-les puis enregistrez`);if(route.name==="qcmEd")rerenderKeep();
     if(aRanger.length)qeRangerFiches(aRanger)}
-  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-7");m=ia.iaMessage(e)}catch(x){}err(m)}}
+  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-8");m=ia.iaMessage(e)}catch(x){}err(m)}}
 async function qeRangerFiches(files){const added=[];let ordre=dossierItems.filter(x=>x.t==="fiche").reduce((m,x)=>Math.max(m,(x.f&&x.f.ordre)||0),0);
   try{for(const f of files){const t=f.name.replace(/\.[a-z0-9]+$/i,"").slice(0,80)||"Document";
       const r=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)?await pdfParts(f,()=>{}):{type:"images",parts:await imageParts(f)};
@@ -5487,9 +5511,16 @@ function etPushSoon(cid){clearTimeout(ETP[cid]);ETP[cid]=setTimeout(()=>etPush(c
 /* ---------- Noms visibles par les élèves de la classe (2026.11.26-1) ----------
    Activé par le prof : logins/{login}.nom = nom et prénom (colonne « Nom »), lisible par les élèves de la classe, écrit par le prof seul. */
 let NV_T=null;
-function nvPushSoon(cid){if(!classe||classe.id!==cid||!classe.nomsVisibles)return;clearTimeout(NV_T);NV_T=setTimeout(()=>nvPush(true).catch(e=>console.warn("noms visibles",e)),1500)}
-async function nvPush(on){const cid=classe.id,rep=getReperes(cid);let n=0;if(on)await cleNomsClasse(cid,true);
-  for(const e of eleves){const v=on?String(rep[e.id]||"").trim().slice(0,60):"";if(v)n++;if(e._nomEnvoye===v)continue;await fb.updateLogin(e.login,{nom:v?await nomChiffre(cid,v):""});e._nomEnvoye=v}return n}
+function nvPushSoon(cid){if(!classe||classe.id!==cid)return;clearTimeout(NV_T);NV_T=setTimeout(()=>nvPush(true).catch(e=>console.warn("noms visibles",e)),1500)}
+/* 2026.12.07-8 : les noms sont TOUJOURS visibles par les élèves de la classe (plus de réglage). On compare avec ce qui est déjà en ligne :
+   seuls les noms changés sont réécrits, et un appareil qui n'a pas les noms (autre navigateur, ex. Chrome) n'efface JAMAIS ceux déjà envoyés. */
+async function nvPush(on){const cid=classe.id,rep=getReperes(cid),el=eleves;let n=0;if(on)await cleNomsClasse(cid,true);
+  if(!el._nvLu){el._nvLu=true;try{const L=await fb.listLoginsClasse(me.uid,cid);for(const x of L){const e=el.find(y=>y.login===x.id);if(e&&e._nomEnvoye===undefined)e._nomEnvoye=await nomDechiffre(x.nom,cid)}}catch(e){}}
+  for(const e of el){const v=on?String(rep[e.id]||"").trim().slice(0,60):"";if(v)n++;if(on&&!v)continue;if(e._nomEnvoye===v)continue;await fb.updateLogin(e.login,{nom:v?await nomChiffre(cid,v):""});e._nomEnvoye=v}return n}
+const NV_OK={};
+async function nvAuto(c){if(!c||NV_OK[c.id])return;NV_OK[c.id]=true;if(!c.cleNoms)await cleNomsClasse(c.id,true);
+  if(!Object.values(getReperes(c.id)).some(v=>String(v||"").trim()))return;await nvPush(true);
+  if(!c.nomsVisibles){await fb.updateClasse(c.id,{nomsVisibles:true});c.nomsVisibles=true}}
 function vNomsVisCard(){const on=!!classe.nomsVisibles;
   return`<section class="card stack" style="gap:8px"><div class="sec-h"><h3>👀 Noms visibles par les élèves</h3><span class="spacer"></span><span class="chip">${on?"Activé":"Désactivé"}</span></div>
     <p class="hint" style="margin:0">${on?"Les élèves de la classe voient le nom et prénom de leurs camarades quand ils choisissent un coach, un juge, un arbitre ou un joueur. Un nom modifié dans la colonne « Nom » est mis à jour automatiquement. Les noms sont enregistrés chiffrés (AES-256) avec une clé propre à la classe.":"Les élèves ne voient que les identifiants. Activez pour qu'ils voient le nom et prénom (colonne « Nom ») de leurs camarades quand ils choisissent un coach, un juge, un arbitre ou un joueur. Les noms sont alors enregistrés en ligne chiffrés (AES-256) : seuls les élèves de cette classe et vous pouvez les lire dans l'appli."}</p>
@@ -5505,7 +5536,7 @@ async function etNomsClasse(cid){if((classes||[]).some(c=>c.id===cid))return get
   try{const d=await fb.getNomsChiffres(cid);ETN[cid]=d?await etDec(k,d):{}}catch(e){ETN[cid]={}}return ETN[cid]}
 function vNomsCard(){const rep=getReperes(classe.id),n=eleves.filter(e=>rep[e.id]).length,E=ET.etab,cle=E&&E.verif&&etCleLocale(E.id);
   return`<section class="card stack" style="gap:8px"><div class="sec-h"><h3>👤 Noms des élèves</h3><span class="spacer"></span><span class="hint">${n} / ${eleves.length}</span></div>
-    <p class="hint" style="margin:0">Les noms restent sur cet appareil et s'affichent à côté des identifiants (carnets, QCM, inscrits). ${cle?"Ils sont aussi enregistrés chiffrés avec la phrase secrète de l'établissement : vous les retrouvez sur vos autres appareils et l'organisateur d'une compétition voit les noms des inscrits.":E?"Saisissez la phrase secrète de l'établissement (onglet Compte) pour les retrouver sur vos autres appareils.":"Exportez-les dans un fichier pour changer d'appareil."}</p>
+    <p class="hint" style="margin:0">Les élèves de la classe voient toujours le nom et prénom de leurs camarades (coach, observateur, juge, arbitre, joueurs), enregistré chiffré (AES-256). Les noms restent sur cet appareil et s'affichent à côté des identifiants (carnets, QCM, inscrits). ${cle?"Ils sont aussi enregistrés chiffrés avec la phrase secrète de l'établissement : vous les retrouvez sur vos autres appareils et l'organisateur d'une compétition voit les noms des inscrits.":E?"Saisissez la phrase secrète de l'établissement (onglet Compte) pour les retrouver sur vos autres appareils.":"Exportez-les dans un fichier pour changer d'appareil."}</p>
     <div class="row"><button class="btn small primary" data-et="etColler">📋 Coller la liste Pronote</button><button class="btn small" data-et="etExport">⇩ Exporter (toutes mes classes)</button><button class="btn small" data-et="etImport">⇧ Importer</button></div></section>`}
 /* --- Information des familles (modèle) --- */
 function etRgpd(){const E=ET.etab||{},nom=esc(E.nom||"l'établissement");
@@ -5781,8 +5812,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-fm2]");if(
   if(a==="inscArb"&&FE){fmInscrire(b.dataset.u,fmPi(FE.S),true);return}
   if(a==="arbDel"&&FE){fmArbSet(b.dataset.u,+b.dataset.pi,false);return}
   if(a==="desinsc"&&FE){fmDesinscrire(b.dataset.u);return}
-  if(a==="poule"&&FE){FM_PI[FE.S.id||"x"]=+b.dataset.pi;if(FL&&FE.local)FL.pi=+b.dataset.pi;rerenderKeep();return}
-  if(a==="score"){fmScoreModal(+b.dataset.pi,b.dataset.a,b.dataset.b,+b.dataset.leg||0);return}
+  if(a==="poule"&&FE){if(fmMaPoule(FE.S)>=0)return;FM_PI[FE.S.id||"x"]=+b.dataset.pi;if(FL&&FE.local)FL.pi=+b.dataset.pi;rerenderKeep();return}
+  if(a==="score"){if(FE&&fmMaPoule(FE.S)>=0&&+b.dataset.pi!==fmMaPoule(FE.S)){toast("Tu ne peux modifier que les matchs de ta poule");return}fmScoreModal(+b.dataset.pi,b.dataset.a,b.dataset.b,+b.dataset.leg||0);return}
   if(a==="scoreOk"){fmScoreSave(false);return}
   if(a==="scoreDel"){fmScoreSave(true);return}
   if(a==="ar"&&FE){const v=b.dataset.v==="1";matchSet(FE.S.id,"cfg_"+b.dataset.pi,{ar:v}).then(()=>toast(v?"Matchs aller-retour":"Matchs aller simple")).catch(x=>toast(authMsg(x)));return}
@@ -5939,7 +5970,7 @@ function fnField(t){if(!FN)return;const N=FN.n;
   if(t.dataset.fnc){const[r,c]=t.dataset.fnc.split("|").map(Number),v=parseFloat(String(t.value).replace(",","."));const row=N.grille.notes[r];if(row){row.v[c]=Number.isFinite(v)?v:null;fnTotUpd()}return}
   if(t.dataset.fnd){const[k,i]=t.dataset.fnd.split("|");N[k].degres[+i]=t.value.slice(0,400)}}
 function fnTotUpd(){const el=$("#fn-tot");if(!el||!FN)return;const N=FN.n,mx=fnMax1(N),tot=mx+N.afl2.sur+N.afl3.sur;el.className=tot===20?"hint":"err";el.textContent=`Total : AFL1 ${fmtN(mx)} + AFL2 ${fmtN(N.afl2.sur)} + AFL3 ${fmtN(N.afl3.sur)} = ${fmtN(tot)} points${tot===20?"":" (la note sera aussi ramenée sur 20)"}.`}
-async function fnIA(f){if(!FN||!f)return;FN.busy="L'IA lit votre référentiel (30 secondes à 2 minutes)…";FN.err="";fnRedraw();const ia=await import("./ia.js?v=2026.12.07-7");
+async function fnIA(f){if(!FN||!f)return;FN.busy="L'IA lit votre référentiel (30 secondes à 2 minutes)…";FN.err="";fnRedraw();const ia=await import("./ia.js?v=2026.12.07-8");
   try{const mime=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":"image/jpeg"),r=await ia.lireBaremeMatch({fichiers:[{mime,base64:await fileToB64(f)}],cle:IAKEY});if(!FN)return;
     const a=(r&&r.afl1)||{};FN.n=fnNorm({on:true,mode:a.mode,grille:{lignes:{...(a.lignes||{}),titre:"Points (marqués + bonus)"},notes:a.notes},afl1:{degres:a.degres},afl2:r.afl2,afl3:r.afl3});
     FN.busy="";toast("Référentiel lu : vérifiez le tableau et les degrés")}
@@ -6078,9 +6109,9 @@ function vFx(){const F=FXE;return`<h3>🖼️ Fiche expliquée · ${esc(F.titre)
   <div class="grid2"><button class="btn" data-mact="close">Fermer</button></div>`}
 const fxRedraw=()=>{const sh=$("#sheet");if(sh&&modalCtx&&modalCtx.type==="fx"){const y=sh.scrollTop;sh.innerHTML=vFx();sh.scrollTop=y}};
 async function fxGen(){const F=FXE;if(!F||F.busy)return;F.consignes=String(($("#fx-cons")||{}).value||"").trim();F.busy="L'IA remplit la fiche et rédige les explications…";F.err="";fxRedraw();
-  try{const ia=await import("./ia.js?v=2026.12.07-7");const R=await ia.expliquerFiche({fiche:fxCases(F.M),consignes:F.consignes,cle:IAKEY});
+  try{const ia=await import("./ia.js?v=2026.12.07-8");const R=await ia.expliquerFiche({fiche:fxCases(F.M),consignes:F.consignes,cle:IAKEY});
     if(!R||typeof R!=="object"||!R.exemple)throw new Error("Réponse de l'IA incomplète : réessayez.");F.R=R;lsSet("fx_"+F.id,{R,consignes:F.consignes});F.busy="";fxRender()}
-  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-7");m=ia.iaMessage(e)}catch(x){}if(FXE===F){F.busy="";F.err=m;fxRedraw()}}}
+  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-8");m=ia.iaMessage(e)}catch(x){}if(FXE===F){F.busy="";F.err=m;fxRedraw()}}}
 function fxWrap(cx,t,w){const out=[];String(t||"").split(/\n/).forEach(par=>{let l="";par.split(/\s+/).forEach(m=>{const k=l?l+" "+m:m;if(cx.measureText(k).width>w&&l){out.push(l);l=m}else l=k});out.push(l)});return out}
 function fxFit(cx,t,w){t=String(t||"");if(cx.measureText(t).width<=w)return t;while(t.length>1&&cx.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…"}
 function fxDraw(M,R){const W=2339,H=1654,cv=document.createElement("canvas");cv.width=W;cv.height=H;const cx=cv.getContext("2d"),F="Barlow, Arial, sans-serif",AC="#e2561a",INK="#161a1d";
@@ -6138,3 +6169,39 @@ document.addEventListener("click",e=>{
     evfmSet:()=>evfmSet(b.dataset.id),evfRe:()=>{const s=CXF&&CXF.list.find(x=>x.id===b.dataset.id);if(s){EVF.load[s.id]=false;evfLoad(s,true)}},evfDeg:()=>evfDeg(b.dataset.s,b.dataset.u,b.dataset.k,+b.dataset.d),evfPoule:()=>evfPoule(b.dataset.s,b.dataset.u),evfCsv:()=>evfCsv(b.dataset.id),evfOpenF:()=>{closeModal();const cid=classe.id;cxfStop();openFeuille(b.dataset.id,()=>openClasse(cid).then(()=>openCorrTab()))},
     fxOpen:()=>fxOpen(b.dataset.id),fxGen:()=>fxGen(),fxPdf:()=>fxPdf(),fxImg:()=>fxImg(),fxDoc:()=>fxDoc()}[a];
   if(!H)return;e.preventDefault();e.stopPropagation();H()},true);
+
+/* ====================================================================
+   2026.12.07-8 : bandeau observateur + écran toujours allumé pendant le chrono
+   ==================================================================== */
+/* --- Bandeau « … t'a choisi en tant qu'observateur » : en direct, impossible à fermer tant que la mission n'est pas remplie --- */
+let OBS_W=null,OBS_WK="",OBS_L=[];
+const obsDoneK=id=>"obsDone:"+id;
+function obsWatch(){if(!me||me.role!=="eleve"||me.apercu||VUE||!fb.watchCoachings){if(OBS_W){try{OBS_W()}catch(e){}OBS_W=null;OBS_WK="";OBS_L=[]}return}
+  if(OBS_W&&OBS_WK===me.uid)return;if(OBS_W){try{OBS_W()}catch(e){}}OBS_WK=me.uid;
+  OBS_W=fb.watchCoachings(me.uid,list=>{const avant=new Set(OBS_L.map(x=>x.id));OBS_L=list;
+    list.forEach(c=>{const j=coachings.findIndex(x=>x.id===c.id);if(j<0)coachings.push(c);else coachings[j]=c});
+    coachings=coachings.filter(x=>list.some(c=>c.id===x.id));
+    if(list.some(c=>!avant.has(c.id)&&obsActif(c))&&navigator.vibrate)try{navigator.vibrate([200,100,200])}catch(e){}
+    obsBand();if(["acts","enclasse","home"].includes(route.name))rerenderKeep()})}
+function obsActif(c){if(!c||c.date&&c.date!==today())return false;try{if(localStorage.getItem(obsDoneK(c.id)))return false}catch(e){}return true}
+/* Mission remplie : le temps d'arrivée (s'il existe) ou toutes les cases de l'observateur sont remplies, ou la page est validée */
+function obsMissionFaite(M,s){if(!M||!M.sections||!s)return false;if(s.valide)return true;const P=coachPaths(M);if(!P.length)return false;
+  const plein=p=>{const v=gVal(s,p);if(Array.isArray(v))return v.length>0&&v.every(r=>!r||Object.values(r).some(x=>String(x??"").trim()));return String(v??"").trim()!==""};
+  const fin=P.filter(p=>{const f=gField(M,p);return f&&f.type==="temps"&&obsFinal(f)});return(fin.length?fin:P).every(plein)}
+function obsBand(){obsWatch();
+  if(route.name==="coach"&&COACH&&coachCtx&&MOD){const s=curS();if(s&&obsMissionFaite(MOD,s))try{localStorage.setItem(obsDoneK(coachCtx.id),"1")}catch(e){}}
+  let b=document.getElementById("obs-band");
+  const L=me&&me.role==="eleve"&&!VUE?OBS_L.filter(c=>obsActif(c)&&!(route.name==="coach"&&coachCtx&&coachCtx.id===c.id)):[];
+  if(!L.length){if(b)b.remove();return}
+  if(!b){b=document.createElement("div");b.id="obs-band";b.className="obs-band";b.setAttribute("role","alert");document.body.prepend(b)}
+  const h=L.map(c=>`<div class="obs-band-r"><span>👀 <b>${esc(nomL(c.eleveLogin)||"Un camarade")}</b> t'a choisi en tant qu'observateur</span><button class="btn small" data-obsgo="${esc(c.id)}">Observer →</button></div>`).join("");
+  if(b.innerHTML!==h)b.innerHTML=h}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-obsgo]");if(!t)return;e.preventDefault();e.stopPropagation();
+  const id=t.dataset.obsgo;if(!coachings.some(x=>x.id===id)){const c=OBS_L.find(x=>x.id===id);if(c)coachings.push(c)}openCoach(id)},true);
+/* --- Écran toujours allumé (verrouillage automatique du téléphone désactivé) tant que le chrono de l'observateur tourne --- */
+let WL=null,WL_REQ=false;
+async function wlSync(force){const want=!!(chrono&&chrono.run&&document.visibilityState==="visible"&&["coach","carnet"].includes(route.name)&&("wakeLock" in navigator));
+  if(want&&(!WL||WL.released)&&(!WL_REQ||force)){WL_REQ=true;try{WL=await navigator.wakeLock.request("screen");WL.addEventListener("release",()=>{WL=null})}catch(e){WL=null}WL_REQ=false}
+  else if(!want&&WL){try{await WL.release()}catch(e){}WL=null}}
+document.addEventListener("visibilitychange",()=>wlSync());
+setInterval(()=>{if(chrono&&chrono.run)wlSync()},10000);

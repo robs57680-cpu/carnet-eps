@@ -211,6 +211,8 @@ export const deleteLogin = login => deleteDoc(doc(db, "logins", login));
 export const setCoaching = (id, data) => setDoc(doc(db, "coachings", id), { ...clean(data), createdAt: serverTimestamp() });
 export const deleteCoaching = id => deleteDoc(doc(db, "coachings", id));
 export const listCoachings = async uid => list(await getDocs(query(collection(db, "coachings"), where("coachUid", "==", uid))));
+// 2026.12.07-8 : l'observateur est prévenu en direct (bandeau « … t'a choisi en tant qu'observateur »)
+export const watchCoachings = (uid, cb) => onSnapshot(query(collection(db, "coachings"), where("coachUid", "==", uid)), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => console.warn(e));
 // 2026.11.29-2 : chrono d'observation en cours (id = carnetId__sid), suivi en direct par le prof dans Correction
 export const setChrono = (id, data) => setDoc(doc(db, "chronos", id), clean(data));
 // 2026.11.30-2 : fiche remplie sur le téléphone de l'élève (sans observateur) : signalée au prof sans toucher au chrono
