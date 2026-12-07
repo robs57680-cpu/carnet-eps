@@ -668,7 +668,7 @@ body.shell{background:#080b13}
 .bnav button[aria-current="true"]::after{content:"";position:absolute;bottom:0;left:32%;right:32%;height:2px;border-radius:2px;background:#22d3ee}
 
 /* ---------- Espace élève v15 : En classe, activité, Vue élève, Progrès (maquettes) ---------- */
-body.shell::before{content:"";position:fixed;left:0;right:0;bottom:0;height:min(48vh,420px);background:url(bg-deco.jpg?v=2026.12.07-5) center bottom/cover no-repeat;pointer-events:none;z-index:0;opacity:.95}
+body.shell::before{content:"";position:fixed;left:0;right:0;bottom:0;height:min(48vh,420px);background:url(bg-deco.jpg?v=2026.12.07-6) center bottom/cover no-repeat;pointer-events:none;z-index:0;opacity:.95}
 body.shell main{position:relative;z-index:1}
 .bnav{z-index:12}
 .bnav.four{grid-template-columns:repeat(4,1fr)}
@@ -1111,7 +1111,7 @@ div.hn2-go{background:none;padding:0}
 .fm2-prog{width:min(220px,60vw);height:5px;border-radius:9px;background:rgba(255,255,255,.18);margin-top:10px;overflow:hidden}
 .fm2-prog i{display:block;height:100%;background:linear-gradient(90deg,#69a2ff,#3b7bff);border-radius:9px;min-width:0;transition:width .3s}
 .fm2-body{position:relative;margin-top:-26px;background:#fff;border-radius:26px 26px 0 0;padding:16px 12px 14px;display:grid;gap:12px}
-.fm2-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.fm2-tabs{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:2px}
 .fm2-tabs button{flex:none;border:1px solid var(--fbd);background:#fff;color:#33426a;border-radius:99px;padding:6px 14px;font-weight:700;font-size:.92rem;cursor:pointer}
 .fm2-tabs button.on{background:var(--fnav);border-color:var(--fnav);color:#fff}
 .fm2-tools{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px;align-items:stretch}
@@ -1409,6 +1409,6 @@ body.ue header.top,body.ue #tabs{display:none!important}body.ue main .wrap{max-w
 <div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
 <div id="toast" class="toast" hidden></div>
 <div id="print"></div>
-<script type="module" src="app.js?v=2026.12.07-5"></script>
+<script type="module" src="app.js?v=2026.12.07-6"></script>
 </body>
 </html>
