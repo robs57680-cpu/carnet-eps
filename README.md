@@ -87,7 +87,7 @@ Si l'écran « Carnets des élèves » affiche une erreur d'index, ouvrez la con
 - En-tête et onglets de l'appli masqués sur cet écran (barre de retour propre à l'assistant).
 - Aucun nouveau champ en base : règles Firestore inchangées.
 
-## 2026.12.07-1 — Connexion, pause, un écran, évaluation sur feuille de match, fiche expliquée
+## 2026.12.05-5 — Connexion, pause, un écran, évaluation sur feuille de match, fiche expliquée
 - Identifiants : police qui distingue 1 / l / I (appli et fiches PDF en Helvetica gras espacé) ; nouveaux mots de passe sans « l » ni « 1 » ; à la connexion, un « l » tapé dans une partie chiffrée est lu « 1 ».
 - QR code : le paramètre des mises à jour (`&t=`) entrait en conflit avec le jeton du QR → renommé `&u=` ; jeton gardé 2 min si la page se recharge ; 3 essais si le réseau est lent ; bouton « 📷 Scanner mon QR code » sur la page de connexion (BarcodeDetector, sinon jsQR depuis jsDelivr, ou photo).
 - Mises à jour : rechargement seulement si le site répond (évite la page « pas de connexion » de Chrome quand un onglet en arrière-plan se recharge hors réseau).

@@ -1,8 +1,8 @@
 // Carnet d'entraînement EPS : application (élève, prof, développeur)
-import * as fb from "./fb.js?v=2026.12.07-1";
-import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.12.07-1";
-import { qrSvg } from "./qr.js?v=2026.12.07-1";
-const APP_VERSION="2026.12.07-1";
+import * as fb from "./fb.js?v=2026.12.07-2";
+import { DEV_EMAIL, STUDENT_DOMAIN } from "./config.js?v=2026.12.07-2";
+import { qrSvg } from "./qr.js?v=2026.12.07-2";
+const APP_VERSION="2026.12.07-2";
 
 /* ---------- Référentiel (paramètres par défaut, modifiables dans l'onglet Prof) ---------- */
 const DEF_SETTINGS={tol:5,themes:{
@@ -457,7 +457,7 @@ let CORR=null,CVIEW=null,CORRS={},DIFF=null,SBX=null,CX=null;
 
 const SAFE_ALPHA="abcdefghjkmnpqrstuvwxyz23456789";
 const rnd=(n,al=SAFE_ALPHA)=>{const a=new Uint32Array(n);crypto.getRandomValues(a);return[...a].map(x=>al[x%al.length]).join("")};
-/* 2026.12.07-1 : ni « l » ni « 1 » (confondus sur les fiches) dans les nouveaux mots de passe ; les anciens restent valables */
+/* 2026.12.05-5 : ni « l » ni « 1 » (confondus sur les fiches) dans les nouveaux mots de passe ; les anciens restent valables */
 const ANIMAUX=["puma","zebre","tigre","orque","bison","panda","ours","renard","gecko","cobra","jaguar","yack","fennec","morse","otarie","castor","condor","hibou","mouton","tapir","vison","zebu","gnou","varan"];
 const genPwdEleve=()=>ANIMAUX[Math.floor(Math.random()*ANIMAUX.length)]+"-"+rnd(4,"23456789");
 const genPwdProf=()=>rnd(4)+"-"+rnd(4)+"-"+rnd(2,"23456789");
@@ -472,7 +472,7 @@ async function aliasOpen(a,pw){try{const pt=await crypto.subtle.decrypt({name:"A
 async function eleveInitPwd(u){try{const e=u&&u.classeId?await fb.getEleveSelf(u.classeId,u.uid||fb.currentUid()):null;return e&&e.password||""}catch(e){return""}}
 /* Connexion élève : mot de passe initial OU personnalisé. Les comptes dont le mot de passe Firebase avait déjà été changé sont remis
    sur le mot de passe initial (le mot de passe choisi reste valable). */
-/* 2026.12.07-1 : « l » tapé à la place de « 1 » (ou « o » à la place de « 0 ») dans les parties chiffrées de l'identifiant et du mot de passe */
+/* 2026.12.05-5 : « l » tapé à la place de « 1 » (ou « o » à la place de « 0 ») dans les parties chiffrées de l'identifiant et du mot de passe */
 const chif=t=>String(t).replace(/[lLiI|]/g,"1").replace(/[oO]/g,"0");
 function loginTol(l){l=String(l||"").trim().toLowerCase();if(l.includes("@"))return l;const m=l.match(/^(.+)-([0-9lio]{2,3})-([a-z0-9]{3})$/);return m?`${m[1]}-${chif(m[2])}-${m[3]}`:l}
 function pwTol(p){const m=String(p).match(/^([A-Za-z]+-)([0-9lLiIoO]{4})$/);return m&&(m[2].match(/[0-9]/g)||[]).length>=2?m[1]+chif(m[2]):p}
@@ -510,7 +510,7 @@ const qrDe=txt=>{txt=String(txt||"").trim();try{const u=new URL(txt);const t=u.s
 async function qrLogin(tok){QR_BUSY=true;try{sessionStorage.setItem("qrTok",JSON.stringify({tok,t:Date.now()}))}catch(e){}
   try{for(let i=0;;i++){try{await qrConnexion(tok);break}catch(e){const reseau=/network|unavailable|timeout|internal|deadline/i.test(String(e&&(e.code||e.message)));if(e&&e.code==="qr"||!reseau||i>=2)throw e;await new Promise(r=>setTimeout(r,1500*(i+1)))}}}
   finally{QR_BUSY=false;try{sessionStorage.removeItem("qrTok")}catch(e){}}}
-/* --- 2026.12.07-1 : scanner le QR code depuis la page de connexion (caméra de la tablette ou du téléphone) --- */
+/* --- 2026.12.05-5 : scanner le QR code depuis la page de connexion (caméra de la tablette ou du téléphone) --- */
 let QRS=null;
 async function qrScanOpen(){qrScanStop();openModal(`<h3>📷 Scanner mon QR code</h3><p class="hint" style="margin:0">Place le QR code de ta fiche dans le cadre.</p><div class="qrs-v"><video id="qrs-video" playsinline muted autoplay></video><i aria-hidden="true"></i></div><p class="hint" id="qrs-msg" style="margin:0" role="status"></p>
   <label class="btn" style="cursor:pointer">🖼️ Prendre une photo du QR code<input type="file" id="qrs-file" accept="image/*" capture="environment" hidden></label><div class="grid2"><button class="btn" data-act="qrScanClose">Fermer</button></div>`,{type:"qrscan"});
@@ -546,7 +546,7 @@ async function printQr(ids,dejaVu){const L=ids?eleves.filter(e=>ids.includes(e.i
 /* 2026.11.27-3 : PDF généré dans l'appli (window.print() est ignoré sur beaucoup de téléphones, surtout appli sur l'écran d'accueil) */
 let qrPdfUrl=null;
 async function qrPrintNow(L){const rep=getReperes(classe.id);let blob;
-  try{const m=await import("./qrpdf.js?v=2026.12.07-1");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
+  try{const m=await import("./qrpdf.js?v=2026.12.07-2");blob=m.fichesPdf(L.map(e=>({nom:rep[e.id]||"",classe:classe.nom,pseudo:e.login,mdp:e.password,url:qrUrl(e.qr)})))}
   catch(x){console.error(x);toast("Impossible de créer le PDF : "+((x&&x.message)||x));return}
   const n=L.length,nom=`fiches-connexion-${slug(classe.nom)||"classe"}${n===1?"-"+L[0].numero:""}.pdf`,file=new File([blob],nom,{type:"application/pdf"});
   if(qrPdfUrl)URL.revokeObjectURL(qrPdfUrl);qrPdfUrl=URL.createObjectURL(blob);
@@ -565,7 +565,7 @@ window.addEventListener("unhandledrejection",ev=>{if(fb.estPanneCache(ev.reason)
 window.addEventListener("error",ev=>{if(fb.estPanneCache(ev.error||ev.message))fb.reparerCache()});
 const reperesKey=cid=>"reperes_"+cid;
 const getReperes=cid=>load(reperesKey(cid))||{};
-/* 2026.12.07-1 : côté prof, jamais le pseudo : le nom (repère de la classe), sinon « N° x » */
+/* 2026.12.05-5 : côté prof, jamais le pseudo : le nom (repère de la classe), sinon « N° x » */
 function repAny(uid){if(!me||me.role==="eleve"||!uid)return"";try{for(const c of (typeof classes!=="undefined"&&classes)||[]){const r=getReperes(c.id)[uid];if(r)return r}}catch(e){}return""}
 function profNom(uid,login){const r=repAny(uid);if(r)return r;const L=[...((typeof eleves!=="undefined"&&eleves)||[]),...((typeof OP!=="undefined"&&OP&&OP.eleves)||[])],e=L.find(x=>x.id===uid||(login&&x.login===login));return e?`N°${e.numero}${e.login?" · "+e.login:""}`:(login||"")}
 
@@ -1025,7 +1025,7 @@ main.addEventListener("submit",async e=>{e.preventDefault();const f=e.target;
   if(f.id==="gen-form"){if(!iaBusy)iaGenerer();return}
   if(f.id==="ia-key"){const v=$("#ik-val").value.trim(),err=$("#ik-err"),btn=f.querySelector("button[type=submit]");err.textContent="";if(!v){err.textContent="Collez votre clé.";return}
     btn.disabled=true;btn.textContent="Vérification…";
-    try{const ia=await import("./ia.js?v=2026.12.07-1");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
+    try{const ia=await import("./ia.js?v=2026.12.07-2");await ia.testerCle(v);await fb.setPrefs(me.uid,{geminiKey:v});IAKEY=v;toast("Clé personnelle enregistrée");render()}
     catch(x){btn.disabled=false;btn.textContent="Vérifier et enregistrer";err.textContent=/40[013]|API key|API_KEY/i.test(String(x&&x.message))?"Cette clé est refusée par Google. Vérifiez qu'elle est complète.":/429|quota/i.test(String(x&&x.message))?"Clé valide mais quota déjà atteint aujourd'hui.":authMsg(x)}return}
   if(f.id==="new-prof"){createProf($("#np-email").value);return}
   if(f.id==="chg-pwd"){const a=$("#cp-1").value,b=$("#cp-2").value,err=$("#cp-err");if(a!==b){err.textContent="Les deux mots de passe sont différents.";return}
@@ -1037,7 +1037,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
   const b=e.target.closest("[data-act]");if(!b)return;if(b.dataset.act==="openEleve"&&e.target.closest(".noclk"))return;
   const a=b.dataset.act,i=+b.dataset.i;
   if(a==="retryNow"){retryNow();return}
-  if(a==="iaStop"){import("./ia.js?v=2026.12.07-1").then(ia=>ia.annulerIA()).catch(()=>{});return}
+  if(a==="iaStop"){import("./ia.js?v=2026.12.07-2").then(ia=>ia.annulerIA()).catch(()=>{});return}
   if(/^(cr|mAddBloc|mPaste)/.test(a)&&crClick(a,b))return;
   if(/^(co|cc)[A-Z]/.test(a)&&coClick(a,b))return;
   if(/^cp[A-Z]/.test(a)&&cpClick(a,b))return;
@@ -1254,7 +1254,7 @@ main.addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){
 /* ---------- Démarrage ---------- */
 if(!fb.configured){route={name:"setup"};render()}
 else{render();
-  /* 2026.12.07-1 : le jeton du QR est gardé le temps de la connexion (si la page se recharge, on reprend), 3 essais en cas de réseau lent,
+  /* 2026.12.05-5 : le jeton du QR est gardé le temps de la connexion (si la page se recharge, on reprend), 3 essais en cas de réseau lent,
      et le paramètre « t » des mises à jour (un nombre) n'est plus pris pour un jeton */
   let qrTok=new URLSearchParams(location.search).get("t");let qrErr=false;
   if(qrTok!==null){const u=new URL(location.href);u.searchParams.delete("t");history.replaceState(history.state,"",u.pathname+u.search+u.hash)}
@@ -1544,6 +1544,8 @@ function aflDeg(M,ds){const moy=ds.reduce((a,b)=>a+b,0)/ds.length;
   if(M&&M.arrondi==="proche")return Math.max(1,Math.min(4,Math.round(moy)));
   if(M&&M.arrondi==="frequent"){const c=[0,0,0,0,0];ds.forEach(d=>c[d]++);let b=ds[0];for(let d=1;d<=4;d++)if(c[d]>c[b]||(c[d]===c[b]&&Math.abs(d-moy)<Math.abs(b-moy)))b=d;return b}
   return Math.max(1,Math.floor(moy))}
+/* 2026.12.07-2 : note affichée même s'il manque des critères (ils comptent 0) avec la liste de ce qui manque */
+function gNoteInc(R){const m=R.R.filter(x=>!x.deg).map(x=>`${x.cr.afl} · ${x.cr.label}`);return m.length?`<small class="cx-inc" title="${esc("Il manque : "+m.join(" ; "))}" style="display:block;color:#b45309;font-weight:600;font-size:.72rem;line-height:1.2;white-space:normal">⚠️ manque ${m.length>2?m.length+" critères":esc(m.join(", "))}</small>`:""}
 function gCorrect(M,s,profil){if(s&&s.valide)gAutoFin(M,s);const rep=REPART[(profil&&profil.repartition)||"4-4"];
   const R=M.criteres.map(cr=>{if(cr.calcul&&cr.calcul.type==="grille"){const f=gField(M,cr.calcul.champ),g=gGrille(M,s,f);return{cr,deg:g&&g.note!=null?g.deg:null,val:g&&g.note!=null?g.note:null,vmax:f?grilleMax(f):0}}return{cr,deg:gDegree(M,s,cr,profil)}});
   const a1=R.filter(x=>x.cr.afl==="AFL1"),pts=a1.reduce((a,x)=>a+(x.vmax!==undefined?(x.val||0):x.deg?x.cr.points[x.deg-1]:0),0),pmax=a1.reduce((a,x)=>a+(x.vmax!==undefined?x.vmax:Math.max(...x.cr.points)),0);
@@ -1910,11 +1912,11 @@ function gDateFolders(){const rep=getReperes(classe.id),byD={};
   const jour=d=>{if(!d)return"Sans date";const t=new Date(d+"T12:00:00");return isNaN(t)?fmtDate(d):t.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})};
   return`<section class="card"><div class="sec-h"><h3>📁 Pages par séance</h3><span class="hint">Touchez un élève pour corriger sa page</span></div><div class="cx-doss">${dates.map((d,di)=>{
     const G=byD[d].sort((a,b)=>(a.r.e.numero||0)-(b.r.e.numero||0));let nc=0,nv=0;
-    const lis=G.map(({r,i,x,page})=>{const C=CORRS[r.c.id+"__"+x.id],w=C?corrApply(x,C):x;let n="–";
-      try{const M=modFor(MODBASE||MOD,r.e.id);gEnsure(M,w);const R=w.valide?gCorrect(M,w,{repartition:"4-4",...(r.c.profil||{})}):null;if(R&&R.complete)n=fmtN(R.tot)}catch(e){}
+    const lis=G.map(({r,i,x,page})=>{const C=CORRS[r.c.id+"__"+x.id],w=C?corrApply(x,C):x;let n="–",inc="";
+      try{const M=modFor(MODBASE||MOD,r.e.id);gEnsure(M,w);const R=w.valide?gCorrect(M,w,{repartition:"4-4",...(r.c.profil||{})}):null;if(R){n=fmtN(R.tot);inc=gNoteInc(R)}}catch(e){}
       if(C)nc++;if(x.valide)nv++;
       const st=C?(C.envoye?'<span class="chip ok-chip">📤 Envoyée</span>':'<span class="chip cx-brou">✏️ Brouillon</span>'):x.valide?'<span class="chip">À corriger</span>':'<span class="chip">✍️ En cours</span>';
-      return`<tr class="cx-row" data-act="gCorrPage" data-i="${i}" data-sid="${esc(x.id)}"><td><strong>N°${r.e.numero}${rep[r.e.id]?" · "+esc(rep[r.e.id]):""}</strong><div class="hint"><code>${esc(r.e.login)}</code></div></td><td>P${page}${x.epreuve?" ★":""}</td><td class="n"><b>${n}</b><span class="hint">/20</span></td><td>${st}</td></tr>`}).join("");
+      return`<tr class="cx-row" data-act="gCorrPage" data-i="${i}" data-sid="${esc(x.id)}"><td><strong>N°${r.e.numero}${rep[r.e.id]?" · "+esc(rep[r.e.id]):""}</strong><div class="hint"><code>${esc(r.e.login)}</code></div></td><td>P${page}${x.epreuve?" ★":""}</td><td class="n"><b>${n}</b><span class="hint">/20</span>${inc}</td><td>${st}</td></tr>`}).join("");
     return`<details class="cx-dos"${di===0?" open":""}><summary><span class="cx-dic" aria-hidden="true">📁</span><span class="cx-dt"><b>${esc(jour(d))}</b><small>${G.length} page${G.length>1?"s":""} · ${nv} validée${nv>1?"s":""} · ${nc} corrigée${nc>1?"s":""}</small></span></summary>
       <div class="scroll"><table class="suivi"><thead><tr><th>Élève</th><th>Page</th><th class="n">Note</th><th>Statut</th></tr></thead><tbody>${lis}</tbody></table></div></details>`}).join("")}</div></section>`}
 async function gCorrPage(i,sid){openEleve(i);if(!data.seances.some(s=>s.id===sid)){toast("Page introuvable");return}cur=sid;corrStart()}
@@ -1922,7 +1924,7 @@ function gSuivi(){const rep=getReperes(classe.id),JG=MOD.partage==="coach"&&MOD.
   const jBox=e=>{if(!JG)return"";const j=jugeDe(e.id);return`<div class="cr-qs"><span>⚖️ Note de juge</span>${j?`<b>${fmtN(j.note)}</b><em>/ ${fmtN(j.max)} · ${j.n} p. · ${j.ec} écart${j.ec>1?"s":""}</em>`:"<em>–</em>"}</div>`};
   const rows=suivi.rows.map((r,i)=>{const S=gRowStats(r),uid=r.e.id,d2=degOf(uid,"AFL2",r.c),d3=degOf(uid,"AFL3",r.c),rp=REPART[(r.c&&r.c.profil&&r.c.profil.repartition)||"4-4"],m2=S?S.m2:rp[0],m3=S?S.m3:rp[1];
     const who=`<b>N°${r.e.numero}${rep[uid]?` · ${esc(rep[uid])}`:""}</b><small><code>${esc(r.e.login)}</code>${r.c&&r.c.groupe?` · 👥 ${(r.c.logins||[]).length}`:""}</small>`;
-    const info=!S?`<span class="hint">Carnet pas encore ouvert</span>`:`<span class="cr-chip">Séances <b>${S.nv}/${S.n}</b></span><span class="cr-chip">Dernière note <b>${S.res&&S.res.complete?fmtN(S.res.tot):"–"}</b>/20</span><span class="cr-chip">AFL1 <b>${S.v1===null||S.v1===undefined?"–":fmtN(S.v1)}</b>/${fmtN(S.res?S.res.max1||m1:m1)}${S.ep?" ★":""}</span>${S.nc?`<span class="cr-chip">✏️ ${S.nc} corrigée${S.nc>1?"s":""}</span>`:""}${S.enCours?'<span class="cr-chip">✍️ en cours</span>':""}`;
+    const info=!S?`<span class="hint">Carnet pas encore ouvert</span>`:`<span class="cr-chip">Séances <b>${S.nv}/${S.n}</b></span><span class="cr-chip">Dernière note <b>${S.res?fmtN(S.res.tot):"–"}</b>/20${S.res&&!S.res.complete?" ⚠️":""}</span><span class="cr-chip">AFL1 <b>${S.v1===null||S.v1===undefined?"–":fmtN(S.v1)}</b>/${fmtN(S.res?S.res.max1||m1:m1)}${S.ep?" ★":""}</span>${S.nc?`<span class="cr-chip">✏️ ${S.nc} corrigée${S.nc>1?"s":""}</span>`:""}${S.enCours?'<span class="cr-chip">✍️ en cours</span>':""}`;
     const ex=QA.map(a=>qsBox(r.e,S,a)).join("")+jBox(r.e);
     return`<div class="ev-row cr-row">${S?`<button class="ev-who cr-open" data-act="openEleve" data-i="${i}">${who}<span class="cr-go">Ouvrir le carnet →</span></button>`:`<div class="ev-who">${who}</div>`}
       <div class="ev-tot"><small>Total /20</small><b>${S&&S.tot!==null?fmtN(S.tot):"–"}</b></div>
@@ -2464,13 +2466,13 @@ async function iaGenerer(){const fv=id=>{const x=$(id);return x&&x.files?x.files
   if(mode==="phrase"&&consignes.length<8){err.textContent="Décrivez votre carnet en une ou deux phrases.";return}
   if((f1&&f1.size>15e6)||(f2&&f2.size>15e6)){err.textContent="Fichier trop lourd (15 Mo maximum chacun).";return}
   iaBusy=true;render();
-  try{const ia=await import("./ia.js?v=2026.12.07-1");const fichiers=[];
+  try{const ia=await import("./ia.js?v=2026.12.07-2");const fichiers=[];
     if(f1)fichiers.push({role:"referentiel",mime:f1.type||"application/pdf",base64:await fileToB64(f1)});
     if(f2)fichiers.push({role:"fiche",mime:f2.type||"application/pdf",base64:await fileToB64(f2)});
     let m;if(mode==="fidele"){const r=await ia.genererFicheFidele({fichiers,consignes,cle:IAKEY});m=r&&r.modele?r.modele:r;if(!r||!r.gabarit||!r.gabarit.html)throw new Error("Réponse de l'IA illisible.");m.gabarit=r.gabarit;if(r.versions&&!m.versions)m.versions=r.versions;m.partage=m.partage==="groupe"?"groupe":"coach";
       try{const pr=/pdf/i.test(f2.type)||/\.pdf$/i.test(f2.name)?await pdfParts(f2,()=>{}):{type:"images",parts:await imageParts(f2)};m.gabarit.ficheId=await fb.addFiche({profId:me.uid,activite:dossier?dossier.id:"",titre:"Fiche d'origine · "+String(m.titre||f2.name).slice(0,60),type:pr.type,origine:true},pr.parts)}catch(x){console.warn("fiche d'origine",x)}}
     else m=await ia.genererModele({fichiers,texte:texte.slice(0,60000),consignes,cle:IAKEY,mode});iaBusy=false;dosGen=false;startEditor({modele:null,brouillon:iaGrilleAfl(m)});toast("Ébauche prête : modifiez-la en bac à sable, puis publiez")}
-  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-1");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
+  catch(e){console.error(e);iaBusy=false;render();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-2");msg=ia.iaMessage(e)}catch(x){}const el=$("#gen-err");if(el)el.textContent=msg}}
 /* Après l'IA : un tableau à double entrée que rien ne lit donne la note de l'AFL1 (jamais une autoévaluation) — 2026.11.21-16 */
 function iaInfo(t){openModal(`<h3>✨ Ce que l'IA a fait</h3><p>${esc(t)}</p><p class="hint">Vérifiez dans l'aperçu, puis publiez. « ↶ Annuler » revient à la version d'avant.</p><div class="row"><span class="spacer"></span><button class="btn primary" data-mact="close">OK</button></div>`)}
 function iaGrilleAfl(m){if(!m||!Array.isArray(m.sections)||!Array.isArray(m.criteres))return m;
@@ -2481,8 +2483,8 @@ async function iaModifier(){const ta=$("#ia-req");if(ta)iaDraft=ta.value;const r
   const fl=iaFile||($("#ia-file")&&$("#ia-file").files[0])||null;if(fl&&fl.size>15e6){err.textContent="Fichier trop lourd (15 Mo maximum).";return}
   let fichiers=[];try{if(fl)fichiers=[{mime:fl.type||"application/pdf",base64:await fileToB64(fl)}]}catch(x){}
   iaBusy=true;rerenderKeep();
-  try{const ia=await import("./ia.js?v=2026.12.07-1");const g0=modeleEdit.draft.gabarit;const dg=mDiag(normModele(modeleEdit.draft));const m=await ia.modifierModele(normModele(modeleEdit.draft),req+(dg.length?"\n\nCONSTATS AUTOMATIQUES DE L'APPLI (à corriger si la demande s'y rapporte) :\n- "+dg.join("\n- "):""),IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
-  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-1");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
+  try{const ia=await import("./ia.js?v=2026.12.07-2");const g0=modeleEdit.draft.gabarit;const dg=mDiag(normModele(modeleEdit.draft));const m=await ia.modifierModele(normModele(modeleEdit.draft),req+(dg.length?"\n\nCONSTATS AUTOMATIQUES DE L'APPLI (à corriger si la demande s'y rapporte) :\n- "+dg.join("\n- "):""),IAKEY,fichiers);const chg=m&&typeof m._changements==="string"?m._changements.trim().slice(0,400):"";if(m)delete m._changements;const v0=modeleEdit.draft.versions;if(v0&&m&&!("versions" in m))m.versions=v0;if(g0&&m&&!m.gabarit)m.gabarit=g0;else if(g0&&m&&m.gabarit&&g0.ficheId)m.gabarit.ficheId=g0.ficheId;modeleHist.push(clone(modeleEdit.draft));modeleEdit.draft=normModele(iaGrilleAfl(m));modeleEdit.dirty=true;iaBusy=false;iaDraft="";iaFile=null;iaOpen=true;setPreview();rerenderKeep();if(chg)iaInfo(chg);else toast("Carnet modifié par l'IA : vérifiez-le")}
+  catch(e){console.error(e);iaBusy=false;rerenderKeep();let msg=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-2");msg=ia.iaMessage(e)}catch(x){}const el=$("#ia-err");if(el){el.textContent=msg;$("#ia-req").value=req}}}
 async function saveModele(quiet){const E=modeleEdit,M=normModele(E.draft);E.draft=M;
   try{if(E.id)await fb.updateModele(E.id,{titre:M.titre,ca:M.ca,brouillon:M,statut:E.statut});
     else if(E.fixedId){await fb.setModele(E.fixedId,{profId:me.uid,titre:M.titre,ca:M.ca,brouillon:M,modele:E.pub||null,statut:E.statut});E.id=E.fixedId}
@@ -2730,7 +2732,7 @@ function vDossierEleve(){const d=dossier,its=dossierItems.filter(x=>x.t==="fiche
   <div class="dos-h"><button class="dos-back" data-nav="acts" aria-label="Retour">${IC.chev}</button><div><h1>Carnet d'entraînement</h1><p>EPS${k?" · Bac":""}</p></div><span class="spacer"></span><button class="dos-st" data-act="dosTab" data-t="res" aria-label="Mes résultats">${IC.bars}</button></div>
   ${vVueBanner(true)}
   <div class="dos-seg" role="tablist"><button role="tab" data-act="dosTab" data-t="act" aria-selected="${dosTab==="act"}"><span>${IC.cal}</span>Mes activités</button><button role="tab" data-act="dosTab" data-t="res" aria-selected="${dosTab==="res"}"><span>${IC.trophy}</span>Mes résultats</button></div>
-  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.12.07-1" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
+  <button class="dos-hero" ${carnets[0]?`data-act="openAct" data-a="${carnets[0].id}"`:"disabled"} style="--c:${CA_COL[k]}"><img src="ca-hero.jpg?v=2026.12.07-2" alt=""><span class="dh-ic">${IC.runner}</span><span class="dh-t">${k?`<small>${k}</small>`:""}<b>${esc(d.titre)}</b><em>${esc(d.desc||CA_TAG[k]||"Donne le meilleur de toi-même !")}</em></span><span class="dh-go">${IC.chev}</span></button>
   ${dosTab==="res"?qResItems(its)+coResItems(its)+(carnets.length||its.some(x=>x.kind==="co")?carnets.map(x=>`<div class="dl-it carnet"><span class="dl-ic">${IC.trophy}</span><div class="dl-t"><b>${esc(x.titre)}</b><small>Bilan et note de ton carnet</small></div><button class="dl-go" data-act="openBilan" data-a="${x.id}">Voir ${IC.arrow}</button></div>`).join(""):`<section class="ec-empty">Pas encore de carnet dans cette activité.</section>`)
     :(its.length?its.map(item).join(""):`<section class="ec-empty">Ton enseignant n'a encore rien déposé dans cette activité.</section>`)}</div>`}
 /* --- Prof : dossiers --- */
@@ -2907,7 +2909,7 @@ function dwR2Body(x){const O=dwOpt,ia=DWIA(),st=dwSt(x);let h=`<p class="dw-sub"
   else if(x.t==="outil")h+=O("📅","À une leçon","Classes › la classe › Préparer : ajoutez l'outil à la séance",'data-nav="classes"');
   else h+=O("📅","À une leçon ou une date d'apparition","Classes › la classe › Préparer : programmez le document",'data-nav="classes"');
   return h}
-/* ====== 2026.12.07-1 : analyse — comment chaque document est utilisé (rempli par qui, relié à quoi, note ou non) + explication rédigée par l'IA ====== */
+/* ====== 2026.12.05-5 : analyse — comment chaque document est utilisé (rempli par qui, relié à quoi, note ou non) + explication rédigée par l'IA ====== */
 const DW_CAL={seuils:"seuils sur",ecart:"écart à une cible sur",rythme:"régularité de",reperes:"nombre de repères dans"};
 const DW_AFLPTS={AFL1:12,AFL2:4,AFL3:4};
 function dwChampL(M,p){const[a,b]=String(p||"").split(".");const S=M.sections.find(x=>x.id===a),f=S&&S.champs.find(c=>c.id===b);return f?f.label:"?"}
@@ -2971,8 +2973,8 @@ function dwFaits(){const d=dossier,L=dossierItems.map(dwUse);
 const dwHash=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return String(h)};
 function dwExplGet(){const F=dwFaits(),k=dwHash(JSON.stringify(F)),c=load("dwExpl_"+dossier.id);return{F,k,r:c&&c.k===k?c.r:null,old:c&&c.k!==k?c.r:null}}
 async function dwExpliquer(){if(!DW||DW.explBusy)return;const{F,k}=dwExplGet();DW.explBusy=true;DW.explErr="";rerenderKeep();
-  try{const ia=await import("./ia.js?v=2026.12.07-1");const r=await ia.expliquerActivite({faits:F,cle:IAKEY});lsSet("dwExpl_"+dossier.id,{k,r});DW.explBusy=false;rerenderKeep()}
-  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-1");m=ia.iaMessage(e)}catch(x){}DW.explBusy=false;DW.explErr=m;rerenderKeep()}}
+  try{const ia=await import("./ia.js?v=2026.12.07-2");const r=await ia.expliquerActivite({faits:F,cle:IAKEY});lsSet("dwExpl_"+dossier.id,{k,r});DW.explBusy=false;rerenderKeep()}
+  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-2");m=ia.iaMessage(e)}catch(x){}DW.explBusy=false;DW.explErr=m;rerenderKeep()}}
 function dwExplHTML(){const ia=DWIA(),E=dwExplGet(),r=E.r;
   if(!ia)return`<p class="hint" style="margin:0 0 8px">Passez l'IA sur ON pour qu'elle rédige une explication complète de l'activité (déroulé pour l'élève, construction de la note, points d'attention). La fiche de chaque document ci-dessous est toujours affichée.</p>`;
   if(DW.explBusy)return`<div class="dw-prop">✨ L'IA lit le dossier (10 à 30 secondes)…<div class="row"><button class="btn small" data-act="iaStop">Annuler</button></div></div>`;
@@ -3592,7 +3594,7 @@ function vEcDocs(){const ds=actsDossiers||[],groups={};ds.forEach(d=>{const k=CA
   const visible=x=>x.t==="fiche"||(x.t==="qcm"?(VUE&&qNorm(x.q).mode!=="examen")||(qNorm(x.q).mode!=="examen"&&qOuvertPour(eleveClasse,x.id))||qRepsDos[x.id]:x.pub);
   if(!ds.length)return`<section class="ec-empty">Ton enseignant n'a pas encore ouvert d'activité pour ta classe.</section>`;
   return Object.keys(CA_FR).concat([""]).filter(k=>groups[k]).map(k=>`<button class="ec-ca" data-act="ecFold" data-k="${k}" aria-expanded="${!ecFold[k]}" style="--c:${CA_COL[k]}"><span class="ec-cab">${k||"+"}</span><span class="ec-cat">${esc(CA_FR[k]||"Autres activités")}</span><span class="ec-cach">${IC.chev}</span></button>
-    ${ecFold[k]?"":groups[k].map(d=>{const its=EC.items[d.id];return`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.12.07-1" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Mes résultats ›</span></span></button>
+    ${ecFold[k]?"":groups[k].map(d=>{const its=EC.items[d.id];return`<button class="ec-act" data-act="openDossier" data-id="${d.id}" style="--c:${CA_COL[k]}"><img class="ec-actimg" src="gym.jpg?v=2026.12.07-2" alt=""><span class="ec-actic">${IC.dumbbell}</span><span class="ec-chev sm" aria-hidden="true">›</span><span class="ec-actt"><b>${esc(d.titre)}</b><span>Mes résultats ›</span></span></button>
       <div class="ec-dls">${its?(its.filter(visible).map(x=>ecDocRow(d.id,x)).join("")||`<p class="ec-none">Aucun document pour l'instant.</p>`):`<p class="ec-none">Chargement des documents…</p>`}</div>`}).join("")}`).join("")}
 function ecPassees(){const cl=eleveClasse||{},t=today(),L=(cl.seancesPassees||[]).filter(x=>x&&x.date&&x.date<t).slice();
   const sj=cl.seanceJour;if(sj&&sj.date&&sj.date<t&&!L.some(x=>x.date===sj.date))L.push(sj);return L.sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
@@ -3773,7 +3775,7 @@ const SHELL_R=["home","enclasse","profilEl","conseils","actus","dossier","progre
 function isShell(){return!!(me&&me.role==="eleve"&&SHELL_R.includes(route.name))}
 function vVueBanner(alt){if(!VUE)return"";
   if(!isShell())return`<div class="vue-banner" role="status"><span>👁 Vue élève · ${esc(VUE.nom)}</span><span class="hint" style="color:#cbd5e1">rien n'est enregistré</span><button data-act="vueQuit">Quitter</button></div>`;
-  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.12.07-1" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
+  return`<div class="vb2${alt?" alt":""}" role="status">${alt?"":`<img class="vb2-img" src="vue-bar.jpg?v=2026.12.07-2" alt="">`}<span class="vb2-eye" aria-hidden="true">👁️</span><div class="vb2-t"><b>Vue élève · ${esc(VUE.nom)}</b><small>Rien n'est enregistré</small></div><button data-act="vueQuit">Quitter${alt?`<span class="vb2-x">${IC.exit}</span>`:""}</button></div>`}
 
 
 /* --- Accueil élève fidèle à la maquette : icônes SVG maison --- */
@@ -3806,14 +3808,14 @@ Object.assign(IC,{
   trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 01-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 007.5 11M17 6h3v1.5a3.5 3.5 0 01-3.5 3.5M12 14v3M8.5 20.5h7M9.5 17h5v3.5h-5z"/></svg>',
   dumbbellH:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="1.5" y="9" width="2.6" height="6" rx="1"/><rect x="4.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="7.6" y="11" width="8.8" height="2" rx=".6"/><rect x="16.4" y="6.5" width="3.2" height="11" rx="1.2"/><rect x="19.9" y="9" width="2.6" height="6" rx="1"/></svg>',
   crown:'<svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 30L7 9l8 12 5-16 5 16 9-12-2 20"/><path d="M15 5l1-3M24 4l2-3M33 6l3-2"/></svg>'});
-function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.12.07-1" alt=""></div>`}
+function homeAvatar(){return me.avatar?`<div class="h2-av2"><span>${esc(me.avatar)}</span></div>`:`<div class="h2-av2"><img src="avatar.jpg?v=2026.12.07-2" alt=""></div>`}
 function vHome(){const P=H.pc,a=H.ac,r=scoreAct(a,P),nv=r?niveauDe(r.score,P):null,col=(v,s)=>P.couleurs[lvl3(+v||0,s)];
   const ring=(v,max,id,c1,c2,R,W)=>{const C=2*Math.PI*R,p=Math.max(0,Math.min(1,v/max)),S=2*R+W+4;return`<svg viewBox="0 0 ${S} ${S}" class="ring-svg" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="#1c2433" stroke-width="${W}"/><circle cx="${S/2}" cy="${S/2}" r="${R}" fill="none" stroke="url(#${id})" stroke-width="${W}" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 ${S/2} ${S/2})"/></svg>`};
   const cur=a&&a.semaine===semaineId(),jours=cur?+a.jours||0:0,DS=defisH();DI=DS.length?((DI%DS.length)+DS.length)%DS.length:0;const dfi=DS[DI],defiOk=dfi&&defiFait(a,dfi);
   const [a0,...aRest]=H.actus,nvC=nv?nv.c:"#22c55e";
   const stat=(ic,v,l,c)=>`<div class="hs"><span class="hs-ic">${IC[ic]}</span><div><b style="${c?`color:${c}`:""}">${v}</b><small>${l}</small></div></div>`;
   return`<div class="shell-home home2">
-  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.12.07-1" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
+  <section class="h2-hero"><div class="h2-img" aria-hidden="false"><img class="bg" src="hero.jpg?v=2026.12.07-2" alt=""><button class="h2-avbtn" data-act="shTab" data-t="profilEl" aria-label="Mon profil">${homeAvatar()}</button></div>
     <div class="h2-txt"><div class="h2-date"><span>${esc(new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}).toUpperCase())}</span><i></i></div>
       <h1>Salut <em>${esc(me.pseudo||"toi")}</em> ! <span class="wave" aria-hidden="true">👋</span></h1><p>Prêt à bouger aujourd'hui ?</p></div></section>
   ${vgHomeCard()}
@@ -4027,7 +4029,7 @@ function showMaj(v){if(!newer(v))return;majVersion=v;let b=$("#maj");
   if(deja)return;
   if(document.visibilityState==="hidden")majNow()}
 async function majNow(){try{await Promise.race([flush(),new Promise(r=>setTimeout(r,3000))])}catch(e){}await majCache();if(QR_BUSY)return;if(!await majJoignable()){if(document.visibilityState==="visible")toast("Pas de connexion internet : la mise à jour se fera plus tard");return}location.replace(location.pathname+"?v="+encodeURIComponent(majVersion||"")+"&u="+Date.now())}
-/* 2026.12.07-1 : on ne recharge la page que si le site répond (sinon Chrome affiche la page « pas de connexion » avec le dinosaure) */
+/* 2026.12.05-5 : on ne recharge la page que si le site répond (sinon Chrome affiche la page « pas de connexion » avec le dinosaure) */
 async function majJoignable(){if(navigator.onLine===false)return false;try{const r=await Promise.race([fetch("version.json?u="+Date.now(),{cache:"no-store"}),new Promise((_,j)=>setTimeout(()=>j(0),6000))]);return!!(r&&r.ok)}catch(e){return false}}
 /* Force le navigateur à recharger les fichiers de l'appli (évite une ancienne copie gardée en cache) */
 async function majCache(){const v=encodeURIComponent(majVersion||"");try{await Promise.race([Promise.all(["index.html","app.js","fb.js","ia.js","config.js","app.js?v="+v,"fb.js?v="+v,"ia.js?v="+v].map(u=>fetch(u,{cache:"reload"}).catch(()=>{}))),new Promise(r=>setTimeout(r,4000))])}catch(e){}}
@@ -4292,7 +4294,7 @@ async function ccImport(f){if(!f)return;CC.busy="Lecture du document…";CC.msg=
     CC.imp={nom:f.name,sheets,si:0,sens:"ligne",h:0,map:{},ia};ccDetect();CC.busy=""}
   catch(e){console.error(e);CC.busy="";CC.imp=null;CC.msg=e.message||String(e);CC.msgErr=true}
   if(route.name==="coCfg")rerenderKeep()}
-async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.12.07-1");
+async function ccIaSheets(f){CC.busy="L'IA lit le document (30 secondes à 1 minute)…";if(route.name==="coCfg")rerenderKeep();const ia=await import("./ia.js?v=2026.12.07-2");
   try{const mime=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":"image/jpeg"),r=await ia.lireTableau({fichiers:[{mime,base64:await fileToB64(f)}],cle:IAKEY});
     return((r&&r.tableaux)||[]).map((t,i)=>({nom:t.nom||`Tableau ${i+1}`,rows:(t.lignes||[]).map(l=>(Array.isArray(l)?l:[]).map(x=>String(x??"")))}))}
   catch(e){throw new Error(ia.iaMessage(e))}}
@@ -4729,7 +4731,7 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";
     // Word + PDF en même temps : les pages partent comme simples documents (les schémas viennent du Word)
     if(docImgs.length&&pages.length){pages.splice(0).forEach(g=>fichiers.push({mime:"image/jpeg",base64:g.ia.split(",")[1]}))}
     prog("L'IA écrit les questions…");
-    const ia=await import("./ia.js?v=2026.12.07-1");
+    const ia=await import("./ia.js?v=2026.12.07-2");
     const r=await ia.genererQcm({fichiers,texte:txt,nb,consignes,cle:IAKEY,images:docImgs.slice(0,160).map(x=>({n:x.n,mime:"image/jpeg",base64:x.thumb.split(",")[1]})),pages:pages.map((g,k)=>({p:k+1,mime:"image/jpeg",base64:g.ia.split(",")[1]}))});
     prog("Préparation des schémas…");
     const idOf={},ref=async x=>{if(x==null||x===""||x===false)return"";
@@ -4753,7 +4755,7 @@ async function qeIa(){const err=t=>{QE.ia.err=t;QE.ia.busy=false;QE.ia.etape="";
     const aRanger=QE.ia.garder!==false?files.filter(f=>!isDocx(f)):[];QE.ia={busy:false,err:"",nb,files:aRanger.length||files.every(isDocx)?[]:files,garder:QE.ia.garder};
     toast(auto?`${add.length} questions en ${nParts} parties : une banque de questions est prête (un QCM par partie). Vérifiez puis enregistrez`:`${add.length} question${add.length>1?"s":""} ajoutée${add.length>1?"s":""}${nImg?` (${nImg} schéma${nImg>1?"s":""})`:""} : vérifiez-les puis enregistrez`);if(route.name==="qcmEd")rerenderKeep();
     if(aRanger.length)qeRangerFiches(aRanger)}
-  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-1");m=ia.iaMessage(e)}catch(x){}err(m)}}
+  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-2");m=ia.iaMessage(e)}catch(x){}err(m)}}
 async function qeRangerFiches(files){const added=[];let ordre=dossierItems.filter(x=>x.t==="fiche").reduce((m,x)=>Math.max(m,(x.f&&x.f.ordre)||0),0);
   try{for(const f of files){const t=f.name.replace(/\.[a-z0-9]+$/i,"").slice(0,80)||"Document";
       const r=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)?await pdfParts(f,()=>{}):{type:"images",parts:await imageParts(f)};
@@ -5898,7 +5900,7 @@ function fnField(t){if(!FN)return;const N=FN.n;
   if(t.dataset.fnc){const[r,c]=t.dataset.fnc.split("|").map(Number),v=parseFloat(String(t.value).replace(",","."));const row=N.grille.notes[r];if(row){row.v[c]=Number.isFinite(v)?v:null;fnTotUpd()}return}
   if(t.dataset.fnd){const[k,i]=t.dataset.fnd.split("|");N[k].degres[+i]=t.value.slice(0,400)}}
 function fnTotUpd(){const el=$("#fn-tot");if(!el||!FN)return;const N=FN.n,mx=fnMax1(N),tot=mx+N.afl2.sur+N.afl3.sur;el.className=tot===20?"hint":"err";el.textContent=`Total : AFL1 ${fmtN(mx)} + AFL2 ${fmtN(N.afl2.sur)} + AFL3 ${fmtN(N.afl3.sur)} = ${fmtN(tot)} points${tot===20?"":" (la note sera aussi ramenée sur 20)"}.`}
-async function fnIA(f){if(!FN||!f)return;FN.busy="L'IA lit votre référentiel (30 secondes à 2 minutes)…";FN.err="";fnRedraw();const ia=await import("./ia.js?v=2026.12.07-1");
+async function fnIA(f){if(!FN||!f)return;FN.busy="L'IA lit votre référentiel (30 secondes à 2 minutes)…";FN.err="";fnRedraw();const ia=await import("./ia.js?v=2026.12.07-2");
   try{const mime=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":"image/jpeg"),r=await ia.lireBaremeMatch({fichiers:[{mime,base64:await fileToB64(f)}],cle:IAKEY});if(!FN)return;
     const a=(r&&r.afl1)||{};FN.n=fnNorm({on:true,mode:a.mode,grille:{lignes:{...(a.lignes||{}),titre:"Points (marqués + bonus)"},notes:a.notes},afl1:{degres:a.degres},afl2:r.afl2,afl3:r.afl3});
     FN.busy="";toast("Référentiel lu : vérifiez le tableau et les degrés")}
@@ -5924,7 +5926,7 @@ document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset)return
 document.addEventListener("toggle",e=>{if(e.target&&e.target.dataset&&e.target.dataset.fnDet&&FE)FE.profOpen=e.target.open},true);
 
 /* ====================================================================
-   2026.12.07-1 : QCM d'entraînement toujours ouverts · pause de la classe · note désactivable par leçon ·
+   2026.12.05-5 : QCM d'entraînement toujours ouverts · pause de la classe · note désactivable par leçon ·
    mode « un écran » des feuilles de match · feuille de match d'évaluation · fiche expliquée (IA)
    ==================================================================== */
 /* --- QCM d'entraînement : toujours disponibles pour les classes qui ont l'activité (ajoutés à qcmsPub par l'appli du prof) --- */
@@ -6037,9 +6039,9 @@ function vFx(){const F=FXE;return`<h3>🖼️ Fiche expliquée · ${esc(F.titre)
   <div class="grid2"><button class="btn" data-mact="close">Fermer</button></div>`}
 const fxRedraw=()=>{const sh=$("#sheet");if(sh&&modalCtx&&modalCtx.type==="fx"){const y=sh.scrollTop;sh.innerHTML=vFx();sh.scrollTop=y}};
 async function fxGen(){const F=FXE;if(!F||F.busy)return;F.consignes=String(($("#fx-cons")||{}).value||"").trim();F.busy="L'IA remplit la fiche et rédige les explications…";F.err="";fxRedraw();
-  try{const ia=await import("./ia.js?v=2026.12.07-1");const R=await ia.expliquerFiche({fiche:fxCases(F.M),consignes:F.consignes,cle:IAKEY});
+  try{const ia=await import("./ia.js?v=2026.12.07-2");const R=await ia.expliquerFiche({fiche:fxCases(F.M),consignes:F.consignes,cle:IAKEY});
     if(!R||typeof R!=="object"||!R.exemple)throw new Error("Réponse de l'IA incomplète : réessayez.");F.R=R;lsSet("fx_"+F.id,{R,consignes:F.consignes});F.busy="";fxRender()}
-  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-1");m=ia.iaMessage(e)}catch(x){}if(FXE===F){F.busy="";F.err=m;fxRedraw()}}}
+  catch(e){console.error(e);let m=String(e&&e.message||e);try{const ia=await import("./ia.js?v=2026.12.07-2");m=ia.iaMessage(e)}catch(x){}if(FXE===F){F.busy="";F.err=m;fxRedraw()}}}
 function fxWrap(cx,t,w){const out=[];String(t||"").split(/\n/).forEach(par=>{let l="";par.split(/\s+/).forEach(m=>{const k=l?l+" "+m:m;if(cx.measureText(k).width>w&&l){out.push(l);l=m}else l=k});out.push(l)});return out}
 function fxFit(cx,t,w){t=String(t||"");if(cx.measureText(t).width<=w)return t;while(t.length>1&&cx.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…"}
 function fxDraw(M,R){const W=2339,H=1654,cv=document.createElement("canvas");cv.width=W;cv.height=H;const cx=cv.getContext("2d"),F="Barlow, Arial, sans-serif",AC="#e2561a",INK="#161a1d";
@@ -6087,7 +6089,7 @@ async function fxDoc(){if(!FXE||!FXE.cv||!dossier)return;const F=FXE;F.busy="Ajo
     await dosItems([...(dossier.items||[]),{t:"fiche",id}]);F.busy="";toast("📁 Ajoutée aux documents du cycle");closeModal();openDossierEd(dossier.id)}
   catch(e){console.error(e);F.busy="";F.err=authMsg(e);fxRedraw()}}
 
-/* --- Actions des nouveautés 2026.12.07-1 --- */
+/* --- Actions des nouveautés 2026.12.05-5 --- */
 document.addEventListener("click",e=>{
   if(ueOn()&&!e.target.closest("#modal")){const b0=e.target.closest("[data-act],[data-fm2],[data-fm],[data-fn],a,select");if(b0&&!(b0.dataset.act==="ueExit"||b0.dataset.fm2==="score")){e.preventDefault();e.stopPropagation();return}}
   const b=e.target.closest&&e.target.closest("[data-act]");if(!b)return;const a=b.dataset.act,H={

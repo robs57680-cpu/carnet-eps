@@ -50,7 +50,7 @@ export function fichesPdf(fiches) {
       txt("F2", ns, x, y, fit(nom, tw, ns, true)); y -= 16;
       txt("F1", 10.5, x, y, "Classe : "); txt("F2", 10.5, x + widthPt("Classe : ", 10.5), y, fit(f.classe, tw - widthPt("Classe : ", 10.5), 10.5, true)); y -= 16;
       txt("F1", 10.5, x, y, "Pseudo :"); y -= 14;
-      // 2026.12.07-1 : Helvetica gras espacé (le « 1 » a son crochet, le « l » est un simple trait) au lieu de Courier où ils se ressemblent
+      // 2026.12.05-5 : Helvetica gras espacé (le « 1 » a son crochet, le « l » est un simple trait) au lieu de Courier où ils se ressemblent
       const ident = (s, size) => { s = String(s); let k = size; const sp = () => k * 0.12; while (k > 8 && widthPt(s, k, true) + sp() * s.length > tw) k -= 0.5;
         c += `BT /F2 ${k} Tf ${sp().toFixed(2)} Tc ${x.toFixed(2)} ${y.toFixed(2)} Td ${pdfStr(s)} Tj 0 Tc ET\n`; };
       ident(f.pseudo, 13); y -= 16;
